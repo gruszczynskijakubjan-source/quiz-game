@@ -3,6 +3,7 @@ import {
   CLASSIC_QUIZ_GAME_MODE_ID,
   astraSignalTheme,
   classicQuizModeConfigSchema,
+  type ClassicQuizModeConfig,
   type Question,
   type Round,
   type Theme,
@@ -10,6 +11,7 @@ import {
 import { ThemeProvider } from "../../theme/theme-provider.js";
 import { ThemeEditorForm } from "./ThemeEditorForm.js";
 import { ClassicQuizQuestionEditor } from "./ClassicQuizQuestionEditor.js";
+import { RoundSettingsEditor } from "./RoundSettingsEditor.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { exportQuizFile } from "./export-quiz-file.js";
 
@@ -85,6 +87,10 @@ export function QuizCreatorScreen(): JSX.Element {
     });
   }
 
+  function updateModeConfig(modeConfig: ClassicQuizModeConfig): void {
+    setRound({ ...round, modeConfig });
+  }
+
   function handleExport(): void {
     if (title.trim().length === 0) {
       setTitleError("Give the quiz a title first.");
@@ -132,6 +138,10 @@ export function QuizCreatorScreen(): JSX.Element {
           <h2 className="text-mono" style={{ fontSize: "0.85rem", margin: 0 }}>
             Round 1 — Classic quiz
           </h2>
+          <RoundSettingsEditor
+            modeConfig={round.modeConfig as ClassicQuizModeConfig}
+            onChange={updateModeConfig}
+          />
           {round.questions.map((question, index) => (
             <ClassicQuizQuestionEditor
               key={question.id}

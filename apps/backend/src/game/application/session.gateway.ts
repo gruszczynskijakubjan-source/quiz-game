@@ -25,6 +25,7 @@ import {
   type AssignTeamPayload,
   type BuzzerQueueUpdatedEvent,
   type ClassicQuizAnswerKey,
+  type ClassicQuizModeConfig,
   type CreateSessionPayload,
   type CreateSessionResult,
   type CreateTeamPayload,
@@ -33,6 +34,7 @@ import {
   type JoinSessionResult,
   type LobbyEvent,
   type OverrideScorePayload,
+  type QuestionPhase,
   type ResolveBuzzPayload,
 } from "@quiz-game/contracts";
 import { GameSessionRegistry, GameSession } from "./game-session-registry.js";
@@ -41,6 +43,7 @@ import {
   RoundOrchestratorService,
   type PresentedQuestionView,
 } from "./round-orchestrator.service.js";
+import { TimeoutSchedulerService } from "./timeout-scheduler.service.js";
 import type { PlayerScore } from "../domain/score-board.js";
 
 const BASE_POINT = 1;
@@ -86,9 +89,10 @@ type AuthenticatedPlayerSocket = Socket<
 /**
  * Realtime edge for the Game Session Engine (docs/c4/02-containers.md —
  * "Realtime channel"). Every handler is a thin adapter over
- * SessionLifecycleService / RoundOrchestratorService / the domain models on
- * GameSession — no business rule is decided in this class itself. See
- * docs/08-api-surface.md §2 for the event catalog this implements.
+ * SessionLifecycleService / RoundOrchestratorService / TimeoutSchedulerService
+ * / the domain models on GameSession — no business rule is decided in this
+ * class itself. See docs/08-api-surface.md §2 for the event catalog this
+ * implements.
  */
 // Socket.IO's transport negotiation (an XHR polling request before the
 // upgrade to a WebSocket) is subject to CORS independently of the HTTP
@@ -104,6 +108,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     @Inject(GameSessionRegistry) private readonly sessionRegistry: GameSessionRegistry,
     @Inject(SessionLifecycleService) private readonly sessionLifecycle: SessionLifecycleService,
     @Inject(RoundOrchestratorService) private readonly roundOrchestrator: RoundOrchestratorService,
+    @Inject(TimeoutSchedulerService) private readonly timeoutScheduler: TimeoutSchedulerService,
   ) {}
 
   public handleDisconnect(socket: AuthenticatedPlayerSocket): void {
@@ -220,7 +225,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
 
       const view = this.roundOrchestrator.startRound(session);
       this.broadcastQuestionPresented(session, view);
-      this.broadcastQuestionState(session);
+      this.presentBuzzInPhase(session);
 
       return {};
     });
@@ -244,6 +249,11 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         });
       }
 
+      // The buzz-in auto-advance timer exists only to rescue a question
+      // nobody responds to — once someone has, the moderator is reviewing
+      // them and no automatic clock should skip past that.
+      this.timeoutScheduler.cancel(session.sessionCode);
+
       this.broadcastBuzzerQueue(session);
       return { arrivalRank: result.arrivalRank };
     });
@@ -258,6 +268,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       const payload: ResolveBuzzPayload = resolveBuzzPayloadSchema.parse(rawPayload);
       const session = this.requireSession(socket);
       this.requireModerator(session, this.requirePlayerId(socket));
+      this.timeoutScheduler.cancel(session.sessionCode);
 
       const phase = session.currentQuestion.phase;
 
@@ -292,9 +303,14 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       const payload: AdvancePhasePayload = advancePhasePayloadSchema.parse(rawPayload);
       const session = this.requireSession(socket);
       this.requireModerator(session, this.requirePlayerId(socket));
+      this.timeoutScheduler.cancel(session.sessionCode);
 
-      session.currentQuestion.transitionTo(payload.targetPhase);
-      this.broadcastQuestionState(session);
+      if (payload.targetPhase === "abcdPhase") {
+        this.enterAbcdPhase(session);
+      } else {
+        this.advanceQuestionPhase(session, payload.targetPhase);
+        this.broadcastQuestionState(session);
+      }
 
       return {};
     });
@@ -356,6 +372,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     return this.runAction(() => {
       const session = this.requireSession(socket);
       this.requireModerator(session, this.requirePlayerId(socket));
+      this.timeoutScheduler.cancel(session.sessionCode);
 
       if (!this.roundOrchestrator.hasNextQuestion(session)) {
         this.broadcastGameEvent(session, {
@@ -367,10 +384,104 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
 
       const view = this.roundOrchestrator.advanceToNextQuestion(session);
       this.broadcastQuestionPresented(session, view);
-      this.broadcastQuestionState(session);
+      this.presentBuzzInPhase(session);
 
       return { roundCompleted: false };
     });
+  }
+
+  // --- Phase transitions + auto-timeouts --------------------------------
+
+  /**
+   * Broadcasts the freshly-presented question's buzzInPhase state and, if
+   * the round's mode config asks for it (docs/00-assumptions.md §3.5),
+   * schedules the auto-open-ABCD timer with a deadline clients can render
+   * as a countdown.
+   */
+  private presentBuzzInPhase(session: GameSession): void {
+    const modeConfig = this.classicQuizModeConfigFor(session);
+    const deadline =
+      modeConfig?.abcdOpensAutomatically === true
+        ? Date.now() + modeConfig.buzzInTimeoutMs
+        : undefined;
+
+    this.broadcastQuestionState(session, deadline);
+
+    if (modeConfig?.abcdOpensAutomatically === true) {
+      this.scheduleAutoOpenAbcd(session, modeConfig);
+    }
+  }
+
+  private scheduleAutoOpenAbcd(session: GameSession, modeConfig: ClassicQuizModeConfig): void {
+    const sessionCode = session.sessionCode;
+
+    this.timeoutScheduler.schedule(sessionCode, modeConfig.buzzInTimeoutMs, () => {
+      if (!this.sessionRegistry.hasSession(sessionCode)) {
+        return;
+      }
+
+      const currentSession = this.sessionRegistry.getByCode(sessionCode);
+
+      // Someone may have buzzed in (cancels this timer) or the moderator may
+      // have already acted manually right as this fired — re-check rather
+      // than trust the closure's stale reference to the phase.
+      if (currentSession.currentQuestion.phase !== "buzzInPhase") {
+        return;
+      }
+
+      this.enterAbcdPhase(currentSession);
+    });
+  }
+
+  /** Moves the current question into the ABCD phase and arms its own auto-close timer. */
+  private enterAbcdPhase(session: GameSession): void {
+    this.advanceQuestionPhase(session, "abcdPhase");
+
+    const modeConfig = this.classicQuizModeConfigFor(session);
+    const deadline = modeConfig !== undefined ? Date.now() + modeConfig.abcdTimeoutMs : undefined;
+    this.broadcastQuestionState(session, deadline);
+
+    if (modeConfig !== undefined) {
+      this.scheduleAutoCloseAbcd(session, modeConfig);
+    }
+  }
+
+  private scheduleAutoCloseAbcd(session: GameSession, modeConfig: ClassicQuizModeConfig): void {
+    const sessionCode = session.sessionCode;
+
+    this.timeoutScheduler.schedule(sessionCode, modeConfig.abcdTimeoutMs, () => {
+      if (!this.sessionRegistry.hasSession(sessionCode)) {
+        return;
+      }
+
+      const currentSession = this.sessionRegistry.getByCode(sessionCode);
+
+      if (currentSession.currentQuestion.phase !== "abcdPhase") {
+        return;
+      }
+
+      currentSession.currentQuestion.transitionTo("closed");
+      this.broadcastQuestionState(currentSession);
+    });
+  }
+
+  /**
+   * The question state machine only allows one step at a time
+   * (buzzInPhase -> moderatorResolution -> abcdPhase|closed) — this lets a
+   * single moderator action (or auto-timeout) skip straight from buzzInPhase
+   * to abcdPhase/closed, e.g. when nobody buzzed in at all, without the
+   * caller needing to know about the intermediate step.
+   */
+  private advanceQuestionPhase(session: GameSession, targetPhase: QuestionPhase): void {
+    if (session.currentQuestion.phase === "buzzInPhase" && targetPhase !== "moderatorResolution") {
+      session.currentQuestion.transitionTo("moderatorResolution");
+    }
+
+    session.currentQuestion.transitionTo(targetPhase);
+  }
+
+  private classicQuizModeConfigFor(session: GameSession): ClassicQuizModeConfig | undefined {
+    return session.activeRound?.modeConfig as ClassicQuizModeConfig | undefined;
   }
 
   // --- Helpers ---------------------------------------------------------
@@ -446,7 +557,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     this.broadcastGameEvent(session, event);
   }
 
-  private broadcastQuestionState(session: GameSession): void {
+  private broadcastQuestionState(session: GameSession, phaseDeadlineEpochMs?: number): void {
     const question = session.activeQuestion;
 
     if (question === null) {
@@ -458,6 +569,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       sessionCode: session.sessionCode,
       questionId: question.id,
       phase: session.currentQuestion.phase,
+      ...(phaseDeadlineEpochMs !== undefined ? { phaseDeadlineEpochMs } : {}),
     });
   }
 

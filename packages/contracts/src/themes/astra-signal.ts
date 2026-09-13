@@ -1,4 +1,4 @@
-import { DEFAULT_THEME_ID, type Theme } from "../theme.js";
+import { DEFAULT_BUZZ_IN_ANIMATION_ID, DEFAULT_THEME_ID, type Theme } from "../theme.js";
 
 /**
  * Ships as the default theme for every new quiz — see
@@ -22,4 +22,5 @@ export const astraSignalTheme: Theme = {
     mono: "'Space Mono', monospace",
   },
   sounds: {},
+  buzzInAnimationId: DEFAULT_BUZZ_IN_ANIMATION_ID,
 };

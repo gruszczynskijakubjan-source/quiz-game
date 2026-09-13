@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { PrimaryButton } from "../../../../shared/ui/PrimaryButton.js";
+import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
+import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
+import { PhaseCountdown } from "../../../../shared/ui/PhaseCountdown.js";
+import { ManualScoreAward } from "../../../../shared/ui/ManualScoreAward.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
 import {
@@ -12,11 +16,13 @@ import {
 /**
  * Host-side UI for "classic-quiz": shows arrival order and gives the
  * moderator the resolve/reject/ABCD/next-question controls from
- * docs/07-realtime-flow-and-resilience.md §1 and
- * docs/08-api-surface.md §2. The moderator selects who in the buzzer queue
- * to judge (defaulting to whoever arrived first) rather than the UI always
- * acting on the first entry, since a rejected player must not block judging
- * the next one in line.
+ * docs/07-realtime-flow-and-resilience.md §1 and docs/08-api-surface.md §2.
+ * "Open ABCD" and "Close question" are available from the buzz-in phase
+ * too, not only after reviewing a buzz — nobody buzzing in at all is a
+ * normal outcome, and the moderator must still be able to move on
+ * (docs/00-assumptions.md §3.4 point 3). The buzzer queue is selectable
+ * (defaulting to whoever arrived first) so rejecting the first player
+ * doesn't block judging the next one in line.
  */
 export function ClassicQuizHostView(): JSX.Element {
   const question = useGameSessionStore((state) => state.currentQuestion);
@@ -71,6 +77,11 @@ export function ClassicQuizHostView(): JSX.Element {
     );
   }
 
+  const canResolveBuzzes = phase === "buzzInPhase" || phase === "moderatorResolution";
+  const canOpenAbcd = phase === "buzzInPhase" || phase === "moderatorResolution";
+  const canClose =
+    phase === "buzzInPhase" || phase === "moderatorResolution" || phase === "abcdPhase";
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -84,12 +95,17 @@ export function ClassicQuizHostView(): JSX.Element {
         margin: "0 auto",
       }}
     >
-      <p className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-        Question {question.questionNumber} / {question.totalQuestions} · {phaseLabel(phase)}
-      </p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+        <p className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
+          Question {question.questionNumber} / {question.totalQuestions} · {phaseLabel(phase)}
+        </p>
+        <PhaseCountdown />
+      </div>
       <h2 className="text-display" style={{ fontSize: "1.4rem", margin: 0 }}>
         {question.prompt}
       </h2>
+
+      <CurrentResponderBanner buzzerQueue={buzzerQueue} />
 
       <div style={{ display: "grid", gap: "0.4rem" }}>
         {buzzerQueue.length === 0 && (
@@ -102,7 +118,7 @@ export function ClassicQuizHostView(): JSX.Element {
             key={entry.playerId}
             type="button"
             onClick={() => setSelectedPlayerId(entry.playerId)}
-            disabled={phase === "abcdPhase" || phase === "closed"}
+            disabled={!canResolveBuzzes}
             style={{
               display: "flex",
               justifyContent: "space-between",
@@ -124,7 +140,7 @@ export function ClassicQuizHostView(): JSX.Element {
       </div>
 
       <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-        {(phase === "buzzInPhase" || phase === "moderatorResolution") && (
+        {canResolveBuzzes && (
           <>
             <PrimaryButton
               onClick={() => void handleResolve("correct")}
@@ -140,17 +156,12 @@ export function ClassicQuizHostView(): JSX.Element {
             </PrimaryButton>
           </>
         )}
-        {phase === "moderatorResolution" && (
-          <>
-            <PrimaryButton onClick={() => void handleAdvance("abcdPhase")} disabled={isBusy}>
-              Open ABCD
-            </PrimaryButton>
-            <PrimaryButton onClick={() => void handleAdvance("closed")} disabled={isBusy}>
-              Close question
-            </PrimaryButton>
-          </>
+        {canOpenAbcd && (
+          <PrimaryButton onClick={() => void handleAdvance("abcdPhase")} disabled={isBusy}>
+            Open ABCD
+          </PrimaryButton>
         )}
-        {phase === "abcdPhase" && (
+        {canClose && (
           <PrimaryButton onClick={() => void handleAdvance("closed")} disabled={isBusy}>
             Close question
           </PrimaryButton>
@@ -167,12 +178,13 @@ export function ClassicQuizHostView(): JSX.Element {
         )}
       </div>
 
-      <ScoreboardPanel
+      <Scoreboard
         players={players}
         teams={teams}
         playerScores={playerScores}
         teamScores={teamScores}
       />
+      <ManualScoreAward players={players} />
     </motion.div>
   );
 }
@@ -190,61 +202,4 @@ function phaseLabel(phase: string | null): string {
     default:
       return "Presenting";
   }
-}
-
-function ScoreboardPanel({
-  players,
-  teams,
-  playerScores,
-  teamScores,
-}: {
-  readonly players: ReturnType<typeof useGameSessionStore.getState>["players"];
-  readonly teams: ReturnType<typeof useGameSessionStore.getState>["teams"];
-  readonly playerScores: ReturnType<typeof useGameSessionStore.getState>["playerScores"];
-  readonly teamScores: ReturnType<typeof useGameSessionStore.getState>["teamScores"];
-}): JSX.Element {
-  return (
-    <div
-      style={{
-        borderTop: "1px solid var(--theme-ink-muted)",
-        paddingTop: "1rem",
-        display: "grid",
-        gap: "0.5rem",
-      }}
-    >
-      <h3 className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-        Scoreboard
-      </h3>
-      {teams.map((team) => {
-        const score = teamScores.find((entry) => entry.teamId === team.teamId);
-        return (
-          <div
-            key={team.teamId}
-            style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}
-          >
-            <span>{team.teamName}</span>
-            <span className="text-mono">
-              {(score?.systemPoints ?? 0) + (score?.manualPoints ?? 0)}
-            </span>
-          </div>
-        );
-      })}
-      {players
-        .filter((player) => player.teamId === null)
-        .map((player) => {
-          const score = playerScores.find((entry) => entry.playerId === player.playerId);
-          return (
-            <div
-              key={player.playerId}
-              style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}
-            >
-              <span>{player.displayName}</span>
-              <span className="text-mono">
-                {(score?.systemPoints ?? 0) + (score?.manualPoints ?? 0)}
-              </span>
-            </div>
-          );
-        })}
-    </div>
-  );
 }

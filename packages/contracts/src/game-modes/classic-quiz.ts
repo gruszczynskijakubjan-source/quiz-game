@@ -7,12 +7,17 @@ import { z } from "zod";
  */
 export const CLASSIC_QUIZ_GAME_MODE_ID = "classic-quiz" as const;
 
+const DEFAULT_BUZZ_IN_TIMEOUT_MS = 15_000;
 const DEFAULT_ABCD_TIMEOUT_MS = 20_000;
 const MIN_ANSWER_OPTIONS = 2;
 const MAX_ANSWER_OPTIONS = 4;
 
 export const classicQuizModeConfigSchema = z.object({
+  /** How long the buzz-in phase waits before auto-opening ABCD, when abcdOpensAutomatically is true. */
+  buzzInTimeoutMs: z.number().int().positive().default(DEFAULT_BUZZ_IN_TIMEOUT_MS),
+  /** How long the ABCD phase stays open before auto-closing. */
   abcdTimeoutMs: z.number().int().positive().default(DEFAULT_ABCD_TIMEOUT_MS),
+  /** Whether ABCD opens on its own after buzzInTimeoutMs, or only when the moderator triggers it (docs/00-assumptions.md §3.5). */
   abcdOpensAutomatically: z.boolean().default(true),
 });
 export type ClassicQuizModeConfig = z.infer<typeof classicQuizModeConfigSchema>;

@@ -5,6 +5,8 @@ import { ThemeProvider } from "../theme/theme-provider.js";
 import { RealtimeSocketProvider } from "../shared/realtime/realtime-socket-context.js";
 import { connectRealtimeClient } from "../shared/realtime/realtime-client.js";
 import { useGameSessionStore } from "../shared/stores/game-session-store.js";
+import { AudioProvider } from "../shared/audio/audio-context.js";
+import { BuzzSoundEffect } from "../shared/audio/BuzzSoundEffect.js";
 import { LobbyScreen } from "../features/lobby/LobbyScreen.js";
 import { GameScreen } from "../features/game/GameScreen.js";
 import { QuizCreatorScreen } from "../features/creator/QuizCreatorScreen.js";
@@ -43,34 +45,37 @@ export function App(): JSX.Element {
 
   return (
     <ThemeProvider theme={astraSignalTheme}>
-      <RealtimeSocketProvider socket={socket}>
-        <nav
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            gap: "1rem",
-            padding: "1rem",
-            borderBottom: "1px solid var(--theme-ink-muted)",
-          }}
-        >
-          <NavLink label="Lobby" active={screen === "lobby"} onClick={() => setScreen("lobby")} />
-          <NavLink
-            label="Game"
-            active={screen === "game"}
-            onClick={() => setScreen("game")}
-            disabled={localIdentity === null}
-          />
-          <NavLink
-            label="Creator"
-            active={screen === "creator"}
-            onClick={() => setScreen("creator")}
-          />
-        </nav>
+      <AudioProvider sounds={astraSignalTheme.sounds}>
+        <RealtimeSocketProvider socket={socket}>
+          <BuzzSoundEffect />
+          <nav
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              gap: "1rem",
+              padding: "1rem",
+              borderBottom: "1px solid var(--theme-ink-muted)",
+            }}
+          >
+            <NavLink label="Lobby" active={screen === "lobby"} onClick={() => setScreen("lobby")} />
+            <NavLink
+              label="Game"
+              active={screen === "game"}
+              onClick={() => setScreen("game")}
+              disabled={localIdentity === null}
+            />
+            <NavLink
+              label="Creator"
+              active={screen === "creator"}
+              onClick={() => setScreen("creator")}
+            />
+          </nav>
 
-        {screen === "lobby" && <LobbyScreen />}
-        {screen === "game" && <GameScreen />}
-        {screen === "creator" && <QuizCreatorScreen />}
-      </RealtimeSocketProvider>
+          {screen === "lobby" && <LobbyScreen />}
+          {screen === "game" && <GameScreen />}
+          {screen === "creator" && <QuizCreatorScreen />}
+        </RealtimeSocketProvider>
+      </AudioProvider>
     </ThemeProvider>
   );
 }

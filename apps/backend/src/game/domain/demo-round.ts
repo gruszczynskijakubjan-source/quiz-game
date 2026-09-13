@@ -1,10 +1,13 @@
 import {
   CLASSIC_QUIZ_GAME_MODE_ID,
+  classicQuizModeConfigSchema,
   type ClassicQuizAnswerKey,
   type Round,
 } from "@quiz-game/contracts";
 
 const FIRST_OPTION_INDEX = 0;
+const DEMO_BUZZ_IN_TIMEOUT_MS = 15_000;
+const DEMO_ABCD_TIMEOUT_MS = 20_000;
 
 /**
  * Stand-in round content used until the quiz creator's content can actually
@@ -20,7 +23,11 @@ export function createDemoRound(): Round {
     id: "demo-round-1",
     gameModeId: CLASSIC_QUIZ_GAME_MODE_ID,
     orderIndex: 0,
-    modeConfig: { abcdTimeoutMs: 20_000, abcdOpensAutomatically: false },
+    modeConfig: classicQuizModeConfigSchema.parse({
+      buzzInTimeoutMs: DEMO_BUZZ_IN_TIMEOUT_MS,
+      abcdTimeoutMs: DEMO_ABCD_TIMEOUT_MS,
+      abcdOpensAutomatically: true,
+    }),
     questions: [
       {
         id: "demo-question-1",

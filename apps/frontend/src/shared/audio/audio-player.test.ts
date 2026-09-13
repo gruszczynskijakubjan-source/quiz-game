@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ThemeAudioPlayer } from "./audio-player.js";
+
+/**
+ * Stubs the global Audio constructor rather than relying on jsdom's real
+ * (unimplemented) HTMLMediaElement.play — this tests ThemeAudioPlayer's own
+ * logic (URL resolution, mute gating, element reuse), not the browser.
+ */
+class FakeAudio {
+  public currentTime = 0;
+  public volume = 1;
+  public readonly playCalls: number[] = [];
+
+  public constructor(public readonly src?: string) {}
+
+  public play(): Promise<void> {
+    this.playCalls.push(this.currentTime);
+    return Promise.resolve();
+  }
+
+  public pause(): void {}
+}
+
+let constructedAudios: FakeAudio[] = [];
+
+beforeEach(() => {
+  constructedAudios = [];
+  vi.stubGlobal(
+    "Audio",
+    class extends FakeAudio {
+      public constructor(src?: string) {
+        super(src);
+        constructedAudios.push(this);
+      }
+    },
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("ThemeAudioPlayer", () => {
+  it("does nothing when the theme has no URL configured for that event", () => {
+    const player = new ThemeAudioPlayer({});
+
+    player.unlock();
+    player.play("buzzIn");
+
+    // unlock() creates one priming Audio(); play() with no configured URL creates none more.
+    expect(constructedAudios).toHaveLength(1);
+  });
+
+  it("plays the configured URL for a sound event", () => {
+    const player = new ThemeAudioPlayer({ buzzIn: "https://example.com/buzz.mp3" });
+
+    player.play("buzzIn");
+
+    const played = constructedAudios.find((audio) => audio.src === "https://example.com/buzz.mp3");
+    expect(played?.playCalls).toHaveLength(1);
+  });
+
+  it("reuses the same element for repeated plays of the same URL", () => {
+    const player = new ThemeAudioPlayer({ buzzIn: "https://example.com/buzz.mp3" });
+
+    player.play("buzzIn");
+    player.play("buzzIn");
+
+    const matching = constructedAudios.filter(
+      (audio) => audio.src === "https://example.com/buzz.mp3",
+    );
+    expect(matching).toHaveLength(1);
+    expect(matching[0]?.playCalls).toHaveLength(2);
+  });
+
+  it("does not play anything while muted", () => {
+    const player = new ThemeAudioPlayer({ buzzIn: "https://example.com/buzz.mp3" });
+    player.setMuted(true);
+
+    player.play("buzzIn");
+
+    const played = constructedAudios.find((audio) => audio.src === "https://example.com/buzz.mp3");
+    expect(played).toBeUndefined();
+  });
+
+  it("isMuted reflects the last setMuted call", () => {
+    const player = new ThemeAudioPlayer({});
+
+    expect(player.isMuted()).toBe(false);
+    player.setMuted(true);
+    expect(player.isMuted()).toBe(true);
+  });
+
+  it("updateSounds changes which URL a subsequent play resolves to", () => {
+    const player = new ThemeAudioPlayer({ buzzIn: "https://example.com/old.mp3" });
+    player.updateSounds({ buzzIn: "https://example.com/new.mp3" });
+
+    player.play("buzzIn");
+
+    expect(constructedAudios.some((audio) => audio.src === "https://example.com/new.mp3")).toBe(
+      true,
+    );
+    expect(constructedAudios.some((audio) => audio.src === "https://example.com/old.mp3")).toBe(
+      false,
+    );
+  });
+
+  it("a new sound event is playable with no ThemeAudioPlayer code changes, given a theme URL for it", () => {
+    const player = new ThemeAudioPlayer({ correctAnswer: "https://example.com/correct.mp3" });
+
+    player.play("correctAnswer");
+
+    expect(constructedAudios.some((audio) => audio.src === "https://example.com/correct.mp3")).toBe(
+      true,
+    );
+  });
+});

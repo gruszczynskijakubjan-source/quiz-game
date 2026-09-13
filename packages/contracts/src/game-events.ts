@@ -35,6 +35,13 @@ export const questionStateChangedEventSchema = z.object({
   sessionCode: z.string().min(1),
   questionId: z.string().min(1),
   phase: questionPhaseSchema,
+  /**
+   * When this phase was entered via an automatic timeout (docs/00-assumptions.md
+   * §3.5), the epoch-ms deadline the Timeout Scheduler will act on — lets
+   * clients render a countdown. Absent for manually-triggered transitions,
+   * since there is no deadline to show.
+   */
+  phaseDeadlineEpochMs: z.number().int().positive().optional(),
 });
 export type QuestionStateChangedEvent = z.infer<typeof questionStateChangedEventSchema>;
 

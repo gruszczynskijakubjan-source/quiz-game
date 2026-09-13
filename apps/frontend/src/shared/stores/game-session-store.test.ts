@@ -86,6 +86,39 @@ describe("useGameSessionStore", () => {
     expect(state.roundCompleted).toBe(false);
   });
 
+  it("setQuestionPhase stores the phase deadline when one is given", () => {
+    useGameSessionStore.getState().setQuestionPhase("abcdPhase", 123456);
+
+    expect(useGameSessionStore.getState().phaseDeadlineEpochMs).toBe(123456);
+  });
+
+  it("setQuestionPhase clears the deadline when none is given", () => {
+    useGameSessionStore.getState().setQuestionPhase("abcdPhase", 123456);
+    useGameSessionStore.getState().setQuestionPhase("closed");
+
+    expect(useGameSessionStore.getState().phaseDeadlineEpochMs).toBeNull();
+  });
+
+  it("setBuzzerQueue clears a pending phase deadline once someone buzzes in", () => {
+    useGameSessionStore.getState().setQuestionPhase("buzzInPhase", 123456);
+
+    useGameSessionStore
+      .getState()
+      .setBuzzerQueue([
+        { playerId: "p1", playerDisplayName: "Marta", arrivalRank: 1, receivedAtEpochMs: 1 },
+      ]);
+
+    expect(useGameSessionStore.getState().phaseDeadlineEpochMs).toBeNull();
+  });
+
+  it("setBuzzerQueue leaves the deadline alone when the queue is emptied", () => {
+    useGameSessionStore.getState().setQuestionPhase("buzzInPhase", 123456);
+
+    useGameSessionStore.getState().setBuzzerQueue([]);
+
+    expect(useGameSessionStore.getState().phaseDeadlineEpochMs).toBe(123456);
+  });
+
   it("setTeamScore upserts a team's score without duplicating entries", () => {
     useGameSessionStore.getState().setTeamScore({ teamId: "t1", systemPoints: 2, manualPoints: 0 });
     useGameSessionStore.getState().setTeamScore({ teamId: "t1", systemPoints: 3, manualPoints: 1 });

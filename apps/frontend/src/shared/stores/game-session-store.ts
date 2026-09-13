@@ -52,6 +52,8 @@ interface GameSessionState {
   readonly teams: ReadonlyArray<LobbyTeam>;
   readonly currentGameModeId: string | null;
   readonly currentQuestionPhase: QuestionPhase | null;
+  /** Epoch ms the current phase will auto-advance at, if it was opened with a timeout (docs/00-assumptions.md §3.5). Null when the phase has no deadline. */
+  readonly phaseDeadlineEpochMs: number | null;
   readonly currentQuestion: PresentedQuestion | null;
   readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
   readonly teamScores: ReadonlyArray<TeamScore>;
@@ -62,7 +64,7 @@ interface GameSessionState {
   applyLobbyState: (lobby: LobbyState) => void;
   setSessionStatus: (status: SessionStatus) => void;
   leaveSession: () => void;
-  setQuestionPhase: (phase: QuestionPhase) => void;
+  setQuestionPhase: (phase: QuestionPhase, phaseDeadlineEpochMs?: number) => void;
   setQuestionPresented: (event: QuestionPresentedEvent) => void;
   setBuzzerQueue: (entries: ReadonlyArray<BuzzerEntry>) => void;
   setTeamScore: (score: TeamScore) => void;
@@ -79,6 +81,7 @@ const INITIAL_STATE = {
   teams: [],
   currentGameModeId: null,
   currentQuestionPhase: null,
+  phaseDeadlineEpochMs: null,
   currentQuestion: null,
   buzzerQueue: [],
   teamScores: [],
@@ -110,8 +113,8 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     set(INITIAL_STATE);
   },
 
-  setQuestionPhase: (phase): void => {
-    set({ currentQuestionPhase: phase });
+  setQuestionPhase: (phase, phaseDeadlineEpochMs): void => {
+    set({ currentQuestionPhase: phase, phaseDeadlineEpochMs: phaseDeadlineEpochMs ?? null });
   },
 
   setQuestionPresented: (event): void => {
@@ -125,13 +128,18 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
         totalQuestions: event.totalQuestions,
       },
       currentQuestionPhase: "buzzInPhase",
+      phaseDeadlineEpochMs: null,
       buzzerQueue: [],
       roundCompleted: false,
     });
   },
 
   setBuzzerQueue: (entries): void => {
-    set({ buzzerQueue: entries });
+    // Mirrors the backend cancelling the buzz-in auto-advance timer the
+    // moment anyone buzzes in (session.gateway.ts's handleBuzz) — the
+    // countdown would otherwise keep ticking down toward a deadline that
+    // no longer does anything server-side.
+    set({ buzzerQueue: entries, ...(entries.length > 0 ? { phaseDeadlineEpochMs: null } : {}) });
   },
 
   setTeamScore: (score): void => {

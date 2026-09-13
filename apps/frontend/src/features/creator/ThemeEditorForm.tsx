@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Theme } from "@quiz-game/contracts";
+import { listAnimationPresets } from "../../theme/animation-presets.js";
 
 /**
  * The simplified, no-code theme authoring surface required by
@@ -53,6 +54,10 @@ export function ThemeEditorForm({
     onChange({ ...theme, fonts: { ...theme.fonts, [key]: value } });
   }
 
+  function updateBuzzInAnimation(buzzInAnimationId: string): void {
+    onChange({ ...theme, buzzInAnimationId });
+  }
+
   return (
     <div style={{ display: "grid", gap: "1.25rem" }}>
       <label style={{ display: "grid", gap: "0.35rem" }}>
@@ -70,7 +75,13 @@ export function ThemeEditorForm({
         <legend className="text-mono" style={{ fontSize: "0.75rem" }}>
           Colors
         </legend>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(9rem, 1fr))", gap: "0.75rem" }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(9rem, 1fr))",
+            gap: "0.75rem",
+          }}
+        >
           {COLOR_FIELDS.map((field) => (
             <label key={field.key} style={{ display: "grid", gap: "0.35rem" }}>
               <span style={{ fontSize: "0.8rem" }}>{field.label}</span>
@@ -78,7 +89,12 @@ export function ThemeEditorForm({
                 type="color"
                 value={theme.colors[field.key]}
                 onChange={(event) => updateColor(field.key, event.target.value)}
-                style={{ width: "100%", height: "2.2rem", border: "none", background: "transparent" }}
+                style={{
+                  width: "100%",
+                  height: "2.2rem",
+                  border: "none",
+                  background: "transparent",
+                }}
               />
             </label>
           ))}
@@ -107,6 +123,23 @@ export function ThemeEditorForm({
             </label>
           ))}
         </div>
+      </fieldset>
+
+      <fieldset style={fieldsetStyle}>
+        <legend className="text-mono" style={{ fontSize: "0.75rem" }}>
+          Buzz-in animation
+        </legend>
+        <select
+          value={theme.buzzInAnimationId}
+          onChange={(event) => updateBuzzInAnimation(event.target.value)}
+          style={inputStyle}
+        >
+          {listAnimationPresets().map((preset) => (
+            <option key={preset.id} value={preset.id}>
+              {preset.displayName}
+            </option>
+          ))}
+        </select>
       </fieldset>
     </div>
   );

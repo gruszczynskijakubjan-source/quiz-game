@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { BuzzerButton } from "../../../../shared/ui/BuzzerButton.js";
+import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
+import { PhaseCountdown } from "../../../../shared/ui/PhaseCountdown.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
+import { useAudioPlayer } from "../../../../shared/audio/audio-context.js";
 import { answerAbcd, sendBuzz } from "../../../../shared/realtime/realtime-client.js";
 
 /**
@@ -16,6 +19,7 @@ export function ClassicQuizPlayerView(): JSX.Element {
   const localPlayerId = useGameSessionStore((state) => state.localIdentity?.playerId);
   const buzzerQueue = useGameSessionStore((state) => state.buzzerQueue);
   const socket = useRealtimeSocket();
+  const audioPlayer = useAudioPlayer();
 
   const [answeredOptionIndex, setAnsweredOptionIndex] = useState<number | null>(null);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean | null>(null);
@@ -41,7 +45,12 @@ export function ClassicQuizPlayerView(): JSX.Element {
 
     setAnsweredOptionIndex(optionIndex);
     const result = await answerAbcd(socket, { selectedOptionIndex: optionIndex });
-    setIsAnswerCorrect(result.ok ? result.correct : null);
+    const correct = result.ok ? result.correct : null;
+    setIsAnswerCorrect(correct);
+
+    if (correct !== null) {
+      audioPlayer.play(correct ? "correctAnswer" : "wrongAnswer");
+    }
   }
 
   if (question === null) {
@@ -54,12 +63,17 @@ export function ClassicQuizPlayerView(): JSX.Element {
       animate={{ opacity: 1 }}
       style={{ display: "grid", gap: "2rem", justifyItems: "center", padding: "2rem" }}
     >
-      <p className="text-mono text-muted" style={{ fontSize: "0.75rem", margin: 0 }}>
-        Question {question.questionNumber} / {question.totalQuestions}
-      </p>
+      <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem" }}>
+        <p className="text-mono text-muted" style={{ fontSize: "0.75rem", margin: 0 }}>
+          Question {question.questionNumber} / {question.totalQuestions}
+        </p>
+        <PhaseCountdown />
+      </div>
       <p className="text-display" style={{ fontSize: "1.3rem", textAlign: "center", margin: 0 }}>
         {question.prompt}
       </p>
+
+      <CurrentResponderBanner buzzerQueue={buzzerQueue} />
 
       {phase === "buzzInPhase" && (
         <BuzzerButton

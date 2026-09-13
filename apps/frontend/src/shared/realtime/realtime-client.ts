@@ -47,7 +47,7 @@ function applyGameEvent(event: GameEvent): void {
       store.setBuzzerQueue(event.entries);
       return;
     case "questionStateChanged":
-      store.setQuestionPhase(event.phase);
+      store.setQuestionPhase(event.phase, event.phaseDeadlineEpochMs);
       return;
     case "teamScoreUpdated":
       store.setTeamScore({

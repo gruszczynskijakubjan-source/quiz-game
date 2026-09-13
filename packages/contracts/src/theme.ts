@@ -37,6 +37,18 @@ export const themeSoundTokensSchema = z.object({
 });
 export type ThemeSoundTokens = z.infer<typeof themeSoundTokensSchema>;
 
+/**
+ * Names a preset from the frontend's Animation Preset Registry
+ * (apps/frontend/src/theme/animation-presets.ts) rather than embedding any
+ * animation definition here — keeps the theme contract a closed, form-
+ * editable set of choices (a dropdown, not a code field) while still
+ * leaving room for new presets to be registered in code later without
+ * touching this schema. An unrecognized id falls back to the registry's
+ * default preset rather than failing validation, so an old theme package
+ * never breaks against a newer build that renamed/removed a preset.
+ */
+export const DEFAULT_BUZZ_IN_ANIMATION_ID = "pulse" as const;
+
 export const themeSchema = z.object({
   id: z.string().min(1),
   displayName: z.string().min(1),
@@ -44,6 +56,7 @@ export const themeSchema = z.object({
   fonts: themeFontTokensSchema,
   sounds: themeSoundTokensSchema.default({}),
   backgroundImageUrl: z.string().url().optional(),
+  buzzInAnimationId: z.string().min(1).default(DEFAULT_BUZZ_IN_ANIMATION_ID),
 });
 export type Theme = z.infer<typeof themeSchema>;
 
