@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { PrimaryButton } from "../../../../shared/ui/PrimaryButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
+import { QuestionMediaImage } from "../../../../shared/ui/QuestionMediaImage.js";
 import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { PhaseCountdown } from "../../../../shared/ui/PhaseCountdown.js";
 import { ManualScoreAward } from "../../../../shared/ui/ManualScoreAward.js";
@@ -107,6 +108,8 @@ export function ClassicQuizHostView(): JSX.Element {
       <h2 className="text-display" style={{ fontSize: "1.4rem", margin: 0 }}>
         {question.prompt}
       </h2>
+
+      {question.mediaUrl !== undefined && <QuestionMediaImage mediaUrl={question.mediaUrl} />}
 
       <CurrentResponderBanner buzzerQueue={buzzerQueue} />
 

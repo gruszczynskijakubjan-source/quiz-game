@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { BuzzerButton } from "../../../../shared/ui/BuzzerButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
 import { PhaseCountdown } from "../../../../shared/ui/PhaseCountdown.js";
+import { QuestionMediaImage } from "../../../../shared/ui/QuestionMediaImage.js";
 import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
@@ -79,6 +80,8 @@ export function ClassicQuizPlayerView(): JSX.Element {
       <p className="text-display" style={{ fontSize: "1.3rem", textAlign: "center", margin: 0 }}>
         {question.prompt}
       </p>
+
+      {question.mediaUrl !== undefined && <QuestionMediaImage mediaUrl={question.mediaUrl} />}
 
       <CurrentResponderBanner buzzerQueue={buzzerQueue} />
 

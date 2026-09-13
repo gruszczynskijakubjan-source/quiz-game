@@ -218,55 +218,13 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       this.broadcastLobbyUpdated(session);
 
       const isPicture = this.isPictureRound(session);
-
-      const buzzerQueueSnapshot = session.buzzerQueue.toSnapshot().map((entry) => ({
-        playerId: entry.playerId,
-        playerDisplayName: entry.playerDisplayName,
-        arrivalRank: entry.arrivalRank,
-        receivedAtEpochMs: entry.receivedAt,
-      }));
-
-      const view = isPicture ? null : this.roundOrchestrator.currentQuestionView(session);
-      const currentQuestion: RejoinedQuestion | null =
-        view === null
-          ? null
-          : {
-              roundId: view.roundId,
-              questionId: view.questionId,
-              prompt: view.prompt,
-              options: view.options,
-              questionNumber: view.questionNumber,
-              totalQuestions: view.totalQuestions,
-              phase: session.currentQuestion.phase,
-              ...(session.phaseDeadlineEpochMs !== null
-                ? { phaseDeadlineEpochMs: session.phaseDeadlineEpochMs }
-                : {}),
-              buzzerQueue: buzzerQueueSnapshot,
-            };
-
-      const pictureView = isPicture ? this.pictureOrchestrator.currentQuestionView(session) : null;
-      const currentPictureQuestion: RejoinedPictureQuestion | null =
-        pictureView === null
-          ? null
-          : {
-              roundId: pictureView.roundId,
-              questionId: pictureView.questionId,
-              imageUrl: pictureView.imageUrl,
-              questionNumber: pictureView.questionNumber,
-              totalQuestions: pictureView.totalQuestions,
-              phase: session.currentQuestion.phase,
-              ...(session.phaseDeadlineEpochMs !== null
-                ? { phaseDeadlineEpochMs: session.phaseDeadlineEpochMs }
-                : {}),
-              buzzerQueue: buzzerQueueSnapshot,
-              revealMode: pictureView.modeConfig.revealMode,
-              revealDurationMs: pictureView.modeConfig.revealDurationMs,
-              revealStepPercent: pictureView.modeConfig.revealStepPercent,
-              revealPercent: session.pictureRevealPercent,
-              ...(session.pictureRevealStartEpochMs !== null
-                ? { revealStartEpochMs: session.pictureRevealStartEpochMs }
-                : {}),
-            };
+      const buzzerQueueSnapshot = this.buzzerQueueSnapshot(session);
+      const currentQuestion = isPicture
+        ? null
+        : this.buildRejoinedQuestion(session, buzzerQueueSnapshot);
+      const currentPictureQuestion = isPicture
+        ? this.buildRejoinedPictureQuestion(session, buzzerQueueSnapshot)
+        : null;
 
       const lobby = session.lobby.toLobbyState(session.sessionCode);
       const teamScores = lobby.teams.map((team) => {
@@ -703,6 +661,77 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     session.currentQuestion.transitionTo(targetPhase);
   }
 
+  private buzzerQueueSnapshot(session: GameSession): ReadonlyArray<{
+    playerId: string;
+    playerDisplayName: string;
+    arrivalRank: number;
+    receivedAtEpochMs: number;
+  }> {
+    return session.buzzerQueue.toSnapshot().map((entry) => ({
+      playerId: entry.playerId,
+      playerDisplayName: entry.playerDisplayName,
+      arrivalRank: entry.arrivalRank,
+      receivedAtEpochMs: entry.receivedAt,
+    }));
+  }
+
+  private buildRejoinedQuestion(
+    session: GameSession,
+    buzzerQueueSnapshot: ReturnType<SessionGateway["buzzerQueueSnapshot"]>,
+  ): RejoinedQuestion | null {
+    const view = this.roundOrchestrator.currentQuestionView(session);
+
+    if (view === null) {
+      return null;
+    }
+
+    return {
+      roundId: view.roundId,
+      questionId: view.questionId,
+      prompt: view.prompt,
+      ...(view.mediaUrl !== undefined ? { mediaUrl: view.mediaUrl } : {}),
+      options: view.options,
+      questionNumber: view.questionNumber,
+      totalQuestions: view.totalQuestions,
+      phase: session.currentQuestion.phase,
+      ...(session.phaseDeadlineEpochMs !== null
+        ? { phaseDeadlineEpochMs: session.phaseDeadlineEpochMs }
+        : {}),
+      buzzerQueue: buzzerQueueSnapshot,
+    };
+  }
+
+  private buildRejoinedPictureQuestion(
+    session: GameSession,
+    buzzerQueueSnapshot: ReturnType<SessionGateway["buzzerQueueSnapshot"]>,
+  ): RejoinedPictureQuestion | null {
+    const view = this.pictureOrchestrator.currentQuestionView(session);
+
+    if (view === null) {
+      return null;
+    }
+
+    return {
+      roundId: view.roundId,
+      questionId: view.questionId,
+      imageUrl: view.imageUrl,
+      questionNumber: view.questionNumber,
+      totalQuestions: view.totalQuestions,
+      phase: session.currentQuestion.phase,
+      ...(session.phaseDeadlineEpochMs !== null
+        ? { phaseDeadlineEpochMs: session.phaseDeadlineEpochMs }
+        : {}),
+      buzzerQueue: buzzerQueueSnapshot,
+      revealMode: view.modeConfig.revealMode,
+      revealDurationMs: view.modeConfig.revealDurationMs,
+      revealStepPercent: view.modeConfig.revealStepPercent,
+      revealPercent: session.pictureRevealPercent,
+      ...(session.pictureRevealStartEpochMs !== null
+        ? { revealStartEpochMs: session.pictureRevealStartEpochMs }
+        : {}),
+    };
+  }
+
   /** Whether the session's active (or about-to-start) round is "guess-the-picture" rather than classic-quiz. */
   private isPictureRound(session: GameSession): boolean {
     const gameModeId =
@@ -900,6 +929,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       roundId: view.roundId,
       questionId: view.questionId,
       prompt: view.prompt,
+      ...(view.mediaUrl !== undefined ? { mediaUrl: view.mediaUrl } : {}),
       options: [...view.options],
       questionNumber: view.questionNumber,
       totalQuestions: view.totalQuestions,

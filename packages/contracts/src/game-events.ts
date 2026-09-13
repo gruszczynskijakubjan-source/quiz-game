@@ -79,6 +79,8 @@ export const questionPresentedEventSchema = z.object({
   roundId: z.string().min(1),
   questionId: z.string().min(1),
   prompt: z.string().min(1),
+  /** An optional image to show alongside the prompt (docs/06-data-model.md's Question.mediaUrl) — plain and always fully visible, unlike guess-the-picture's progressive reveal. */
+  mediaUrl: z.string().url().optional(),
   options: z.array(z.string().min(1)),
   questionNumber: z.number().int().positive(),
   totalQuestions: z.number().int().positive(),

@@ -47,6 +47,16 @@ export function createDemoRound(): Round {
           correctOptionIndex: 1,
         } satisfies ClassicQuizAnswerKey,
       },
+      {
+        id: "demo-question-3",
+        orderIndex: 2,
+        prompt: "What animal is shown in the picture?",
+        mediaUrl: "https://upload.wikimedia.org/wikipedia/commons/3/3a/Cat03.jpg",
+        answerKey: {
+          options: ["Cat", "Dog", "Rabbit", "Fox"],
+          correctOptionIndex: FIRST_OPTION_INDEX,
+        } satisfies ClassicQuizAnswerKey,
+      },
     ],
   };
 }

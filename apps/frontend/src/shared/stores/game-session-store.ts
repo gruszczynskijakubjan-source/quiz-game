@@ -55,6 +55,7 @@ export interface PresentedQuestion {
   readonly roundId: string;
   readonly questionId: string;
   readonly prompt: string;
+  readonly mediaUrl?: string;
   readonly options: ReadonlyArray<string>;
   readonly questionNumber: number;
   readonly totalQuestions: number;
@@ -175,6 +176,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
         roundId: event.roundId,
         questionId: event.questionId,
         prompt: event.prompt,
+        ...(event.mediaUrl !== undefined ? { mediaUrl: event.mediaUrl } : {}),
         options: event.options,
         questionNumber: event.questionNumber,
         totalQuestions: event.totalQuestions,
@@ -296,6 +298,9 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               roundId: result.currentQuestion.roundId,
               questionId: result.currentQuestion.questionId,
               prompt: result.currentQuestion.prompt,
+              ...(result.currentQuestion.mediaUrl !== undefined
+                ? { mediaUrl: result.currentQuestion.mediaUrl }
+                : {}),
               options: result.currentQuestion.options,
               questionNumber: result.currentQuestion.questionNumber,
               totalQuestions: result.currentQuestion.totalQuestions,

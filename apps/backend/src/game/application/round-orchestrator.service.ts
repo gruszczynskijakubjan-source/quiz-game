@@ -19,6 +19,7 @@ export interface PresentedQuestionView {
   readonly roundId: string;
   readonly questionId: string;
   readonly prompt: string;
+  readonly mediaUrl?: string;
   readonly options: ReadonlyArray<string>;
   readonly questionNumber: number;
   readonly totalQuestions: number;
@@ -167,6 +168,7 @@ export class RoundOrchestratorService {
       roundId: session.activeRound.id,
       questionId: question.id,
       prompt: question.prompt,
+      ...(question.mediaUrl !== undefined ? { mediaUrl: question.mediaUrl } : {}),
       options: this.publicOptionsFor(question),
       questionNumber: session.activeQuestionIndex + 1,
       totalQuestions: session.activeRound.questions.length,
@@ -190,6 +192,7 @@ export class RoundOrchestratorService {
       roundId: session.activeRound.id,
       questionId: question.id,
       prompt: question.prompt,
+      ...(question.mediaUrl !== undefined ? { mediaUrl: question.mediaUrl } : {}),
       options: this.publicOptionsFor(question),
       questionNumber: session.activeQuestionIndex + 1,
       totalQuestions: session.activeRound.questions.length,

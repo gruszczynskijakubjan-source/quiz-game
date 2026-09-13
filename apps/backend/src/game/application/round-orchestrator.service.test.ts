@@ -54,9 +54,24 @@ describe("RoundOrchestratorService", () => {
     const orchestrator = new RoundOrchestratorService();
     const session = createSession();
     orchestrator.startRound(session);
-    orchestrator.advanceToNextQuestion(session);
+
+    while (orchestrator.hasNextQuestion(session)) {
+      orchestrator.advanceToNextQuestion(session);
+    }
 
     expect(orchestrator.hasNextQuestion(session)).toBe(false);
+  });
+
+  it("carries a question's mediaUrl through to the presented view when it has one", () => {
+    const orchestrator = new RoundOrchestratorService();
+    const session = createSession();
+    let view = orchestrator.startRound(session);
+
+    while (view.mediaUrl === undefined && orchestrator.hasNextQuestion(session)) {
+      view = orchestrator.advanceToNextQuestion(session);
+    }
+
+    expect(view.mediaUrl).toMatch(/^https:\/\//);
   });
 
   it("throws advancing a session with no active round", () => {

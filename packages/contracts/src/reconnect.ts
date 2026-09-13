@@ -24,6 +24,7 @@ export interface RejoinedQuestion {
   readonly roundId: string;
   readonly questionId: string;
   readonly prompt: string;
+  readonly mediaUrl?: string;
   readonly options: ReadonlyArray<string>;
   readonly questionNumber: number;
   readonly totalQuestions: number;
