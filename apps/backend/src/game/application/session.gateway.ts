@@ -296,6 +296,40 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     });
   }
 
+  @SubscribeMessage("leaveSession")
+  public handleLeaveSession(@ConnectedSocket() socket: AuthenticatedPlayerSocket): ActionResult {
+    return this.runAction(() => {
+      const { sessionCode, playerId } = socket.data;
+
+      if (sessionCode === undefined || playerId === undefined) {
+        return {};
+      }
+
+      if (this.sessionRegistry.hasSession(sessionCode)) {
+        const session = this.sessionRegistry.getByCode(sessionCode);
+        session.connectedPlayerCount = Math.max(0, session.connectedPlayerCount - 1);
+        session.recordActivity(Date.now());
+
+        if (session.lobby.hasPlayer(playerId)) {
+          session.lobby.setPlayerConnectionState(playerId, "disconnected");
+          this.broadcastLobbyUpdated(session);
+        }
+
+        void socket.leave(session.realtimeRoomName);
+      }
+
+      // Clears this socket's identity so a fresh createSession/joinSession
+      // right after (docs/00-assumptions.md §3.2 — "start a new game from
+      // the lobby, even with one already active") isn't accidentally
+      // treated as still belonging to the session just left.
+      delete socket.data.sessionCode;
+      delete socket.data.playerId;
+      delete socket.data.playerDisplayName;
+
+      return {};
+    });
+  }
+
   @SubscribeMessage("createTeam")
   public handleCreateTeam(
     @MessageBody() rawPayload: unknown,

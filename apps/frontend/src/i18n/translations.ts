@@ -41,6 +41,7 @@ const translations = {
     "waitingRoom.addTeam": "Add team",
     "waitingRoom.startGame": "Start game",
     "waitingRoom.waitingForPlayers": "Waiting for players to join…",
+    "waitingRoom.startNewGame": "Start a new game",
 
     "scoreboard.title": "Scoreboard",
     "scoreboard.noTeam": "No team",
@@ -161,6 +162,7 @@ const translations = {
     "waitingRoom.addTeam": "Dodaj drużynę",
     "waitingRoom.startGame": "Rozpocznij grę",
     "waitingRoom.waitingForPlayers": "Oczekiwanie na graczy…",
+    "waitingRoom.startNewGame": "Rozpocznij nową grę",
 
     "scoreboard.title": "Wyniki",
     "scoreboard.noTeam": "Bez drużyny",

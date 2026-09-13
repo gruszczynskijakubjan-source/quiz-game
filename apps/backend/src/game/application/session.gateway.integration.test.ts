@@ -361,4 +361,49 @@ describe("SessionGateway (integration)", () => {
 
     expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
   });
+
+  it("lets a player leave and immediately host a brand new session on the same socket", async () => {
+    const socket = connectClient();
+    const firstSession = await emitWithAck<CreateSessionResult>(socket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!firstSession.ok) throw new Error("createSession failed");
+
+    const leaveResult = await emitWithAck(socket, "leaveSession");
+    expect(leaveResult.ok).toBe(true);
+
+    const secondSession = await emitWithAck<CreateSessionResult>(socket, "createSession", {
+      displayName: "Marta",
+    });
+
+    expect(secondSession.ok).toBe(true);
+    if (!secondSession.ok) return;
+    expect(secondSession.sessionCode).not.toBe(firstSession.sessionCode);
+  });
+
+  it("marks a player who left as disconnected for others still in the session", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    const lobbyUpdated = new Promise<{
+      lobby: { players: Array<{ playerId: string; connectionState: string }> };
+    }>((resolve) => {
+      hostSocket.once("lobbyUpdated", resolve);
+    });
+    await emitWithAck(playerSocket, "leaveSession");
+    const event = await lobbyUpdated;
+
+    const kuba = event.lobby.players.find((player) => player.playerId === joined.playerId);
+    expect(kuba?.connectionState).toBe("disconnected");
+  });
 });

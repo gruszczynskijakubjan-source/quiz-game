@@ -1,7 +1,12 @@
 import { useState, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { LobbyPlayer, LobbyTeam } from "@quiz-game/contracts";
-import { assignTeam, createTeam, startGame } from "../../shared/realtime/realtime-client.js";
+import {
+  assignTeam,
+  createTeam,
+  leaveSession,
+  startGame,
+} from "../../shared/realtime/realtime-client.js";
 import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context.js";
 import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
@@ -23,8 +28,16 @@ export function WaitingRoom(): JSX.Element {
   const socket = useRealtimeSocket();
   const { t } = useTranslation();
 
+  const leaveCurrentSession = useGameSessionStore((state) => state.leaveSession);
   const isModerator = localIdentity?.role === "moderator";
   const playersByTeam = groupPlayersByTeam(players, teams);
+
+  async function handleStartNewGame(): Promise<void> {
+    if (socket !== null) {
+      await leaveSession(socket);
+    }
+    leaveCurrentSession();
+  }
 
   return (
     <motion.div
@@ -52,6 +65,24 @@ export function WaitingRoom(): JSX.Element {
         <span className="text-muted" style={{ fontSize: "0.8rem" }}>
           {t("waitingRoom.shareHint")}
         </span>
+        <button
+          type="button"
+          onClick={() => void handleStartNewGame()}
+          className="text-mono"
+          style={{
+            justifySelf: "center",
+            marginTop: "0.4rem",
+            padding: "0.3rem 0.8rem",
+            borderRadius: "999px",
+            border: "1px solid var(--theme-ink-muted)",
+            background: "transparent",
+            color: "var(--theme-ink-muted)",
+            fontSize: "0.7rem",
+            cursor: "pointer",
+          }}
+        >
+          {t("waitingRoom.startNewGame")}
+        </button>
       </div>
 
       <div style={{ display: "grid", gap: "0.75rem" }}>

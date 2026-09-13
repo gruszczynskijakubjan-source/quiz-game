@@ -138,6 +138,10 @@ export function rejoinSession(
   return emitAction(socket, "rejoinSession", payload);
 }
 
+export function leaveSession(socket: Socket): Promise<ActionResult> {
+  return emitAction(socket, "leaveSession");
+}
+
 export function createTeam(socket: Socket, payload: CreateTeamPayload): Promise<ActionResult> {
   return emitAction(socket, "createTeam", payload);
 }
