@@ -23,6 +23,8 @@ erDiagram
         string title
         uuid authorId FK
         uuid themeId FK "nullable, defaults to astra-signal"
+        uuid forkedFromQuizId FK "nullable, display-only, see docs/21-quiz-versioning.md"
+        boolean isPublished "immutable once true, see docs/21-quiz-versioning.md"
         timestamp createdAt
         timestamp updatedAt
     }
@@ -57,6 +59,7 @@ erDiagram
         string joinCode "short human-typeable code, unique while active"
         string status "lobby | active | ended"
         uuid_array moderatorPlayerIds FK "one or more, see docs/09-moderator-authorization.md"
+        boolean isPreview "true for creator test-runs, see docs/21-quiz-versioning.md"
         timestamp startedAt "nullable"
         timestamp endedAt "nullable"
     }

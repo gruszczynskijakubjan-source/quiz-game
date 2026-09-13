@@ -73,8 +73,17 @@ Extends `apps/backend/src/config/env.ts`, which today only validates `PORT`, `DA
 | `RECONNECT_TOKEN_SECRET` | any local dev value | a real secret, provider-injected | Signs/validates `reconnectToken`s from [07-realtime-flow-and-resilience.md §3](07-realtime-flow-and-resilience.md#3-reconnection-strategy) |
 | `SESSION_JOIN_CODE_LENGTH` | shorter (fewer concurrent sessions on a LAN party) | longer (more concurrent hosted sessions → needs a bigger keyspace) | Configurable rather than hard-coded, per the no-magic-numbers rule in [00-assumptions.md §2.2](00-assumptions.md#22-code-quality) |
 
-All are validated by the same Zod `envSchema` pattern already established — a missing or malformed value fails startup immediately rather than surfacing as a confusing runtime error, in either mode.
+All are validated by the same Zod `envSchema` pattern already established — a missing or malformed value fails startup immediately rather than surfacing as a confusing runtime error, in either mode. Local development copies `.env.example` (checked into the repo, containing every variable name with a safe placeholder/dev-appropriate value, never a real secret) to a git-ignored `.env` — `RECONNECT_TOKEN_SECRET` and `DATABASE_URL` are the two that must never be committed with a real value; `.gitignore` already excludes `.env*` at the repo root. In hosted mode, secrets are injected by the platform's own secret store (Railway/Render/Fly.io all provide one) — never baked into the Docker image.
 
-## 4. CI
+## 4. Database migrations
 
-A single pipeline (GitHub Actions, since the repo already lives on GitHub) runs on every push: `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (the full suite deferred from Husky's pre-commit hook, per [10-testing-strategy.md §4](10-testing-strategy.md#4-enforcement)), then `pnpm build`. Deployment to the hosted environment is a separate, manually triggered step for now — automatic deploy-on-merge is a reasonable later addition, not a v1 requirement.
+Resolves gap #6 from [15-gap-audit-round-2.md](15-gap-audit-round-2.md). Prisma's two-command split maps directly onto the LAN/hosted distinction already established:
+
+- **Local development**: `prisma migrate dev` — generates and immediately applies a new migration against the developer's local Postgres, and regenerates the Prisma client so `apps/backend`'s types stay in sync with the schema (the same "types as documentation" principle from [00-assumptions.md §2.2](00-assumptions.md#22-code-quality), applied to the database layer).
+- **LAN mode**: the same `prisma migrate dev` flow applies on first run against the moderator's local Postgres container — there's no separate "deploy" step because there's no separate environment.
+- **Hosted mode**: `prisma migrate deploy` — applies only already-generated, already-committed migration files, never generates new ones against a live database. Run as an explicit CI/deploy pipeline step (see §5) **before** the new backend image starts serving traffic, so the running code and the schema it expects are never briefly out of sync.
+- **Backward-compatible migrations only, once a hosted database has real session history.** A migration that drops or renames a column `SCORE_ENTRY` or `PLAYER` depends on must ship as two migrations across two deploys (add the new shape, backfill, switch reads, then remove the old shape in a later deploy) rather than one breaking change — the same incremental-compatibility discipline already required of the theme schema in [13-theme-schema-versioning.md](13-theme-schema-versioning.md), applied to the database this time.
+
+## 5. CI
+
+A single pipeline (GitHub Actions, since the repo already lives on GitHub) runs on every push: `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (the full suite deferred from Husky's pre-commit hook, per [10-testing-strategy.md §4](10-testing-strategy.md#4-enforcement)), then `pnpm build`. Deployment to the hosted environment is a separate, manually triggered step that runs `prisma migrate deploy` (§4) before restarting the backend — automatic deploy-on-merge is a reasonable later addition, not a v1 requirement.

@@ -1,13 +1,13 @@
 import {
   ConnectedSocket,
-  MessageBody,
+  OnGatewayDisconnect,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
   WsException,
 } from "@nestjs/websockets";
 import type { Server, Socket } from "socket.io";
-import type { BuzzerQueueUpdatedEvent } from "@quiz-game/contracts";
+import { ERROR_CODES, type BuzzerQueueUpdatedEvent } from "@quiz-game/contracts";
 import { GameSessionRegistry } from "./game-session-registry.js";
 
 interface AuthenticatedPlayerSocketData {
@@ -30,20 +30,36 @@ type AuthenticatedPlayerSocket = Socket<
  * objects and broadcasts the resulting state to the session's Socket.IO room.
  */
 @WebSocketGateway({ namespace: "/sessions" })
-export class SessionGateway {
+export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSocket> {
   @WebSocketServer()
   private readonly server!: Server;
 
   public constructor(private readonly sessionRegistry: GameSessionRegistry) {}
 
+  public handleConnection(socket: AuthenticatedPlayerSocket): void {
+    const session = this.sessionRegistry.getByCode(socket.data.sessionCode);
+    session.connectedPlayerCount += 1;
+    session.recordActivity(Date.now());
+  }
+
+  // Marks the session idle-eligible for docs/17-session-lifecycle-and-capacity.md's
+  // reaping sweep; per-player reconnection handling (docs/07) is a separate,
+  // not-yet-implemented concern layered on top of this count.
+  public handleDisconnect(socket: AuthenticatedPlayerSocket): void {
+    const session = this.sessionRegistry.getByCode(socket.data.sessionCode);
+    session.connectedPlayerCount = Math.max(0, session.connectedPlayerCount - 1);
+    session.recordActivity(Date.now());
+  }
+
   @SubscribeMessage("buzz")
   public handleBuzz(@ConnectedSocket() socket: AuthenticatedPlayerSocket): void {
     const { sessionCode, playerId, playerDisplayName } = socket.data;
     const session = this.sessionRegistry.getByCode(sessionCode);
+    session.recordActivity(Date.now());
     const result = session.buzzerQueue.register(playerId, playerDisplayName, Date.now());
 
     if (result.outcome === "alreadyRegistered") {
-      throw new WsException("PLAYER_ALREADY_REGISTERED");
+      throw new WsException(ERROR_CODES.PLAYER_ALREADY_REGISTERED);
     }
 
     this.broadcastBuzzerQueue(session);

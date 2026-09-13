@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 const DEFAULT_PORT = 3000;
+const DEFAULT_MAX_PLAYERS_PER_SESSION = 40;
+const DEFAULT_MAX_TEAMS_PER_SESSION = 12;
+const DEFAULT_MAX_CONCURRENT_SESSIONS = 200;
+const DEFAULT_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
 /**
  * Validated at startup so a missing/malformed variable fails fast instead of
@@ -11,6 +15,26 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
   DATABASE_URL: z.string().min(1),
   CORS_ORIGIN: z.string().min(1).default("*"),
+  RECONNECT_TOKEN_SECRET: z.string().min(1),
+
+  // See docs/17-session-lifecycle-and-capacity.md — LAN deployments should
+  // raise MAX_CONCURRENT_SESSIONS well above the hosted-mode default.
+  MAX_PLAYERS_PER_SESSION: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(DEFAULT_MAX_PLAYERS_PER_SESSION),
+  MAX_TEAMS_PER_SESSION: z.coerce.number().int().positive().default(DEFAULT_MAX_TEAMS_PER_SESSION),
+  MAX_CONCURRENT_SESSIONS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(DEFAULT_MAX_CONCURRENT_SESSIONS),
+  SESSION_IDLE_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(DEFAULT_SESSION_IDLE_TIMEOUT_MS),
 });
 
 export type Env = z.infer<typeof envSchema>;

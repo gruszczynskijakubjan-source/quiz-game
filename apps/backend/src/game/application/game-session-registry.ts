@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { ERROR_CODES, type ErrorCode } from "@quiz-game/contracts";
 import { BuzzerQueue } from "../domain/buzzer-queue.js";
 import { QuestionStateMachine } from "../domain/question-state-machine.js";
 
@@ -7,18 +8,54 @@ export type SessionCode = string;
 export class GameSession {
   public readonly buzzerQueue = new BuzzerQueue();
   public readonly currentQuestion = new QuestionStateMachine();
+  public connectedPlayerCount = 0;
+  private lastActivityAtEpochMs: number;
 
-  public constructor(public readonly sessionCode: SessionCode) {}
+  public constructor(
+    public readonly sessionCode: SessionCode,
+    currentTimeEpochMs: number,
+  ) {
+    this.lastActivityAtEpochMs = currentTimeEpochMs;
+  }
 
   public get realtimeRoomName(): string {
     return `session:${this.sessionCode}`;
   }
+
+  public get lastActivityAt(): number {
+    return this.lastActivityAtEpochMs;
+  }
+
+  public recordActivity(currentTimeEpochMs: number): void {
+    this.lastActivityAtEpochMs = currentTimeEpochMs;
+  }
+
+  public isIdleSince(currentTimeEpochMs: number, idleTimeoutMs: number): boolean {
+    const hasNoConnectedPlayers = this.connectedPlayerCount === 0;
+    const idleDurationMs = currentTimeEpochMs - this.lastActivityAtEpochMs;
+    return hasNoConnectedPlayers && idleDurationMs >= idleTimeoutMs;
+  }
 }
 
 export class UnknownSessionError extends Error {
+  public readonly code: ErrorCode = ERROR_CODES.UNKNOWN_SESSION;
+
   public constructor(sessionCode: SessionCode) {
     super(`No active game session for code "${sessionCode}".`);
   }
+}
+
+export class SessionCapacityExceededError extends Error {
+  public readonly code: ErrorCode = ERROR_CODES.SERVER_AT_CAPACITY;
+
+  public constructor(maxConcurrentSessions: number) {
+    super(`Cannot create a new session: the server is at capacity (${maxConcurrentSessions}).`);
+  }
+}
+
+export interface GameSessionRegistryLimits {
+  readonly maxConcurrentSessions: number;
+  readonly sessionIdleTimeoutMs: number;
 }
 
 /**
@@ -26,13 +63,23 @@ export class UnknownSessionError extends Error {
  * This is the explicit isolation boundary discussed in
  * docs/02-backend-frontend-split-elixir-vs-typescript.md — Node has no
  * per-session process isolation, so the application layer provides it.
+ *
+ * Also owns the reaping policy from docs/17-session-lifecycle-and-capacity.md:
+ * a session with no connected players for longer than sessionIdleTimeoutMs is
+ * removed automatically, so an abandoned lobby does not live in memory forever.
  */
 @Injectable()
 export class GameSessionRegistry {
   private readonly sessionsByCode = new Map<SessionCode, GameSession>();
 
+  public constructor(private readonly limits: GameSessionRegistryLimits) {}
+
   public createSession(sessionCode: SessionCode): GameSession {
-    const session = new GameSession(sessionCode);
+    if (this.sessionsByCode.size >= this.limits.maxConcurrentSessions) {
+      throw new SessionCapacityExceededError(this.limits.maxConcurrentSessions);
+    }
+
+    const session = new GameSession(sessionCode, Date.now());
     this.sessionsByCode.set(sessionCode, session);
     return session;
   }
@@ -49,5 +96,23 @@ export class GameSessionRegistry {
 
   public endSession(sessionCode: SessionCode): void {
     this.sessionsByCode.delete(sessionCode);
+  }
+
+  /**
+   * Ends every session that has had no connected players for at least
+   * sessionIdleTimeoutMs. Intended to be called on an interval from
+   * main.ts — see docs/17-session-lifecycle-and-capacity.md §1.
+   */
+  public pruneInactiveSessions(currentTimeEpochMs: number = Date.now()): SessionCode[] {
+    const prunedSessionCodes: SessionCode[] = [];
+
+    for (const [sessionCode, session] of this.sessionsByCode) {
+      if (session.isIdleSince(currentTimeEpochMs, this.limits.sessionIdleTimeoutMs)) {
+        this.sessionsByCode.delete(sessionCode);
+        prunedSessionCodes.push(sessionCode);
+      }
+    }
+
+    return prunedSessionCodes;
   }
 }

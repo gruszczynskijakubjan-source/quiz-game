@@ -13,17 +13,23 @@ Start with [docs/00-assumptions.md](docs/00-assumptions.md), then:
 | 02 | [backend-frontend-split-elixir-vs-typescript.md](docs/02-backend-frontend-split-elixir-vs-typescript.md) | Why Node/TS over Elixir |
 | 03 | [libraries-and-tooling.md](docs/03-libraries-and-tooling.md) | Chosen libraries, code-quality tooling |
 | 04 | [game-modes-catalog.md](docs/04-game-modes-catalog.md) | 30 game modes + the plugin architecture behind them |
-| 05 | [architecture-gaps.md](docs/05-architecture-gaps.md) | Round 1 gap audit (resolved) |
+| 05 | [architecture-gaps.md](docs/05-architecture-gaps.md) | Gap audit round 1 (resolved) |
 | 06 | [data-model.md](docs/06-data-model.md) | ER diagram and persistence rules |
 | 07 | [realtime-flow-and-resilience.md](docs/07-realtime-flow-and-resilience.md) | Buzz-in sequence diagram + reconnection strategy |
 | 08 | [api-surface.md](docs/08-api-surface.md) | tRPC procedures and WebSocket events |
 | 09 | [moderator-authorization.md](docs/09-moderator-authorization.md) | Who can moderate, co-hosting, handoff |
 | 10 | [testing-strategy.md](docs/10-testing-strategy.md) | Coverage policy by layer |
-| 11 | [deployment.md](docs/11-deployment.md) | LAN vs hosted deployment, env vars, CI |
+| 11 | [deployment.md](docs/11-deployment.md) | LAN vs hosted deployment, env vars, migrations, CI |
 | 12 | [observability.md](docs/12-observability.md) | Logging, metrics, error tracking |
 | 13 | [theme-schema-versioning.md](docs/13-theme-schema-versioning.md) | Theme contract compatibility policy |
 | 14 | [appendix-notes.md](docs/14-appendix-notes.md) | Accessibility, moderation, i18n, glossary |
-| 15 | [gap-audit-round-2.md](docs/15-gap-audit-round-2.md) | Round 2 gap audit (open) |
+| 15 | [gap-audit-round-2.md](docs/15-gap-audit-round-2.md) | Gap audit round 2 (resolved) |
+| 16 | [content-licensing-policy.md](docs/16-content-licensing-policy.md) | Copyright stance for quiz media |
+| 17 | [session-lifecycle-and-capacity.md](docs/17-session-lifecycle-and-capacity.md) | Session reaping + capacity limits |
+| 18 | [frontend-component-architecture.md](docs/18-frontend-component-architecture.md) | C4 level 3 for the Web Client |
+| 19 | [upload-and-abuse-controls.md](docs/19-upload-and-abuse-controls.md) | Upload validation, rate limiting |
+| 20 | [gap-audit-round-3.md](docs/20-gap-audit-round-3.md) | Gap audit round 3 (mostly resolved; a few open) |
+| 21 | [quiz-versioning.md](docs/21-quiz-versioning.md) | Quiz immutability, forking, preview sessions |
 
 Architecture (C4 diagrams): [docs/c4/README.md](docs/c4/README.md). Decision history: [docs/adr/README.md](docs/adr/README.md).
 
@@ -32,12 +38,13 @@ Architecture (C4 diagrams): [docs/c4/README.md](docs/c4/README.md). Decision his
 ```
 apps/backend/       NestJS + Socket.IO API and Game Session Engine
 apps/frontend/       React + Vite SPA
-packages/contracts/  Shared Zod schemas (DTOs, WebSocket events, theme contract)
+packages/contracts/  Shared Zod schemas (DTOs, WebSocket events, theme contract, error codes)
 ```
 
 ## Getting started
 
 ```bash
+cp .env.example .env
 pnpm install
 pnpm dev
 ```

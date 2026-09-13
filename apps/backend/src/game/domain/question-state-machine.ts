@@ -1,4 +1,4 @@
-import type { QuestionPhase } from "@quiz-game/contracts";
+import { ERROR_CODES, type ErrorCode, type QuestionPhase } from "@quiz-game/contracts";
 
 const ALLOWED_TRANSITIONS: Readonly<Record<QuestionPhase, ReadonlyArray<QuestionPhase>>> = {
   presenting: ["buzzInPhase"],
@@ -9,6 +9,8 @@ const ALLOWED_TRANSITIONS: Readonly<Record<QuestionPhase, ReadonlyArray<Question
 };
 
 export class InvalidQuestionTransitionError extends Error {
+  public readonly code: ErrorCode = ERROR_CODES.INVALID_QUESTION_TRANSITION;
+
   public constructor(from: QuestionPhase, to: QuestionPhase) {
     super(`Cannot transition question from "${from}" to "${to}".`);
   }

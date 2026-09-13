@@ -1,0 +1,17 @@
+/**
+ * Central registry of error codes used across tRPC and WebSocket error
+ * payloads. Exists so "PLAYER_ALREADY_REGISTERED"-style strings are defined
+ * exactly once and imported everywhere, instead of being retyped as magic
+ * string literals at each call site — see docs/00-assumptions.md §2.2.
+ */
+export const ERROR_CODES = {
+  PLAYER_ALREADY_REGISTERED: "PLAYER_ALREADY_REGISTERED",
+  SESSION_NOT_JOINABLE: "SESSION_NOT_JOINABLE",
+  SERVER_AT_CAPACITY: "SERVER_AT_CAPACITY",
+  RATE_LIMITED: "RATE_LIMITED",
+  UNKNOWN_SESSION: "UNKNOWN_SESSION",
+  UNAUTHORIZED_MODERATOR_ACTION: "UNAUTHORIZED_MODERATOR_ACTION",
+  INVALID_QUESTION_TRANSITION: "INVALID_QUESTION_TRANSITION",
+} as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
