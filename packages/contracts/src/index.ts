@@ -7,3 +7,4 @@ export * from "./themes/index.js";
 export * from "./lobby.js";
 export * from "./action-result.js";
 export * from "./moderator-actions.js";
+export * from "./reconnect.js";

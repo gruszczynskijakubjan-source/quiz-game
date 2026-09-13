@@ -12,6 +12,8 @@ import type {
   JoinSessionResult,
   LobbyEvent,
   OverrideScorePayload,
+  RejoinSessionPayload,
+  RejoinSessionResult,
   ResolveBuzzPayload,
   UpdateTimerSettingsPayload,
 } from "@quiz-game/contracts";
@@ -116,6 +118,13 @@ export function joinSession(
   payload: JoinSessionPayload,
 ): Promise<ActionResult<JoinSessionResult>> {
   return emitAction(socket, "joinSession", payload);
+}
+
+export function rejoinSession(
+  socket: Socket,
+  payload: RejoinSessionPayload,
+): Promise<ActionResult<RejoinSessionResult>> {
+  return emitAction(socket, "rejoinSession", payload);
 }
 
 export function createTeam(socket: Socket, payload: CreateTeamPayload): Promise<ActionResult> {

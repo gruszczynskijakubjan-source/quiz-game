@@ -7,6 +7,7 @@ import type {
   CreateSessionResult,
   GameEvent,
   JoinSessionResult,
+  RejoinSessionResult,
 } from "@quiz-game/contracts";
 
 /**
@@ -167,5 +168,78 @@ describe("SessionGateway (integration)", () => {
     });
 
     expect(result).toMatchObject({ ok: false, code: "UNKNOWN_SESSION" });
+  });
+
+  it("lets a player who lost their connection rejoin mid-question with full state", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+    await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+
+    // Simulate a dropped connection: disconnect and reconnect on a fresh socket.
+    playerSocket.disconnect();
+    const reconnectedSocket = connectClient();
+
+    const rejoined = await emitWithAck<RejoinSessionResult>(reconnectedSocket, "rejoinSession", {
+      sessionCode: created.sessionCode,
+      playerId: joined.playerId,
+    });
+
+    expect(rejoined.ok).toBe(true);
+    if (!rejoined.ok) return;
+    expect(rejoined.displayName).toBe("Kuba");
+    expect(rejoined.role).toBe("player");
+    expect(rejoined.currentQuestion?.phase).toBe("buzzInPhase");
+    expect(rejoined.currentQuestion?.buzzerQueue).toHaveLength(1);
+    expect(rejoined.currentQuestion?.buzzerQueue[0]).toMatchObject({ playerId: joined.playerId });
+  });
+
+  it("lets the moderator rejoin while still in the lobby, before the game starts", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    hostSocket.disconnect();
+    const reconnectedSocket = connectClient();
+
+    const rejoined = await emitWithAck<RejoinSessionResult>(reconnectedSocket, "rejoinSession", {
+      sessionCode: created.sessionCode,
+      playerId: created.playerId,
+    });
+
+    expect(rejoined.ok).toBe(true);
+    if (!rejoined.ok) return;
+    expect(rejoined.role).toBe("moderator");
+    expect(rejoined.lobby.status).toBe("lobby");
+    expect(rejoined.currentQuestion).toBeNull();
+  });
+
+  it("rejects rejoining with a playerId that never joined this session", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const strangerSocket = connectClient();
+    const result = await emitWithAck(strangerSocket, "rejoinSession", {
+      sessionCode: created.sessionCode,
+      playerId: "not-a-real-player-id",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "UNKNOWN_PLAYER" });
   });
 });

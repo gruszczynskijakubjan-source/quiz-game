@@ -54,6 +54,18 @@ export class GameSession {
    */
   public currentQuestionModeConfigOverride: ClassicQuizModeConfig | null = null;
 
+  /**
+   * The epoch-ms deadline the current phase will auto-advance at, mirrored
+   * from every broadcastQuestionState call so a rejoining client
+   * (docs/00-assumptions.md §3.2's resilience requirement) can be told the
+   * countdown already in progress instead of losing it on reconnect. Null
+   * when the current phase has no active timer.
+   */
+  public phaseDeadlineEpochMs: number | null = null;
+
+  /** Set once the round has no more questions to present — lets a rejoining client show the same "round complete" state a still-connected client would see. */
+  public roundCompleted = false;
+
   private lastActivityAtEpochMs: number;
 
   public constructor(

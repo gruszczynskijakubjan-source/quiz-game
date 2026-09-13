@@ -68,6 +68,22 @@ export class LobbyRoster {
     return this.playersById.has(playerId);
   }
 
+  public getPlayer(playerId: PlayerId): LobbyPlayer | undefined {
+    const record = this.playersById.get(playerId);
+
+    if (record === undefined) {
+      return undefined;
+    }
+
+    return {
+      playerId: record.playerId,
+      displayName: record.displayName,
+      role: record.role,
+      teamId: record.teamId,
+      connectionState: record.connectionState,
+    };
+  }
+
   public setPlayerConnectionState(
     playerId: PlayerId,
     connectionState: "connected" | "disconnected",

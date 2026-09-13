@@ -18,6 +18,7 @@ import {
   createTeamPayloadSchema,
   joinSessionPayloadSchema,
   overrideScorePayloadSchema,
+  rejoinSessionPayloadSchema,
   resolveBuzzPayloadSchema,
   updateTimerSettingsPayloadSchema,
   type ActionResult,
@@ -36,6 +37,9 @@ import {
   type LobbyEvent,
   type OverrideScorePayload,
   type QuestionPhase,
+  type RejoinedQuestion,
+  type RejoinSessionPayload,
+  type RejoinSessionResult,
   type ResolveBuzzPayload,
   type UpdateTimerSettingsPayload,
 } from "@quiz-game/contracts";
@@ -179,6 +183,74 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         playerId,
         lobby: session.lobby.toLobbyState(session.sessionCode),
         theme: session.theme,
+      };
+    });
+  }
+
+  @SubscribeMessage("rejoinSession")
+  public handleRejoinSession(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult<RejoinSessionResult> {
+    return this.runAction(() => {
+      const payload: RejoinSessionPayload = rejoinSessionPayloadSchema.parse(rawPayload);
+      const session = this.sessionRegistry.getByCode(payload.sessionCode);
+      const player = session.lobby.getPlayer(payload.playerId);
+
+      if (player === undefined) {
+        throw Object.assign(new Error("No such player in this session."), {
+          code: ERROR_CODES.UNKNOWN_PLAYER,
+        });
+      }
+
+      this.attachSocketToSession(socket, session, player.playerId, player.displayName);
+      session.lobby.setPlayerConnectionState(player.playerId, "connected");
+      this.broadcastLobbyUpdated(session);
+
+      const view = this.roundOrchestrator.currentQuestionView(session);
+      const currentQuestion: RejoinedQuestion | null =
+        view === null
+          ? null
+          : {
+              roundId: view.roundId,
+              questionId: view.questionId,
+              prompt: view.prompt,
+              options: view.options,
+              questionNumber: view.questionNumber,
+              totalQuestions: view.totalQuestions,
+              phase: session.currentQuestion.phase,
+              ...(session.phaseDeadlineEpochMs !== null
+                ? { phaseDeadlineEpochMs: session.phaseDeadlineEpochMs }
+                : {}),
+              buzzerQueue: session.buzzerQueue.toSnapshot().map((entry) => ({
+                playerId: entry.playerId,
+                playerDisplayName: entry.playerDisplayName,
+                arrivalRank: entry.arrivalRank,
+                receivedAtEpochMs: entry.receivedAt,
+              })),
+            };
+
+      const lobby = session.lobby.toLobbyState(session.sessionCode);
+      const teamScores = lobby.teams.map((team) => {
+        const total = session.scoreBoard.teamTotal(session.lobby.memberIdsOfTeam(team.teamId));
+        return {
+          teamId: team.teamId,
+          systemPoints: total.systemPoints,
+          manualPoints: total.manualPoints,
+        };
+      });
+
+      return {
+        playerId: player.playerId,
+        displayName: player.displayName,
+        role: player.role,
+        lobby,
+        theme: session.theme,
+        timerSettings: this.roundOrchestrator.currentTimerSettings(session),
+        currentQuestion,
+        roundCompleted: session.roundCompleted,
+        playerScores: session.scoreBoard.snapshot(),
+        teamScores,
       };
     });
   }
@@ -384,6 +456,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       this.timeoutScheduler.cancel(session.sessionCode);
 
       if (!this.roundOrchestrator.hasNextQuestion(session)) {
+        session.roundCompleted = true;
         this.broadcastGameEvent(session, {
           type: "roundCompleted",
           sessionCode: session.sessionCode,
@@ -652,6 +725,11 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     if (question === null) {
       return;
     }
+
+    // Mirrored onto the session so a rejoining client can be told the
+    // countdown already in progress (docs/00-assumptions.md §3.2) instead
+    // of the deadline only ever living in the events already broadcast.
+    session.phaseDeadlineEpochMs = phaseDeadlineEpochMs ?? null;
 
     this.broadcastGameEvent(session, {
       type: "questionStateChanged",

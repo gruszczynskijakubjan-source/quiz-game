@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import type { Socket } from "socket.io-client";
 import { ThemeProvider } from "../theme/theme-provider.js";
 import { RealtimeSocketProvider } from "../shared/realtime/realtime-socket-context.js";
-import { connectRealtimeClient } from "../shared/realtime/realtime-client.js";
+import { connectRealtimeClient, rejoinSession } from "../shared/realtime/realtime-client.js";
 import { useGameSessionStore } from "../shared/stores/game-session-store.js";
+import { clearSessionIdentity, loadSessionIdentity } from "../shared/stores/session-persistence.js";
 import { AudioProvider } from "../shared/audio/audio-context.js";
 import { BuzzSoundEffect } from "../shared/audio/BuzzSoundEffect.js";
 import { LobbyScreen } from "../features/lobby/LobbyScreen.js";
@@ -37,11 +38,37 @@ function AppShell(): JSX.Element {
   const sessionStatus = useGameSessionStore((state) => state.sessionStatus);
   const localIdentity = useGameSessionStore((state) => state.localIdentity);
   const activeTheme = useGameSessionStore((state) => state.activeTheme);
+  const sessionCode = useGameSessionStore((state) => state.sessionCode);
   const { t } = useTranslation();
 
   useEffect(() => {
     const connectedSocket = connectRealtimeClient(BACKEND_URL);
     setSocket(connectedSocket);
+
+    // Reattaches to a session this browser already joined — after a
+    // refresh, a closed tab, or a dropped connection — instead of leaving
+    // the player stranded at the create-or-join screen with no way back in
+    // (docs/00-assumptions.md §3.2). Re-runs on every "connect" (including
+    // Socket.IO's own automatic reconnects), which is harmless: rejoining
+    // with the same playerId just resyncs the latest state.
+    connectedSocket.on("connect", () => {
+      const storedIdentity = loadSessionIdentity();
+
+      if (storedIdentity === null) {
+        return;
+      }
+
+      void rejoinSession(connectedSocket, {
+        sessionCode: storedIdentity.sessionCode,
+        playerId: storedIdentity.playerId,
+      }).then((result) => {
+        if (result.ok) {
+          useGameSessionStore.getState().hydrateFromRejoin(result);
+        } else {
+          clearSessionIdentity();
+        }
+      });
+    });
 
     return () => {
       connectedSocket.disconnect();
@@ -84,6 +111,7 @@ function AppShell(): JSX.Element {
               active={screen === "creator"}
               onClick={() => setScreen("creator")}
             />
+            {sessionCode !== null && <SessionCodeBadge sessionCode={sessionCode} />}
             <LanguageSwitcher />
           </nav>
 
@@ -93,6 +121,29 @@ function AppShell(): JSX.Element {
         </RealtimeSocketProvider>
       </AudioProvider>
     </ThemeProvider>
+  );
+}
+
+function SessionCodeBadge({ sessionCode }: { readonly sessionCode: string }): JSX.Element {
+  const { t } = useTranslation();
+
+  return (
+    <span
+      className="text-mono"
+      title={t("waitingRoom.sessionCode")}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "0.4rem",
+        padding: "0.2rem 0.6rem",
+        borderRadius: "999px",
+        border: "1px solid var(--theme-ink-muted)",
+        fontSize: "0.75rem",
+      }}
+    >
+      <span style={{ opacity: 0.6 }}>{t("waitingRoom.sessionCode")}</span>
+      <span style={{ letterSpacing: "0.15em" }}>{sessionCode}</span>
+    </span>
   );
 }
 

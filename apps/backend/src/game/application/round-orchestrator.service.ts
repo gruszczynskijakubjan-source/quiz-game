@@ -140,6 +140,40 @@ export class RoundOrchestratorService {
     return this.modeConfigFor(session.activeRound?.modeConfig);
   }
 
+  /** The timer settings a client should currently show — the round's in-progress config once started, or the staged pregame default before it has. */
+  public currentTimerSettings(session: GameSession): ClassicQuizModeConfig {
+    if (session.activeRound !== null) {
+      return this.effectiveModeConfig(session);
+    }
+
+    return this.modeConfigFor(session.pendingModeConfig);
+  }
+
+  /**
+   * Rebuilds the currently-presented question's public view without
+   * mutating any state — used to catch a rejoining client up
+   * (docs/00-assumptions.md §3.2's resilience requirement) without
+   * restarting the buzzer queue or question state machine the way
+   * startRound()/advanceToNextQuestion() do.
+   */
+  public currentQuestionView(session: GameSession): PresentedQuestionView | null {
+    const question = session.activeQuestion;
+
+    if (session.activeRound === null || question === null) {
+      return null;
+    }
+
+    return {
+      roundId: session.activeRound.id,
+      questionId: question.id,
+      prompt: question.prompt,
+      options: this.publicOptionsFor(question),
+      questionNumber: session.activeQuestionIndex + 1,
+      totalQuestions: session.activeRound.questions.length,
+      modeConfig: this.effectiveModeConfig(session),
+    };
+  }
+
   private beginActiveQuestion(session: GameSession): PresentedQuestionView {
     const question = session.activeQuestion;
 

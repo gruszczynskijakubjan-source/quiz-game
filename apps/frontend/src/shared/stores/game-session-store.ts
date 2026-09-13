@@ -7,11 +7,17 @@ import type {
   PlayerRole,
   QuestionPhase,
   QuestionPresentedEvent,
+  RejoinSessionResult,
   SessionStatus,
   Theme,
   TimerSettingsChangedEvent,
 } from "@quiz-game/contracts";
 import { astraSignalTheme, classicQuizModeConfigSchema } from "@quiz-game/contracts";
+import {
+  clearSessionIdentity,
+  saveSessionIdentity,
+  type StoredSessionIdentity,
+} from "./session-persistence.js";
 
 /**
  * The Game Session Store from docs/18-frontend-component-architecture.md §1.
@@ -85,6 +91,7 @@ interface GameSessionState {
   setActiveGameMode: (gameModeId: string) => void;
   setTimerSettings: (settings: TimerSettingsChangedEvent) => void;
   setActiveTheme: (theme: Theme) => void;
+  hydrateFromRejoin: (result: RejoinSessionResult) => void;
 }
 
 const INITIAL_STATE = {
@@ -110,6 +117,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   setLocalIdentity: (sessionCode, identity): void => {
     set({ sessionCode, localIdentity: identity });
+    saveSessionIdentity({ sessionCode, ...identity });
   },
 
   applyLobbyState: (lobby): void => {
@@ -127,6 +135,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   leaveSession: (): void => {
     set(INITIAL_STATE);
+    clearSessionIdentity();
   },
 
   setQuestionPhase: (phase, phaseDeadlineEpochMs): void => {
@@ -201,5 +210,46 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   setActiveTheme: (theme): void => {
     set({ activeTheme: theme });
+  },
+
+  hydrateFromRejoin: (result): void => {
+    const identity: StoredSessionIdentity = {
+      sessionCode: result.lobby.sessionCode,
+      playerId: result.playerId,
+      displayName: result.displayName,
+      role: result.role,
+    };
+    saveSessionIdentity(identity);
+
+    set({
+      sessionCode: result.lobby.sessionCode,
+      sessionStatus: result.lobby.status,
+      localIdentity: {
+        playerId: result.playerId,
+        displayName: result.displayName,
+        role: result.role,
+      },
+      players: result.lobby.players,
+      teams: result.lobby.teams,
+      activeTheme: result.theme,
+      timerSettings: result.timerSettings,
+      currentQuestion:
+        result.currentQuestion === null
+          ? null
+          : {
+              roundId: result.currentQuestion.roundId,
+              questionId: result.currentQuestion.questionId,
+              prompt: result.currentQuestion.prompt,
+              options: result.currentQuestion.options,
+              questionNumber: result.currentQuestion.questionNumber,
+              totalQuestions: result.currentQuestion.totalQuestions,
+            },
+      currentQuestionPhase: result.currentQuestion?.phase ?? null,
+      phaseDeadlineEpochMs: result.currentQuestion?.phaseDeadlineEpochMs ?? null,
+      buzzerQueue: result.currentQuestion?.buzzerQueue ?? [],
+      playerScores: result.playerScores,
+      teamScores: result.teamScores,
+      roundCompleted: result.roundCompleted,
+    });
   },
 }));
