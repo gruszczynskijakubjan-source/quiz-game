@@ -58,6 +58,7 @@ C4Deployment
 ```
 
 - Same backend Docker image as LAN mode — the only difference is which environment variables are set (see §3) and that Postgres is managed rather than a local container.
+- The backend exposes `GET /health` (`apps/backend/src/health/health.controller.ts`) as the liveness/readiness probe every PaaS provider named above expects before routing traffic to a new deploy or restarting a hung instance. Currently confirms the process itself is up; extend it to also ping the database once Prisma is wired in (§4) — a process that's alive but can't reach its database should fail the probe, not pass it.
 - Frontend is built once (`pnpm --filter frontend build`) and served as static assets from a CDN/static host, separately from the backend — matches the container split in [c4/02-containers.md](c4/02-containers.md) and avoids paying for a Node process just to serve static files.
 - WSS (TLS-terminated WebSocket) is required in hosted mode — most PaaS providers terminate TLS at the edge automatically; nothing app-specific is needed beyond using `wss://` on the client when `location.protocol === 'https:'`.
 

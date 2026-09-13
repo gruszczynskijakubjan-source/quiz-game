@@ -30,6 +30,7 @@ Start with [docs/00-assumptions.md](docs/00-assumptions.md), then:
 | 19 | [upload-and-abuse-controls.md](docs/19-upload-and-abuse-controls.md) | Upload validation, rate limiting |
 | 20 | [gap-audit-round-3.md](docs/20-gap-audit-round-3.md) | Gap audit round 3 (mostly resolved; a few open) |
 | 21 | [quiz-versioning.md](docs/21-quiz-versioning.md) | Quiz immutability, forking, preview sessions |
+| 22 | [frontend-performance-baseline.md](docs/22-frontend-performance-baseline.md) | Device/browser support baseline, asset caching |
 
 Architecture (C4 diagrams): [docs/c4/README.md](docs/c4/README.md). Decision history: [docs/adr/README.md](docs/adr/README.md).
 
