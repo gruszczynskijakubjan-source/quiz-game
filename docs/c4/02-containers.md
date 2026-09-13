@@ -1,51 +1,51 @@
-# C4 — Poziom 2: Diagram Kontenerów (Container)
+# C4 — Level 2: Containers
 
-Rozbicie QuizGame na wdrażalne jednostki. Nazwy technologii w nawiasach są **przykładowe/orientacyjne** — ostateczny wybór jest przedmiotem osobnego dokumentu [01-stack-technologiczny.md](../01-stack-technologiczny.md); diagram ma pokazywać kształt architektury niezależnie od konkretnej technologii.
+Breaks QuizGame down into deployable units, now with the concrete technology choices from [01-technology-stack.md](../01-technology-stack.md) and [03-libraries-and-tooling.md](../03-libraries-and-tooling.md).
 
 ```mermaid
 C4Container
     title QuizGame — Containers
 
     Person(moderator, "Moderator")
-    Person(player, "Gracz")
-    Person(author, "Twórca quizu")
+    Person(player, "Player")
+    Person(author, "Quiz author")
 
     System_Boundary(quizGame, "QuizGame") {
-        Container(webClient, "Web Client", "SPA (przeglądarka)", "Wspólny interfejs dla moderatora, gracza i twórcy quizu — widoki: lobby, gra, kreator. Mobile-first dla widoku gracza.")
+        Container(webClient, "Web Client", "React 18 + TypeScript SPA (Vite)", "Shared UI for moderator, player, and quiz author — lobby, game, and creator views. Mobile-first for the player view.")
 
-        Container(apiGateway, "API Application", "Backend HTTP + WebSocket", "Warstwa aplikacji: obsługa żądań REST (CRUD quizów/kont sesji) oraz kanału czasu rzeczywistego (zgłoszenia, stan gry, punktacja)")
+        Container(apiGateway, "API Application", "NestJS (Fastify) + Socket.IO", "Application layer: REST/tRPC endpoints (quiz/session CRUD) and the realtime WebSocket channel (buzz-ins, game state, scoring)")
 
-        Container(gameEngine, "Game Session Engine", "Moduł domenowy (w procesie API lub wydzielony)", "Rdzeń logiki: maszyny stanów sesji i pytań, reguły punktacji, reguły trybów gry. Opisany szczegółowo na poziomie 3.")
+        Container(gameEngine, "Game Session Engine", "TypeScript domain module (in-process with the API)", "Core logic: session and question state machines, scoring rules, game-mode rules. Detailed at level 3.")
 
-        Container(themeEngine, "Theme Rendering Engine", "Moduł w Web Client", "Interpretuje 'theme contract' i renderuje UI zgodnie z wgranym motywem, bez zależności od logiki gry")
+        Container(themeEngine, "Theme Rendering Engine", "Module inside Web Client", "Interprets the 'theme contract' (Zod schema + CSS custom properties) and renders the UI accordingly, with no dependency on game logic")
 
-        ContainerDb(database, "Baza danych", "Relacyjna / dokumentowa", "Quizy, pytania, motywy, historia sesji i wyników")
+        ContainerDb(database, "Database", "PostgreSQL (via Prisma)", "Quizzes, questions, themes, session history and results")
 
-        Container(realtimeChannel, "Kanał czasu rzeczywistego", "WebSocket / Pub-Sub", "Rozgłaszanie zmian stanu gry do wszystkich podłączonych klientów (lobby, buzzer, wyniki na żywo)")
+        Container(realtimeChannel, "Realtime channel", "Socket.IO rooms (one room per session code)", "Broadcasts game-state changes to every connected client (lobby, buzzer, live scores)")
     }
 
-    System_Ext(mediaStorage, "Magazyn plików", "Zasoby motywów, audio, obrazy")
+    System_Ext(mediaStorage, "File storage", "Theme assets, audio, images")
 
-    Rel(moderator, webClient, "Używa", "HTTPS")
-    Rel(player, webClient, "Używa", "HTTPS")
-    Rel(author, webClient, "Używa (kreator)", "HTTPS")
+    Rel(moderator, webClient, "Uses", "HTTPS")
+    Rel(player, webClient, "Uses", "HTTPS")
+    Rel(author, webClient, "Uses (creator)", "HTTPS")
 
-    Rel(webClient, apiGateway, "Wywołania API (tworzenie quizu, sesji, dołączanie)", "HTTPS/JSON")
-    Rel(webClient, realtimeChannel, "Subskrypcja stanu gry / wysyłanie zdarzeń (buzz, odpowiedź)", "WebSocket")
+    Rel(webClient, apiGateway, "API calls (create quiz, create session, join)", "tRPC/HTTPS")
+    Rel(webClient, realtimeChannel, "Subscribes to game state / sends events (buzz, answer)", "WebSocket (Socket.IO)")
 
-    Rel(apiGateway, gameEngine, "Deleguje logikę sesji/pytań", "wywołanie w procesie / wewnętrzne API")
-    Rel(gameEngine, realtimeChannel, "Publikuje zmiany stanu gry", "Pub-Sub")
-    Rel(apiGateway, database, "Odczyt/zapis", "SQL / ORM")
-    Rel(gameEngine, database, "Zapis wyników i historii", "SQL / ORM")
+    Rel(apiGateway, gameEngine, "Delegates session/question logic", "in-process call")
+    Rel(gameEngine, realtimeChannel, "Publishes game-state changes", "Socket.IO broadcast")
+    Rel(apiGateway, database, "Read/write", "Prisma")
+    Rel(gameEngine, database, "Writes results and history", "Prisma")
 
-    Rel(webClient, themeEngine, "Renderuje aktywny motyw", "w procesie")
-    Rel(apiGateway, mediaStorage, "Odczyt/zapis zasobów motywów i mediów", "Filesystem / Object Storage API")
-    Rel(webClient, mediaStorage, "Pobiera zasoby motywu/mediów", "HTTPS")
+    Rel(webClient, themeEngine, "Renders the active theme", "in-process")
+    Rel(apiGateway, mediaStorage, "Reads/writes theme and media assets", "Filesystem / Object Storage API")
+    Rel(webClient, mediaStorage, "Fetches theme/media assets", "HTTPS")
 ```
 
-## Uwagi projektowe
+## Design notes
 
-- **`Game Session Engine` jest wydzielony logicznie od `API Application`** nawet jeśli w pierwszej iteracji działają w jednym procesie — to jest granica modułu (bounded context), nie koniecznie osobny serwis. Wydzielenie jako osobny proces/serwis jest możliwe później bez zmiany reszty architektury.
-- **`Theme Rendering Engine`** nie zna reguł gry — konsumuje wyłącznie zdarzenia stanu (np. "pokaż pytanie", "pokaż wynik") i "theme contract" (patrz [00-zalozenia.md §3.6](../00-zalozenia.md#36-motywy-themes)). Dzięki temu nowy motyw nie wymaga zmian w kodzie aplikacji.
-- **`realtimeChannel`** jest wydzielony koncepcyjnie, aby uwypuklić, że stan gry jest rozgłaszany (broadcast), a nie odpytywany (polling) — kluczowe dla płynności trybu "kto pierwszy" (buzzer).
-- W trybie **LAN** wszystkie kontenery poza `Web Client` (który działa w przeglądarkach graczy) mogą działać na jednej maszynie (np. laptop moderatora); w trybie **hostowanym** te same kontenery są wdrażane u dostawcy chmury — architektura nie zakłada różnic.
+- **`Game Session Engine` is logically separate from `API Application`**, even though in the first iteration they run in the same Node.js process — this is a module boundary (bounded context), not necessarily a separate process. Extracting it into its own service later is possible without changing the rest of the architecture.
+- **`Theme Rendering Engine`** knows nothing about game rules — it only consumes state events (e.g. "show question", "show result") and the "theme contract" (see [00-assumptions.md §3.6](../00-assumptions.md#36-themes)). This is what lets a new theme ship without any application code changes, and it's also what makes the **simplified, form-based theme editor** possible: because the engine only ever consumes a small, flat set of named tokens, an author-facing form can fully populate that contract without hand-written config. The default theme, **Astra Signal**, is just one instance of this same package format.
+- **`realtimeChannel`** is called out separately to make explicit that game state is *broadcast*, not polled — critical for the "first to answer" buzzer mode to feel instant. Concretely, it is a Socket.IO room per session code (`session:{code}`); see [02-backend-frontend-split-elixir-vs-typescript.md](../02-backend-frontend-split-elixir-vs-typescript.md) for the reasoning behind this specific choice versus the Elixir/Phoenix alternative.
+- In **LAN** mode every container except `Web Client` (which runs in players' browsers) can run on a single machine (e.g. the moderator's laptop); in **hosted** mode the same containers are deployed to a cloud provider — the architecture assumes no difference between the two.

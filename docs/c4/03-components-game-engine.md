@@ -1,72 +1,72 @@
-# C4 — Poziom 3: Diagram Komponentów — Game Session Engine
+# C4 — Level 3: Components — Game Session Engine
 
-Rozbicie kontenera `Game Session Engine` (patrz [02-containers.md](02-containers.md)) na komponenty. To serce systemu — tu żyją reguły z [00-zalozenia.md §3](../00-zalozenia.md#3-założenia-biznesowe-funkcjonalne).
+Breaks the `Game Session Engine` container (see [02-containers.md](02-containers.md)) into components. This is the heart of the system — home to the rules from [00-assumptions.md §3](../00-assumptions.md#3-business-assumptions-functional).
 
 ```mermaid
 C4Component
     title QuizGame — Game Session Engine — Components
 
     Container_Boundary(gameEngine, "Game Session Engine") {
-        Component(sessionLifecycle, "Session Lifecycle Manager", "Domain Service", "Tworzy sesję z quizu, zarządza dołączaniem graczy do lobby, przypisaniem do drużyn, startem/końcem sesji")
+        Component(sessionLifecycle, "Session Lifecycle Manager", "Domain Service", "Creates a session from a quiz, manages players joining the lobby, team assignment, session start/end")
 
-        Component(roundOrchestrator, "Round Orchestrator", "Domain Service", "Steruje przechodzeniem między pytaniami/konkurencjami w ramach sesji, zgodnie z kolejnością zdefiniowaną w quizie")
+        Component(roundOrchestrator, "Round Orchestrator", "Domain Service", "Drives the transition between questions/competitions within a session, following the order defined in the quiz")
 
-        Component(questionStateMachine, "Question State Machine", "Domain Model", "Maszyna stanów pojedynczego pytania: Prezentacja → Faza zgłoszeń (buzzer) → Rozstrzygnięcie moderatora → [opcjonalnie] Faza ABCD → Zamknięte. Wspólna dla wszystkich typów pytań (rdzeń z §3.4)")
+        Component(questionStateMachine, "Question State Machine", "Domain Model", "State machine for a single question: Presenting → Buzz-in phase → Moderator resolution → [optional] ABCD phase → Closed. Shared across all question types (the core flow from §3.4)")
 
-        Component(gameModeStrategy, "Game Mode Strategy", "Strategy Pattern", "Warianty zachowania per typ gry: Quiz klasyczny, Guess the Song, Progressive Reveal, Familiada, Konkurencja customowa — każdy implementuje wspólny interfejs trybu gry")
+        Component(gameModeStrategy, "Game Mode Strategy", "Strategy Pattern", "Per-game-type behavior: Classic quiz, Guess the Song, Progressive Reveal, Family-Feud-style, Custom competition — each implements a common game-mode interface")
 
-        Component(buzzerQueue, "Buzzer Queue", "Domain Model", "Rejestruje kolejność zgłoszeń graczy z znacznikiem czasu, wyznacza pierwszego zgłaszającego")
+        Component(buzzerQueue, "Buzzer Queue", "Domain Model", "Records the order in which players buzz in with a timestamp, determines who buzzed in first")
 
-        Component(scoringPolicy, "Scoring Policy", "Domain Service", "Nalicza punkty wg reguł: punkt bazowy, premia za pierwszeństwo, punkty ręczne moderatora (oznaczone osobno), brak punktów dla przeciwnika przy błędnej odpowiedzi w trybie 'kto pierwszy'")
+        Component(scoringPolicy, "Scoring Policy", "Domain Service", "Awards points per the rules: base point, first-to-answer bonus, manual moderator points (tagged separately), no points to the opposing team on a wrong 'first to answer' attempt")
 
-        Component(penaltyPolicy, "Penalty Policy", "Domain Service", "Nalicza konfigurowalne kary czasowe (timeout) dla gracza i jego drużyny przy odrzuconej odpowiedzi w trybie Progressive Reveal")
+        Component(penaltyPolicy, "Penalty Policy", "Domain Service", "Applies configurable time penalties to a player and their team when an answer is rejected in Progressive Reveal mode")
 
-        Component(timeoutScheduler, "Timeout Scheduler", "Domain Service", "Zarządza konfigurowalnymi limitami czasu: faza ABCD, kary graczy/drużyn, automatyczne przejścia trybu")
+        Component(timeoutScheduler, "Timeout Scheduler", "Domain Service", "Manages configurable time limits: the ABCD phase, player/team penalties, automatic mode transitions")
 
-        Component(moderatorOverride, "Moderator Override Handler", "Domain Service", "Obsługuje ręczne nadpisanie dowolnego wyniku systemowego przez moderatora na każdym etapie pytania")
+        Component(moderatorOverride, "Moderator Override Handler", "Domain Service", "Handles the moderator manually overriding any system-computed result, at any stage of a question")
 
-        Component(teamScoreAggregator, "Team Score Aggregator", "Domain Service", "Agreguje punkty graczy do wyniku drużyny, zachowując rozbicie na pulę 'systemową' i 'ręczną'")
+        Component(teamScoreAggregator, "Team Score Aggregator", "Domain Service", "Aggregates player points into the team score, preserving the split between the 'system' and 'manual' pools")
 
-        Component(gameEventPublisher, "Game Event Publisher", "Port (Outbound)", "Abstrakcja publikacji zdarzeń stanu gry do kanału czasu rzeczywistego — niezależna od konkretnej technologii transportu")
+        Component(gameEventPublisher, "Game Event Publisher", "Port (Outbound)", "Abstraction for publishing game-state events to the realtime channel — independent of the concrete transport technology")
     }
 
-    Container(realtimeChannel, "Kanał czasu rzeczywistego")
-    ContainerDb(database, "Baza danych")
+    Container(realtimeChannel, "Realtime channel")
+    ContainerDb(database, "Database")
 
-    Rel(sessionLifecycle, roundOrchestrator, "Inicjuje pierwszą rundę po starcie sesji")
-    Rel(roundOrchestrator, questionStateMachine, "Tworzy i przechodzi przez kolejne pytania")
-    Rel(questionStateMachine, gameModeStrategy, "Deleguje zachowanie specyficzne dla typu gry")
-    Rel(questionStateMachine, buzzerQueue, "Rejestruje zgłoszenia w fazie buzzer")
-    Rel(questionStateMachine, timeoutScheduler, "Planuje/anuluje limity czasu fazy")
-    Rel(moderatorOverride, questionStateMachine, "Wymusza zmianę stanu/wyniku")
-    Rel(questionStateMachine, scoringPolicy, "Przekazuje rozstrzygnięcie do naliczenia punktów")
-    Rel(gameModeStrategy, penaltyPolicy, "Progressive Reveal: zgłasza odrzuconą odpowiedź do naliczenia kary")
-    Rel(scoringPolicy, teamScoreAggregator, "Aktualizuje wynik drużyny")
-    Rel(penaltyPolicy, timeoutScheduler, "Rejestruje karę czasową gracza/drużyny")
-    Rel(sessionLifecycle, teamScoreAggregator, "Inicjalizuje drużyny i konfigurację punktacji")
+    Rel(sessionLifecycle, roundOrchestrator, "Kicks off the first round once the session starts")
+    Rel(roundOrchestrator, questionStateMachine, "Creates and advances through successive questions")
+    Rel(questionStateMachine, gameModeStrategy, "Delegates game-type-specific behavior")
+    Rel(questionStateMachine, buzzerQueue, "Records buzz-ins during the buzzer phase")
+    Rel(questionStateMachine, timeoutScheduler, "Schedules/cancels phase time limits")
+    Rel(moderatorOverride, questionStateMachine, "Forces a state/result change")
+    Rel(questionStateMachine, scoringPolicy, "Passes the resolution through for scoring")
+    Rel(gameModeStrategy, penaltyPolicy, "Progressive Reveal: reports a rejected answer for penalty calculation")
+    Rel(scoringPolicy, teamScoreAggregator, "Updates the team score")
+    Rel(penaltyPolicy, timeoutScheduler, "Registers a player/team time penalty")
+    Rel(sessionLifecycle, teamScoreAggregator, "Initializes teams and scoring configuration")
 
-    Rel(questionStateMachine, gameEventPublisher, "Emituje zmiany stanu pytania")
-    Rel(teamScoreAggregator, gameEventPublisher, "Emituje aktualizację wyniku")
-    Rel(gameEventPublisher, realtimeChannel, "Publikuje zdarzenie", "implementacja portu")
+    Rel(questionStateMachine, gameEventPublisher, "Emits question-state changes")
+    Rel(teamScoreAggregator, gameEventPublisher, "Emits score updates")
+    Rel(gameEventPublisher, realtimeChannel, "Publishes the event", "Socket.IO adapter (port implementation)")
 
-    Rel(sessionLifecycle, database, "Odczyt quizu / zapis sesji")
-    Rel(teamScoreAggregator, database, "Zapis historii punktacji")
+    Rel(sessionLifecycle, database, "Reads the quiz / writes the session")
+    Rel(teamScoreAggregator, database, "Writes scoring history")
 ```
 
-## Kluczowe wzorce projektowe
+## Key design patterns
 
-| Wzorzec | Gdzie | Po co |
+| Pattern | Where | Why |
 |---|---|---|
-| **State Machine** | `Question State Machine` | Jawne, testowalne przejścia między fazami pytania (zgłoszenia → rozstrzygnięcie → ABCD → zamknięte); eliminuje rozproszone flagi boolowskie i magic stringi statusów |
-| **Strategy** | `Game Mode Strategy` | Każdy typ gry (Quiz, Guess the Song, Progressive Reveal, Familiada, Custom) implementuje ten sam interfejs trybu gry — dodanie nowego trybu nie modyfikuje istniejącego kodu (Open/Closed Principle) |
-| **Policy / Domain Service** | `Scoring Policy`, `Penalty Policy` | Reguły biznesowe punktacji i kar wydzielone z maszyny stanów — pojedyncza odpowiedzialność, łatwe do testowania jednostkowego niezależnie od przepływu sterowania |
-| **Ports & Adapters (Hexagonal)** | `Game Event Publisher` | Domena nie zna technologii transportu (WebSocket/Pub-Sub) — zależność jest odwrócona (Dependency Inversion Principle), co ułatwia testy i zmianę infrastruktury bez ruszania reguł gry |
-| **Aggregator** | `Team Score Aggregator` | Jedno miejsce odpowiedzialne za spójność sumy drużynowej i rozbicia punktów systemowe/ręczne |
+| **State Machine** | `Question State Machine` | Explicit, testable transitions between question phases (buzz-in → resolution → ABCD → closed); eliminates scattered boolean flags and magic status strings |
+| **Strategy** | `Game Mode Strategy` | Each game type (Quiz, Guess the Song, Progressive Reveal, Family-Feud, Custom) implements the same game-mode interface — adding a new mode never modifies existing code (Open/Closed Principle) |
+| **Policy / Domain Service** | `Scoring Policy`, `Penalty Policy` | Scoring and penalty business rules are pulled out of the state machine — single responsibility, easy to unit-test independent of control flow |
+| **Ports & Adapters (Hexagonal)** | `Game Event Publisher` | The domain has no knowledge of the transport technology (Socket.IO) — the dependency is inverted (Dependency Inversion Principle), making the domain easy to test and the infrastructure easy to swap without touching game rules |
+| **Aggregator** | `Team Score Aggregator` | One place responsible for the consistency of the team total and the system/manual point split |
 
-## Mapowanie na wymagania
+## Mapping to requirements
 
-- Rdzeń buzzer → ABCD z §3.4 → `Question State Machine` + `buzzerQueue` + `timeoutScheduler`.
-- Punkt bazowy + premia za pierwszeństwo, brak punktów dla przeciwnika z §3.3 → `Scoring Policy`.
-- Progressive Reveal (kary czasowe gracza/drużyny) z §3.4 → `gameModeStrategy` (wariant Progressive Reveal) + `penaltyPolicy`.
-- Ręczne nadpisanie wyniku przez moderatora z §3.4 pkt 4 → `Moderator Override Handler`.
-- Rozbicie punktów "systemowe" vs "ręczne" z §3.3 → `Team Score Aggregator`.
+- The buzzer → ABCD core flow from §3.4 → `Question State Machine` + `buzzerQueue` + `timeoutScheduler`.
+- Base point + first-to-answer bonus, no points to the opponent, from §3.3 → `Scoring Policy`.
+- Progressive Reveal (player/team time penalties) from §3.4 → `gameModeStrategy` (the Progressive Reveal variant) + `penaltyPolicy`.
+- Moderator manual override from §3.4 point 4 → `Moderator Override Handler`.
+- The "system" vs "manual" point split from §3.3 → `Team Score Aggregator`.

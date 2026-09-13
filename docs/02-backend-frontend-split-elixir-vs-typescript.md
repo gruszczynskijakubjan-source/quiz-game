@@ -1,29 +1,31 @@
-# Rozbicie na backend + frontend oraz porównanie: Elixir/Phoenix vs TypeScript
+# Backend/frontend split, and a comparison: Elixir/Phoenix vs TypeScript
 
-## 1. Ogólny kształt (niezależny od stosu)
+> Historical note: this comparison informed the decision recorded in [03-libraries-and-tooling.md](03-libraries-and-tooling.md) to go with **Node.js + TypeScript** on both sides. It is kept here as the reasoning trail — the code samples below remain useful as a reference for how the same domain logic differs across runtimes.
 
-Zgodnie z [C4 — poziom 2](c4/02-containers.md), `Web Client` i pozostałe kontenery są **oddzielnymi jednostkami wdrażalnymi** od początku — nie jako coś, co "wydzielimy później". Praktycznie oznacza to monorepo z dwoma niezależnymi aplikacjami:
+## 1. Overall shape (stack-independent)
+
+Per [C4 — level 2](c4/02-containers.md), `Web Client` and the other containers are **separate deployable units** from day one — not something to "extract later". In practice that means a monorepo with two independent apps:
 
 ```
 quiz-game/
-├── backend/     # API + Game Session Engine + kanał realtime + baza
-├── frontend/    # SPA: lobby, gra, kreator, silnik motywów
-└── contracts/   # współdzielone typy/schematy zdarzeń (DTO, WebSocket payloady)
+├── backend/     # API + Game Session Engine + realtime channel + database
+├── frontend/    # SPA: lobby, game, creator, theme engine
+└── contracts/   # shared types/schemas (DTOs, WebSocket event payloads)
 ```
 
-`backend` wystawia:
-- **REST/HTTP** — operacje "administracyjne": tworzenie quizu, tworzenie sesji, dołączanie do lobby.
-- **WebSocket** — kanał czasu rzeczywistego: zgłoszenia (buzz), zmiany stanu pytania, aktualizacje wyniku.
+`backend` exposes:
+- **REST/HTTP** — "administrative" operations: creating a quiz, creating a session, joining a lobby.
+- **WebSocket** — the realtime channel: buzz-ins, question state changes, score updates.
 
-`frontend` nie zna żadnych reguł gry — tylko renderuje stan przychodzący z backendu i wysyła zdarzenia użytkownika (klik "zgłoś się", odpowiedź ABCD, akcje moderatora). Ta granica jest identyczna niezależnie od wybranego stosu backendu.
+`frontend` knows no game rules at all — it only renders the state coming from the backend and sends user events (clicking "buzz in", an ABCD answer, moderator actions). This boundary is identical regardless of the chosen backend stack.
 
-## 2. Przykład: obsługa zgłoszenia (buzz) w fazie "kto pierwszy"
+## 2. Example: handling a buzz-in during the "first to answer" phase
 
-Punkt odniesienia: `Question State Machine` + `Buzzer Queue` z [C4 — poziom 3](c4/03-components-game-engine.md). Scenariusz: gracz naciska "Zgłoś się", backend musi **atomowo** ustalić, czy to pierwsze zgłoszenie, zapisać je i rozgłosić nowy stan do wszystkich (w tym moderatora) — w czasie rzeczywistym, bez pollingu.
+Reference point: `Question State Machine` + `Buzzer Queue` from [C4 — level 3](c4/03-components-game-engine.md). Scenario: a player presses "Buzz in"; the backend must **atomically** determine whether this is the first buzz, record it, and broadcast the new state to everyone (including the moderator) — in real time, with no polling.
 
 ### 2.1 Elixir / Phoenix
 
-W Elixir sesja gry to osobny, długo żyjący **proces** (GenServer) — jeden proces = jedna aktywna sesja/pokój. Zgłoszenia obsługuje się jako komunikaty do tego procesu, więc kolejność jest naturalnie serializowana przez model aktorowy (BEAM) — nie trzeba ręcznie blokować/lockować.
+In Elixir a game session is a separate, long-lived **process** (a GenServer) — one process per active session/room. Buzz-ins are handled as messages sent to that process, so ordering is naturally serialized by the actor model (BEAM) — no manual locking required.
 
 ```elixir
 # lib/quiz_game/game/session_server.ex
@@ -32,7 +34,7 @@ defmodule QuizGame.Game.SessionServer do
 
   alias QuizGame.Game.BuzzerQueue
 
-  # Każda sesja gry to osobny proces, identyfikowany kodem sesji.
+  # Every game session is its own process, identified by the session code.
   def start_link(session_code), do:
     GenServer.start_link(__MODULE__, session_code, name: via(session_code))
 
@@ -44,7 +46,7 @@ defmodule QuizGame.Game.SessionServer do
     {:ok, %{session_code: session_code, buzzer_queue: BuzzerQueue.empty()}}
   end
 
-  # Wywoływane przez PlayerChannel, gdy gracz naciśnie "Zgłoś się".
+  # Called by PlayerChannel when a player presses "Buzz in".
   @impl true
   def handle_call({:register_buzz, player_id, received_at}, _from, state) do
     case BuzzerQueue.register(state.buzzer_queue, player_id, received_at) do
@@ -87,11 +89,11 @@ defmodule QuizGameWeb.PlayerChannel do
 end
 ```
 
-**Kluczowa cecha**: `broadcast/3` do wszystkich uczestników tematu `session:CODE` jest wbudowaną częścią Phoenix Channels — nie trzeba dokładać osobnej infrastruktury Pub/Sub (choć pod spodem Phoenix i tak jej używa). Jeden proces BEAM na sesję świetnie skaluje się do "wielu równoległych sesji gry" z §5 założeń — awaria/zawieszenie jednej sesji nie rusza innych.
+**Key trait**: broadcasting to everyone subscribed to the `session:CODE` topic is a built-in part of Phoenix Channels — you don't need to bolt on a separate Pub/Sub layer (Phoenix uses one internally, but you never touch it directly). One BEAM process per session scales very well to "many concurrent game sessions" (assumptions §5) — one session crashing/hanging never affects another.
 
 ### 2.2 TypeScript (NestJS + Socket.IO)
 
-W Node.js nie ma naturalnej izolacji procesów per sesja w jednym procesie serwera — trzeba **jawnie** zapewnić atomowość (tu: prostą, bo Node jest jednowątkowy w obrębie event loopa, ale stan trzeba samemu trzymać i chronić przed race condition przy async I/O) i jawnie wywołać broadcast.
+Node.js has no natural per-session process isolation within a single server process — you must **explicitly** guarantee atomicity (simple here, since Node is single-threaded within its event loop, but state still has to be held and guarded yourself against async-I/O race conditions) and explicitly trigger the broadcast.
 
 ```typescript
 // backend/src/game/buzzer-queue.ts
@@ -121,8 +123,8 @@ export class BuzzerQueue {
 // backend/src/game/session.gateway.ts
 @WebSocketGateway({ namespace: "/sessions" })
 export class SessionGateway {
-  // Jedna instancja Gatewaya obsługuje WSZYSTKIE sesje —
-  // izolację per-sesja trzeba modelować jawnie (mapa sessionCode -> GameSession).
+  // A single Gateway instance handles ALL sessions —
+  // per-session isolation must be modeled explicitly (sessionCode -> GameSession map).
   constructor(private readonly sessionRegistry: GameSessionRegistry) {}
 
   @SubscribeMessage("buzz")
@@ -149,22 +151,24 @@ export class SessionGateway {
 }
 ```
 
-**Kluczowa cecha**: logika izolacji sesji (`GameSessionRegistry`, `roomName` w Socket.IO) jest **kodem aplikacji**, który sami piszemy i testujemy — nic nie daje jej "za darmo" z platformy, w przeciwieństwie do procesów BEAM. To więcej kodu, ale też więcej jawnej kontroli i mniejszy próg wejścia, jeśli znasz już ekosystem JS/TS.
+**Key trait**: session-isolation logic (`GameSessionRegistry`, Socket.IO's `roomName`) is **application code** you write and test yourself — the platform gives you none of it for free, unlike BEAM processes. That's more code, but also more explicit control and a lower barrier to entry if you already know the JS/TS ecosystem.
 
-## 3. Co się realnie różni
+## 3. What actually differs
 
-| Aspekt | Elixir / Phoenix | TypeScript (NestJS + Socket.IO) |
+| Aspect | Elixir / Phoenix | TypeScript (NestJS + Socket.IO) |
 |---|---|---|
-| **Model współbieżności** | Jeden lekki proces BEAM na sesję gry — izolacja i odporność na awarie "za darmo" z platformy | Jeden proces Node.js (event loop) obsługuje wszystkie sesje — izolację modeluje się w kodzie (rejestr sesji, per-sesja stan w pamięci) |
-| **Realtime / broadcast** | Phoenix Channels + PubSub wbudowane we framework, projektowane dokładnie pod ten scenariusz | Socket.IO (biblioteka, nie framework) — trzeba samemu zarządzać pokojami (rooms) i cyklem życia gniazd |
-| **Skalowanie poziome (wiele instancji serwera)** | Natywny, rozproszony PubSub (Phoenix.PubSub potrafi działać między node'ami BEAM) | Wymaga zewnętrznego brokera (np. Redis adapter dla Socket.IO), żeby broadcast działał między instancjami |
-| **Typowanie / bezpieczeństwo kompilacji** | Dynamiczne typowanie (Elixir), opcjonalnie Dialyzer dla analizy statycznej — słabsze gwarancje niż TS | Statyczne typowanie end-to-end, współdzielone DTO między backendem a frontendem (oba w TS) — mocniejsze wsparcie dla wymogu "brak magic/niejawności" |
-| **Struktura narzucana przez framework** | Phoenix narzuca kontekst/schemat, ale mniej "pudełkowy" niż Nest pod kątem DI | NestJS narzuca moduły + Dependency Injection niemal jak Angular — bardzo czytelna mapa na warstwy z C4 |
-| **Krzywa nauki (jeśli nie znasz języka)** | Stroma — programowanie funkcyjne, model aktorowy, inne nawyki debugowania | Łagodna, jeśli już znasz JS/TS — większość konceptów (klasy, DI, async/await) jest znajoma |
-| **Wrażenie w portfolio** | Rzadkość = wyróżnik, ale trzeba samemu "sprzedać" wartość wyboru | Rozpoznawalny od razu, mniejsze ryzyko, że rekruter pominie z powodu nieznajomości stosu |
-| **Jeden język na cały stack** | Nie — frontend i tak w TS/JS (React), więc dwa języki w repo | Tak — ten sam język i te same typy DTO w `backend/` i `frontend/`, dzielone przez `contracts/` |
-| **Dopasowanie do "wiele równoległych sesji" (multi-tenancy)** | Naturalne — to właśnie do tego BEAM został zaprojektowany (system telekomunikacyjny Ericssona) | Osiągalne, ale wymaga świadomego zaprojektowania rejestru sesji i porządnego sprzątania stanu po zakończeniu gry |
+| **Concurrency model** | One lightweight BEAM process per game session — isolation and fault tolerance "for free" from the platform | One Node.js process (event loop) handles every session — isolation is modeled in code (a session registry, per-session in-memory state) |
+| **Realtime / broadcast** | Phoenix Channels + PubSub built into the framework, designed for exactly this scenario | Socket.IO (a library, not a framework) — rooms and socket lifecycle are managed by hand |
+| **Horizontal scaling (multiple server instances)** | Native distributed PubSub (Phoenix.PubSub can span BEAM nodes) | Needs an external broker (e.g. a Redis adapter for Socket.IO) for broadcasts to work across instances |
+| **Static typing / compile-time safety** | Dynamic typing (Elixir), Dialyzer optionally available for static analysis — weaker guarantees than TS | Static typing end to end, DTOs shared between backend and frontend (both TS) — stronger support for the "no magic/no implicitness" requirement |
+| **Structure imposed by the framework** | Phoenix imposes contexts/schemas, but is less "boxed in" than Nest for DI | NestJS imposes modules + Dependency Injection almost like Angular — maps very cleanly onto the C4 layers |
+| **Learning curve (if you don't know the language)** | Steep — functional programming, the actor model, different debugging habits | Gentle if you already know JS/TS — most concepts (classes, DI, async/await) are familiar |
+| **Portfolio impression** | Rarity is a differentiator, but you have to sell the choice yourself | Instantly recognizable, lower risk a recruiter skips it for unfamiliarity |
+| **One language across the whole stack** | No — the frontend is still TS/JS (React), so two languages in the repo either way | Yes — the same language and the same DTO types in `backend/` and `frontend/`, shared through `contracts/` |
+| **Fit for "many concurrent sessions" (multi-tenancy)** | Natural — this is exactly what BEAM was built for (Ericsson's telecom switching systems) | Achievable, but requires deliberately designing a session registry and careful state cleanup after a game ends |
 
-## 4. Wniosek praktyczny
+## 4. Practical takeaway
 
-Obie opcje spełniają wymóg "backend + frontend rozdzielone" — różnica jest w tym, **gdzie leży ciężar odpowiedzialności za izolację sesji i realtime**: w Elixirze dostajesz to w dużej mierze z platformy (mniej kodu infrastrukturalnego, ale nowy paradygmat do nauki), w TypeScripcie piszesz to sam (więcej jawnego kodu, ale spójny, znany język i typy na całej długości stosu, plus prostszy onboarding jeśli ktokolwiek inny miałby kiedyś dołączyć do projektu).
+Both options satisfy the "backend and frontend are separate" requirement — the difference is **where the burden of session isolation and realtime sits**: in Elixir you get most of it from the platform (less infrastructure code, but a new paradigm to learn); in TypeScript you write it yourself (more explicit code, but one familiar language and one set of types across the whole stack, plus a much easier onboarding path for anyone who might join the project later).
+
+The project ultimately chose the TypeScript path — see [03-libraries-and-tooling.md](03-libraries-and-tooling.md).

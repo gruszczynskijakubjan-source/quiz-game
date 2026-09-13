@@ -1,27 +1,27 @@
-# C4 — Poziom 1: Diagram Kontekstu (System Context)
+# C4 — Level 1: System Context
 
-Pokazuje QuizGame jako całość i jego relacje z użytkownikami oraz systemami zewnętrznymi.
+Shows QuizGame as a whole and its relationships with users and external systems.
 
 ```mermaid
 C4Context
     title QuizGame — System Context
 
-    Person(moderator, "Moderator / Prowadzący", "Zarządza sesją gry, rozstrzyga odpowiedzi, przyznaje punkty")
-    Person(player, "Gracz", "Dołącza do sesji z telefonu/laptopa, zgłasza się i odpowiada")
-    Person(author, "Twórca quizu", "Tworzy quizy, konkurencje i motywy graficzne w kreatorze")
+    Person(moderator, "Moderator / Host", "Runs the game session, adjudicates answers, awards points")
+    Person(player, "Player", "Joins a session from a phone/laptop, buzzes in and answers")
+    Person(author, "Quiz author", "Builds quizzes, competitions, and visual themes in the creator")
 
-    System(quizGame, "QuizGame", "Aplikacja do prowadzenia quizów/gier na żywo: lobby, sesje, punktacja, kreator, motywy")
+    System(quizGame, "QuizGame", "Application for running live quizzes/games: lobby, sessions, scoring, creator, themes")
 
-    System_Ext(mediaStorage, "Magazyn plików", "Przechowuje zasoby motywów i multimedia pytań (audio/obrazy) — lokalny dysk lub obiektowy storage w chmurze")
-    System_Ext(hostingPlatform, "Platforma hostingowa", "Środowisko uruchomieniowe w trybie globalnym (chmura) — alternatywa dla uruchomienia lokalnego w LAN")
+    System_Ext(mediaStorage, "File storage", "Holds theme assets and question media (audio/images) — local disk or cloud object storage")
+    System_Ext(hostingPlatform, "Hosting platform", "The runtime environment in global mode (cloud) — an alternative to running locally on a LAN")
 
-    Rel(moderator, quizGame, "Tworzy/steruje sesją", "HTTPS / WebSocket")
-    Rel(player, quizGame, "Dołącza do lobby, zgłasza się, odpowiada", "HTTPS / WebSocket")
-    Rel(author, quizGame, "Tworzy quizy i motywy", "HTTPS")
-    Rel(quizGame, mediaStorage, "Odczyt/zapis zasobów motywów i mediów", "Filesystem / Object Storage API")
-    Rel(quizGame, hostingPlatform, "Wdrożenie w trybie globalnym", "Deploy")
+    Rel(moderator, quizGame, "Creates/runs the session", "HTTPS / WebSocket")
+    Rel(player, quizGame, "Joins the lobby, buzzes in, answers", "HTTPS / WebSocket")
+    Rel(author, quizGame, "Builds quizzes and themes", "HTTPS")
+    Rel(quizGame, mediaStorage, "Reads/writes theme and media assets", "Filesystem / Object Storage API")
+    Rel(quizGame, hostingPlatform, "Deployed in global mode", "Deploy")
 ```
 
-## Kluczowa decyzja architektoniczna wynikająca z tego poziomu
+## Key architectural decision from this level
 
-System musi działać identycznie niezależnie od tego, czy `hostingPlatform` to laptop moderatora w sieci LAN, czy zewnętrzny dostawca chmury — stąd wymóg pełnej konfigurowalności przez zmienne środowiskowe i brak twardych zależności od konkretnego dostawcy (patrz [00-zalozenia.md](../00-zalozenia.md#21-wdrożenie--dostępność)).
+The system must behave identically regardless of whether `hostingPlatform` is the moderator's own laptop on a LAN or an external cloud provider — hence the requirement for full configurability through environment variables and no hard dependency on a specific provider (see [00-assumptions.md](../00-assumptions.md#21-deployment--availability)).

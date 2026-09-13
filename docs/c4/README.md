@@ -1,9 +1,9 @@
-# Dokumentacja architektury C4
+# Architecture documentation (C4)
 
-1. [Kontekst systemu](01-context.md) — QuizGame i jego otoczenie (użytkownicy, systemy zewnętrzne).
-2. [Kontenery](02-containers.md) — podział na wdrażalne jednostki (Web Client, API, Game Engine, kanał realtime, baza, silnik motywów).
-3. [Komponenty — Game Session Engine](03-components-game-engine.md) — rozbicie rdzenia logiki gry na komponenty i wzorce projektowe.
+1. [System context](01-context.md) — QuizGame and its surroundings (users, external systems).
+2. [Containers](02-containers.md) — the deployable-unit breakdown (Web Client, API, Game Engine, realtime channel, database, theme engine), with concrete technology choices.
+3. [Components — Game Session Engine](03-components-game-engine.md) — the core game-logic breakdown and the design patterns behind it.
 
-Diagramy w formacie [Mermaid C4](https://mermaid.js.org/syntax/c4.html) — renderują się natywnie w podglądzie Markdown na GitHubie.
+Diagrams use [Mermaid C4](https://mermaid.js.org/syntax/c4.html) syntax — they render natively in GitHub's Markdown preview.
 
-Diagram dynamiczny (sekwencja pytania buzzer → ABCD) oraz poziom komponentów dla `Theme Rendering Engine` i `API Application` zostaną dodane w kolejnej iteracji, gdy ustalimy stos technologiczny.
+A dynamic diagram (the buzzer → ABCD question sequence) and a component-level view of `Theme Rendering Engine` and `API Application` are planned as the next iteration, once the theme-editor and creator flows are fleshed out in more detail.
