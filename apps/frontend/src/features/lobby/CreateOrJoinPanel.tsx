@@ -1,7 +1,11 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import type { Quiz, Theme } from "@quiz-game/contracts";
-import { createSession, joinSession } from "../../shared/realtime/realtime-client.js";
+import { classicQuizModeConfigSchema, type Quiz, type Theme } from "@quiz-game/contracts";
+import {
+  createSession,
+  joinSession,
+  updateTimerSettings,
+} from "../../shared/realtime/realtime-client.js";
 import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context.js";
 import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
@@ -9,6 +13,8 @@ import { useTranslation } from "../../i18n/i18n-context.js";
 import { importQuizFile } from "./import-quiz-file.js";
 
 const JOIN_CODE_MAX_LENGTH = 4;
+const MS_PER_SECOND = 1000;
+const DEFAULT_MODE_CONFIG = classicQuizModeConfigSchema.parse({});
 
 /**
  * The pre-lobby step from docs/00-assumptions.md §3.2: the first player to
@@ -23,6 +29,15 @@ export function CreateOrJoinPanel(): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [uploadedQuiz, setUploadedQuiz] = useState<Quiz | null>(null);
   const [uploadedTheme, setUploadedTheme] = useState<Theme | null>(null);
+  const [abcdOpensAutomatically, setAbcdOpensAutomatically] = useState(
+    DEFAULT_MODE_CONFIG.abcdOpensAutomatically,
+  );
+  const [buzzInTimeoutSeconds, setBuzzInTimeoutSeconds] = useState(
+    DEFAULT_MODE_CONFIG.buzzInTimeoutMs / MS_PER_SECOND,
+  );
+  const [abcdTimeoutSeconds, setAbcdTimeoutSeconds] = useState(
+    DEFAULT_MODE_CONFIG.abcdTimeoutMs / MS_PER_SECOND,
+  );
 
   const socket = useRealtimeSocket();
   const setLocalIdentity = useGameSessionStore((state) => state.setLocalIdentity);
@@ -87,6 +102,15 @@ export function CreateOrJoinPanel(): JSX.Element {
     });
     applyLobbyState(result.lobby);
     setActiveTheme(result.theme);
+
+    if (mode === "create") {
+      void updateTimerSettings(socket, {
+        abcdOpensAutomatically,
+        buzzInTimeoutMs: buzzInTimeoutSeconds * MS_PER_SECOND,
+        abcdTimeoutMs: abcdTimeoutSeconds * MS_PER_SECOND,
+        scope: "allQuestions",
+      });
+    }
   }
 
   return (
@@ -166,6 +190,52 @@ export function CreateOrJoinPanel(): JSX.Element {
             </span>
           )}
         </Field>
+      )}
+
+      {mode === "create" && (
+        <div
+          className="text-mono"
+          style={{
+            display: "grid",
+            gap: "0.6rem",
+            padding: "1rem",
+            borderRadius: "8px",
+            border: "1px solid var(--theme-ink-muted)",
+            fontSize: "0.8rem",
+          }}
+        >
+          <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <input
+              type="checkbox"
+              checked={abcdOpensAutomatically}
+              onChange={(event) => setAbcdOpensAutomatically(event.target.checked)}
+            />
+            {t("timerSettings.autoOpenAbcd")}
+          </label>
+          <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+            <label style={{ display: "grid", gap: "0.25rem" }}>
+              <span>{t("timerSettings.buzzInTimeout")}</span>
+              <input
+                type="number"
+                min={1}
+                value={buzzInTimeoutSeconds}
+                disabled={!abcdOpensAutomatically}
+                onChange={(event) => setBuzzInTimeoutSeconds(Number(event.target.value))}
+                style={{ width: "5rem" }}
+              />
+            </label>
+            <label style={{ display: "grid", gap: "0.25rem" }}>
+              <span>{t("timerSettings.abcdTimeout")}</span>
+              <input
+                type="number"
+                min={1}
+                value={abcdTimeoutSeconds}
+                onChange={(event) => setAbcdTimeoutSeconds(Number(event.target.value))}
+                style={{ width: "5rem" }}
+              />
+            </label>
+          </div>
+        </div>
       )}
 
       {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}
