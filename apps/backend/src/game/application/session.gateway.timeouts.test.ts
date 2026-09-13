@@ -4,6 +4,7 @@ import type { GameEvent } from "@quiz-game/contracts";
 import { GameSessionRegistry } from "./game-session-registry.js";
 import { SessionLifecycleService } from "./session-lifecycle.service.js";
 import { RoundOrchestratorService } from "./round-orchestrator.service.js";
+import { PictureRevealOrchestratorService } from "./picture-reveal-orchestrator.service.js";
 import { TimeoutSchedulerService } from "./timeout-scheduler.service.js";
 import { SessionGateway } from "./session.gateway.js";
 
@@ -43,9 +44,16 @@ function createGatewayHarness(): {
   });
   const lifecycle = new SessionLifecycleService(registry, { maxPlayersPerSession: 40 });
   const orchestrator = new RoundOrchestratorService();
+  const pictureOrchestrator = new PictureRevealOrchestratorService();
   const scheduler = new TimeoutSchedulerService();
 
-  const gateway = new SessionGateway(registry, lifecycle, orchestrator, scheduler);
+  const gateway = new SessionGateway(
+    registry,
+    lifecycle,
+    orchestrator,
+    pictureOrchestrator,
+    scheduler,
+  );
   (gateway as unknown as { server: Server }).server = fakeServer;
 
   return {

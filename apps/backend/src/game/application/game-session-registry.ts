@@ -66,6 +66,12 @@ export class GameSession {
   /** Set once the round has no more questions to present — lets a rejoining client show the same "round complete" state a still-connected client would see. */
   public roundCompleted = false;
 
+  /** The "guess-the-picture" mode's moderator-driven reveal progress (0-100), reset every time a new question begins. Unused by other modes. */
+  public pictureRevealPercent = 0;
+
+  /** The "guess-the-picture" mode's "timer" reveal start time, so a rejoining client can compute how far the reveal has progressed. Null outside that mode/reveal style. */
+  public pictureRevealStartEpochMs: number | null = null;
+
   private lastActivityAtEpochMs: number;
 
   public constructor(

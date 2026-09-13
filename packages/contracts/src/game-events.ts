@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { revealModeSchema } from "./game-modes/guess-the-picture.js";
+
+const MAX_REVEAL_PERCENT = 100;
 
 /**
  * WebSocket event contracts shared between apps/backend and apps/frontend.
@@ -107,6 +110,37 @@ export const timerSettingsChangedEventSchema = z.object({
 });
 export type TimerSettingsChangedEvent = z.infer<typeof timerSettingsChangedEventSchema>;
 
+/**
+ * Broadcast once per question for the "guess-the-picture" mode — the
+ * sibling of questionPresentedEvent, kept as its own event rather than
+ * widening questionPresentedEvent's fixed shape, since the two modes'
+ * question content (options vs. an image) and reveal mechanics don't
+ * overlap (docs/04-game-modes-catalog.md).
+ */
+export const pictureQuestionPresentedEventSchema = z.object({
+  type: z.literal("pictureQuestionPresented"),
+  sessionCode: z.string().min(1),
+  roundId: z.string().min(1),
+  questionId: z.string().min(1),
+  imageUrl: z.string().url(),
+  questionNumber: z.number().int().positive(),
+  totalQuestions: z.number().int().positive(),
+  revealMode: revealModeSchema,
+  revealDurationMs: z.number().int().positive(),
+  revealStepPercent: z.number().int().positive(),
+  /** Only meaningful in "timer" mode — the epoch ms clients compute elapsed-vs-revealDurationMs from. */
+  revealStartEpochMs: z.number().int().positive().optional(),
+});
+export type PictureQuestionPresentedEvent = z.infer<typeof pictureQuestionPresentedEventSchema>;
+
+/** Broadcast whenever the moderator manually reveals more of the image (docs/04-game-modes-catalog.md's "moderator" reveal mode). */
+export const pictureRevealChangedEventSchema = z.object({
+  type: z.literal("pictureRevealChanged"),
+  sessionCode: z.string().min(1),
+  revealPercent: z.number().int().min(0).max(MAX_REVEAL_PERCENT),
+});
+export type PictureRevealChangedEvent = z.infer<typeof pictureRevealChangedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -115,5 +149,7 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   questionPresentedEventSchema,
   roundCompletedEventSchema,
   timerSettingsChangedEventSchema,
+  pictureQuestionPresentedEventSchema,
+  pictureRevealChangedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

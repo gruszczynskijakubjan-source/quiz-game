@@ -2,12 +2,16 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Test } from "@nestjs/testing";
 import { NestFastifyApplication, FastifyAdapter } from "@nestjs/platform-fastify";
 import { io, type Socket } from "socket.io-client";
-import type {
-  ActionResult,
-  CreateSessionResult,
-  GameEvent,
-  JoinSessionResult,
-  RejoinSessionResult,
+import {
+  GUESS_THE_PICTURE_GAME_MODE_ID,
+  guessThePictureModeConfigSchema,
+  type ActionResult,
+  type CreateSessionResult,
+  type GameEvent,
+  type GuessThePictureAnswerKey,
+  type JoinSessionResult,
+  type Quiz,
+  type RejoinSessionResult,
 } from "@quiz-game/contracts";
 
 /**
@@ -73,6 +77,36 @@ function waitForEvent<TEvent extends GameEvent>(
   return new Promise((resolve) => {
     socket.once(type as string, (event: unknown) => resolve(event as TEvent));
   });
+}
+
+function createPictureQuiz(revealMode: "timer" | "moderator"): Quiz {
+  return {
+    id: "picture-quiz-1",
+    title: "Picture Round",
+    rounds: [
+      {
+        id: "round-1",
+        gameModeId: GUESS_THE_PICTURE_GAME_MODE_ID,
+        orderIndex: 0,
+        modeConfig: guessThePictureModeConfigSchema.parse({
+          revealMode,
+          revealDurationMs: 20_000,
+          revealStepPercent: 25,
+        }),
+        questions: [
+          {
+            id: "pq1",
+            orderIndex: 0,
+            prompt: "Guess the picture",
+            answerKey: {
+              imageUrl: "https://example.com/picture.png",
+              answer: "A lighthouse",
+            } satisfies GuessThePictureAnswerKey,
+          },
+        ],
+      },
+    ],
+  };
 }
 
 describe("SessionGateway (integration)", () => {
@@ -241,5 +275,90 @@ describe("SessionGateway (integration)", () => {
     });
 
     expect(result).toMatchObject({ ok: false, code: "UNKNOWN_PLAYER" });
+  });
+
+  it("runs the guess-the-picture loop end to end in moderator-driven reveal mode", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createPictureQuiz("moderator"),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    const pictureQuestionPresented = waitForEvent(hostSocket, "pictureQuestionPresented");
+    const startResult = await emitWithAck(hostSocket, "startGame");
+    expect(startResult.ok).toBe(true);
+    const presented = await pictureQuestionPresented;
+    expect(presented).toMatchObject({
+      type: "pictureQuestionPresented",
+      imageUrl: "https://example.com/picture.png",
+      revealMode: "moderator",
+      revealStepPercent: 25,
+    });
+    expect(presented).not.toHaveProperty("revealStartEpochMs");
+
+    const revealChanged = waitForEvent(hostSocket, "pictureRevealChanged");
+    const revealResult = await emitWithAck<{ revealPercent: number }>(
+      hostSocket,
+      "moderator.revealMore",
+    );
+    expect(revealResult).toEqual({ ok: true, revealPercent: 25 });
+    const revealEvent = await revealChanged;
+    expect(revealEvent).toMatchObject({ type: "pictureRevealChanged", revealPercent: 25 });
+
+    const buzzResult = await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+    expect(buzzResult).toEqual({ ok: true, arrivalRank: 1 });
+
+    const playerScoreUpdated = waitForEvent(hostSocket, "playerScoreUpdated");
+    const resolveResult = await emitWithAck(hostSocket, "moderator.resolveBuzz", {
+      playerId: joined.playerId,
+      outcome: "correct",
+    });
+    expect(resolveResult.ok).toBe(true);
+    const scoreEvent = await playerScoreUpdated;
+    expect(scoreEvent).toMatchObject({ type: "playerScoreUpdated", playerId: joined.playerId });
+  });
+
+  it("includes a revealStartEpochMs for timer-driven reveal mode", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createPictureQuiz("timer"),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const pictureQuestionPresented = waitForEvent(hostSocket, "pictureQuestionPresented");
+    await emitWithAck(hostSocket, "startGame");
+    const presented = await pictureQuestionPresented;
+
+    expect(presented).toMatchObject({ revealMode: "timer", revealDurationMs: 20_000 });
+    expect(presented).toHaveProperty("revealStartEpochMs");
+  });
+
+  it("rejects a non-moderator trying to reveal more of the picture", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createPictureQuiz("moderator"),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    await emitWithAck(hostSocket, "startGame");
+    const result = await emitWithAck(playerSocket, "moderator.revealMore");
+
+    expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
   });
 });

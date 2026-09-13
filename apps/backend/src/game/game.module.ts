@@ -10,6 +10,7 @@ import {
 } from "./application/session-lifecycle.service.js";
 import { SessionGateway } from "./application/session.gateway.js";
 import { RoundOrchestratorService } from "./application/round-orchestrator.service.js";
+import { PictureRevealOrchestratorService } from "./application/picture-reveal-orchestrator.service.js";
 import { TimeoutSchedulerService } from "./application/timeout-scheduler.service.js";
 import type { Env } from "../config/env.js";
 
@@ -48,6 +49,7 @@ export const SESSION_LIFECYCLE_LIMITS = Symbol("SESSION_LIFECYCLE_LIMITS");
       inject: [GameSessionRegistry, SESSION_LIFECYCLE_LIMITS],
     },
     RoundOrchestratorService,
+    PictureRevealOrchestratorService,
     TimeoutSchedulerService,
     SessionGateway,
   ],
@@ -55,6 +57,7 @@ export const SESSION_LIFECYCLE_LIMITS = Symbol("SESSION_LIFECYCLE_LIMITS");
     GameSessionRegistry,
     SessionLifecycleService,
     RoundOrchestratorService,
+    PictureRevealOrchestratorService,
     TimeoutSchedulerService,
   ],
 })

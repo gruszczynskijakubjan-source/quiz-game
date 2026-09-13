@@ -4,15 +4,22 @@ import type {
   LobbyPlayer,
   LobbyState,
   LobbyTeam,
+  PictureQuestionPresentedEvent,
   PlayerRole,
   QuestionPhase,
   QuestionPresentedEvent,
   RejoinSessionResult,
+  RevealMode,
   SessionStatus,
   Theme,
   TimerSettingsChangedEvent,
 } from "@quiz-game/contracts";
-import { astraSignalTheme, classicQuizModeConfigSchema } from "@quiz-game/contracts";
+import {
+  astraSignalTheme,
+  classicQuizModeConfigSchema,
+  CLASSIC_QUIZ_GAME_MODE_ID,
+  GUESS_THE_PICTURE_GAME_MODE_ID,
+} from "@quiz-game/contracts";
 import {
   clearSessionIdentity,
   saveSessionIdentity,
@@ -59,6 +66,19 @@ export interface TimerSettings {
   readonly abcdTimeoutMs: number;
 }
 
+export interface PictureQuestion {
+  readonly roundId: string;
+  readonly questionId: string;
+  readonly imageUrl: string;
+  readonly questionNumber: number;
+  readonly totalQuestions: number;
+  readonly revealMode: RevealMode;
+  readonly revealDurationMs: number;
+  readonly revealStepPercent: number;
+  /** Only set in "timer" mode — the epoch ms a client interpolates reveal progress from. */
+  readonly revealStartEpochMs?: number;
+}
+
 interface GameSessionState {
   readonly sessionCode: string | null;
   readonly sessionStatus: SessionStatus | null;
@@ -77,6 +97,9 @@ interface GameSessionState {
   /** Defaults to the classic-quiz schema's own defaults so the moderator can review/edit timer settings before the round even starts (docs/00-assumptions.md §3.5). */
   readonly timerSettings: TimerSettings;
   readonly activeTheme: Theme;
+  readonly pictureQuestion: PictureQuestion | null;
+  /** The moderator-driven reveal's current progress (0-100); "timer" mode ignores this and interpolates from pictureQuestion.revealStartEpochMs instead. */
+  readonly pictureRevealPercent: number;
 
   setLocalIdentity: (sessionCode: string, identity: LocalIdentity) => void;
   applyLobbyState: (lobby: LobbyState) => void;
@@ -91,6 +114,8 @@ interface GameSessionState {
   setActiveGameMode: (gameModeId: string) => void;
   setTimerSettings: (settings: TimerSettingsChangedEvent) => void;
   setActiveTheme: (theme: Theme) => void;
+  setPictureQuestionPresented: (event: PictureQuestionPresentedEvent) => void;
+  setPictureRevealPercent: (percent: number) => void;
   hydrateFromRejoin: (result: RejoinSessionResult) => void;
 }
 
@@ -110,6 +135,8 @@ const INITIAL_STATE = {
   roundCompleted: false,
   timerSettings: classicQuizModeConfigSchema.parse({}),
   activeTheme: astraSignalTheme,
+  pictureQuestion: null,
+  pictureRevealPercent: 0,
 } as const;
 
 export const useGameSessionStore = create<GameSessionState>((set) => ({
@@ -152,6 +179,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
         questionNumber: event.questionNumber,
         totalQuestions: event.totalQuestions,
       },
+      pictureQuestion: null,
       currentQuestionPhase: "buzzInPhase",
       phaseDeadlineEpochMs: null,
       buzzerQueue: [],
@@ -212,6 +240,34 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     set({ activeTheme: theme });
   },
 
+  setPictureQuestionPresented: (event): void => {
+    set({
+      pictureQuestion: {
+        roundId: event.roundId,
+        questionId: event.questionId,
+        imageUrl: event.imageUrl,
+        questionNumber: event.questionNumber,
+        totalQuestions: event.totalQuestions,
+        revealMode: event.revealMode,
+        revealDurationMs: event.revealDurationMs,
+        revealStepPercent: event.revealStepPercent,
+        ...(event.revealStartEpochMs !== undefined
+          ? { revealStartEpochMs: event.revealStartEpochMs }
+          : {}),
+      },
+      pictureRevealPercent: 0,
+      currentQuestion: null,
+      currentQuestionPhase: "buzzInPhase",
+      phaseDeadlineEpochMs: null,
+      buzzerQueue: [],
+      roundCompleted: false,
+    });
+  },
+
+  setPictureRevealPercent: (percent): void => {
+    set({ pictureRevealPercent: percent });
+  },
+
   hydrateFromRejoin: (result): void => {
     const identity: StoredSessionIdentity = {
       sessionCode: result.lobby.sessionCode,
@@ -244,9 +300,35 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               questionNumber: result.currentQuestion.questionNumber,
               totalQuestions: result.currentQuestion.totalQuestions,
             },
-      currentQuestionPhase: result.currentQuestion?.phase ?? null,
-      phaseDeadlineEpochMs: result.currentQuestion?.phaseDeadlineEpochMs ?? null,
-      buzzerQueue: result.currentQuestion?.buzzerQueue ?? [],
+      pictureQuestion:
+        result.currentPictureQuestion === null
+          ? null
+          : {
+              roundId: result.currentPictureQuestion.roundId,
+              questionId: result.currentPictureQuestion.questionId,
+              imageUrl: result.currentPictureQuestion.imageUrl,
+              questionNumber: result.currentPictureQuestion.questionNumber,
+              totalQuestions: result.currentPictureQuestion.totalQuestions,
+              revealMode: result.currentPictureQuestion.revealMode,
+              revealDurationMs: result.currentPictureQuestion.revealDurationMs,
+              revealStepPercent: result.currentPictureQuestion.revealStepPercent,
+              ...(result.currentPictureQuestion.revealStartEpochMs !== undefined
+                ? { revealStartEpochMs: result.currentPictureQuestion.revealStartEpochMs }
+                : {}),
+            },
+      pictureRevealPercent: result.currentPictureQuestion?.revealPercent ?? 0,
+      currentQuestionPhase:
+        result.currentQuestion?.phase ?? result.currentPictureQuestion?.phase ?? null,
+      phaseDeadlineEpochMs:
+        result.currentQuestion?.phaseDeadlineEpochMs ??
+        result.currentPictureQuestion?.phaseDeadlineEpochMs ??
+        null,
+      buzzerQueue:
+        result.currentQuestion?.buzzerQueue ?? result.currentPictureQuestion?.buzzerQueue ?? [],
+      currentGameModeId:
+        result.currentPictureQuestion !== null
+          ? GUESS_THE_PICTURE_GAME_MODE_ID
+          : CLASSIC_QUIZ_GAME_MODE_ID,
       playerScores: result.playerScores,
       teamScores: result.teamScores,
       roundCompleted: result.roundCompleted,

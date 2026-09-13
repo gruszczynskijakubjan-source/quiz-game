@@ -3,6 +3,7 @@ import { type BuzzerEntry, type QuestionPhase } from "./game-events.js";
 import type { LobbyState, PlayerRole } from "./lobby.js";
 import type { Theme } from "./theme.js";
 import type { ClassicQuizModeConfig } from "./game-modes/classic-quiz.js";
+import type { RevealMode } from "./game-modes/guess-the-picture.js";
 
 /**
  * Lets a client that lost its socket (closed tab, refresh, dropped Wi-Fi)
@@ -31,6 +32,23 @@ export interface RejoinedQuestion {
   readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
 }
 
+export interface RejoinedPictureQuestion {
+  readonly roundId: string;
+  readonly questionId: string;
+  readonly imageUrl: string;
+  readonly questionNumber: number;
+  readonly totalQuestions: number;
+  readonly phase: QuestionPhase;
+  readonly phaseDeadlineEpochMs?: number;
+  readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
+  readonly revealMode: RevealMode;
+  readonly revealDurationMs: number;
+  readonly revealStepPercent: number;
+  /** The moderator-driven reveal's current progress (0-100); irrelevant in "timer" mode, where revealStartEpochMs is what a client interpolates from instead. */
+  readonly revealPercent: number;
+  readonly revealStartEpochMs?: number;
+}
+
 export interface RejoinedPlayerScore {
   readonly playerId: string;
   readonly systemPoints: number;
@@ -50,8 +68,10 @@ export interface RejoinSessionResult {
   readonly lobby: LobbyState;
   readonly theme: Theme;
   readonly timerSettings: ClassicQuizModeConfig;
-  /** Null before the moderator has started the round, or once it's presenting a question. */
+  /** Null unless the active round is classic-quiz and a question is presenting. */
   readonly currentQuestion: RejoinedQuestion | null;
+  /** Null unless the active round is guess-the-picture and a question is presenting. */
+  readonly currentPictureQuestion: RejoinedPictureQuestion | null;
   readonly roundCompleted: boolean;
   readonly playerScores: ReadonlyArray<RejoinedPlayerScore>;
   readonly teamScores: ReadonlyArray<RejoinedTeamScore>;

@@ -78,12 +78,17 @@ const translations = {
     "playerView.notQuite": "Not quite.",
     "playerView.questionClosed": "Question closed — waiting for the next one.",
 
+    "pictureHostView.revealMore": "Reveal more",
+
     "language.label": "Language",
 
     "creator.title": "Quiz creator",
     "creator.titlePlaceholder": "Quiz title",
     "creator.titleError": "Give the quiz a title first.",
-    "creator.round1": "Round 1 — Classic quiz",
+    "creator.round1": "Round 1",
+    "creator.roundMode": "Round mode",
+    "creator.roundModeClassicQuiz": "Classic quiz",
+    "creator.roundModeGuessThePicture": "Guess the picture",
     "creator.addQuestion": "Add question",
     "creator.theme": "Theme",
     "creator.exportFile": "Export quiz file",
@@ -99,6 +104,16 @@ const translations = {
     "questionEditor.markCorrect": "Mark option {number} correct",
     "questionEditor.optionPlaceholder": "Option {number}",
     "questionEditor.addOption": "Add option",
+
+    "pictureRoundSettings.legend": "Reveal settings",
+    "pictureRoundSettings.revealMode": "Who controls the reveal",
+    "pictureRoundSettings.revealModeTimer": "Timer",
+    "pictureRoundSettings.revealModeModerator": "Moderator clicks",
+    "pictureRoundSettings.revealDuration": "Full reveal takes (seconds)",
+    "pictureRoundSettings.revealStep": "Each click reveals (%)",
+
+    "pictureQuestionEditor.imageUrlPlaceholder": "Image URL",
+    "pictureQuestionEditor.answerPlaceholder": "Correct answer (for the moderator)",
 
     "themeEditor.startFromPreset": "Start from a preset",
     "themeEditor.choosePreset": "Choose a built-in theme…",
@@ -183,12 +198,17 @@ const translations = {
     "playerView.notQuite": "Niestety, źle.",
     "playerView.questionClosed": "Pytanie zamknięte — czekaj na kolejne.",
 
+    "pictureHostView.revealMore": "Odsłoń więcej",
+
     "language.label": "Język",
 
     "creator.title": "Kreator quizu",
     "creator.titlePlaceholder": "Tytuł quizu",
     "creator.titleError": "Najpierw nadaj quizowi tytuł.",
-    "creator.round1": "Runda 1 — Classic quiz",
+    "creator.round1": "Runda 1",
+    "creator.roundMode": "Tryb rundy",
+    "creator.roundModeClassicQuiz": "Classic quiz",
+    "creator.roundModeGuessThePicture": "Zgadnij obrazek",
     "creator.addQuestion": "Dodaj pytanie",
     "creator.theme": "Motyw",
     "creator.exportFile": "Eksportuj plik quizu",
@@ -204,6 +224,16 @@ const translations = {
     "questionEditor.markCorrect": "Oznacz opcję {number} jako poprawną",
     "questionEditor.optionPlaceholder": "Opcja {number}",
     "questionEditor.addOption": "Dodaj opcję",
+
+    "pictureRoundSettings.legend": "Ustawienia odsłaniania",
+    "pictureRoundSettings.revealMode": "Kto kontroluje odsłanianie",
+    "pictureRoundSettings.revealModeTimer": "Czas",
+    "pictureRoundSettings.revealModeModerator": "Kliknięcia prowadzącego",
+    "pictureRoundSettings.revealDuration": "Pełne odsłonięcie zajmuje (sekundy)",
+    "pictureRoundSettings.revealStep": "Każde kliknięcie odsłania (%)",
+
+    "pictureQuestionEditor.imageUrlPlaceholder": "URL obrazka",
+    "pictureQuestionEditor.answerPlaceholder": "Poprawna odpowiedź (dla prowadzącego)",
 
     "themeEditor.startFromPreset": "Zacznij od gotowego motywu",
     "themeEditor.choosePreset": "Wybierz wbudowany motyw…",

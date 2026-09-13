@@ -3,3 +3,4 @@
 // import line per new mode from docs/04-game-modes-catalog.md, never a new
 // branch anywhere else.
 import "./classic-quiz/index.js";
+import "./guess-the-picture/index.js";

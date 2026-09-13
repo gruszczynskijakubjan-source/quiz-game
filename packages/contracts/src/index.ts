@@ -3,6 +3,7 @@ export * from "./game-events.js";
 export * from "./error-codes.js";
 export * from "./quiz.js";
 export * from "./game-modes/classic-quiz.js";
+export * from "./game-modes/guess-the-picture.js";
 export * from "./themes/index.js";
 export * from "./lobby.js";
 export * from "./action-result.js";

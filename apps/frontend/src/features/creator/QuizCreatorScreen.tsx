@@ -1,9 +1,12 @@
 import { useState } from "react";
 import {
   CLASSIC_QUIZ_GAME_MODE_ID,
+  GUESS_THE_PICTURE_GAME_MODE_ID,
   astraSignalTheme,
   classicQuizModeConfigSchema,
+  guessThePictureModeConfigSchema,
   type ClassicQuizModeConfig,
+  type GuessThePictureModeConfig,
   type Question,
   type Round,
   type Theme,
@@ -12,11 +15,14 @@ import { ThemeProvider } from "../../theme/theme-provider.js";
 import { ThemeEditorForm } from "./ThemeEditorForm.js";
 import { ClassicQuizQuestionEditor } from "./ClassicQuizQuestionEditor.js";
 import { RoundSettingsEditor } from "./RoundSettingsEditor.js";
+import { PictureQuestionEditor } from "./PictureQuestionEditor.js";
+import { PictureRoundSettingsEditor } from "./PictureRoundSettingsEditor.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { exportQuizFile } from "./export-quiz-file.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 
 const FIRST_ROUND_ORDER_INDEX = 0;
+const PICTURE_QUESTION_PROMPT = "Guess the picture";
 
 function createBlankQuestion(orderIndex: number): Question {
   return {
@@ -27,6 +33,15 @@ function createBlankQuestion(orderIndex: number): Question {
   };
 }
 
+function createBlankPictureQuestion(orderIndex: number): Question {
+  return {
+    id: crypto.randomUUID(),
+    orderIndex,
+    prompt: PICTURE_QUESTION_PROMPT,
+    answerKey: { imageUrl: "https://", answer: "" },
+  };
+}
+
 function createBlankRound(): Round {
   return {
     id: crypto.randomUUID(),
@@ -34,6 +49,16 @@ function createBlankRound(): Round {
     orderIndex: FIRST_ROUND_ORDER_INDEX,
     modeConfig: classicQuizModeConfigSchema.parse({}),
     questions: [createBlankQuestion(FIRST_ROUND_ORDER_INDEX)],
+  };
+}
+
+function createBlankPictureRound(): Round {
+  return {
+    id: crypto.randomUUID(),
+    gameModeId: GUESS_THE_PICTURE_GAME_MODE_ID,
+    orderIndex: FIRST_ROUND_ORDER_INDEX,
+    modeConfig: guessThePictureModeConfigSchema.parse({}),
+    questions: [createBlankPictureQuestion(FIRST_ROUND_ORDER_INDEX)],
   };
 }
 
@@ -65,6 +90,8 @@ export function QuizCreatorScreen(): JSX.Element {
     }
   }
 
+  const isPictureRound = round.gameModeId === GUESS_THE_PICTURE_GAME_MODE_ID;
+
   function updateQuestion(index: number, next: Question): void {
     const questions = round.questions.map((question, questionIndex) =>
       questionIndex === index ? next : question,
@@ -73,10 +100,10 @@ export function QuizCreatorScreen(): JSX.Element {
   }
 
   function addQuestion(): void {
-    setRound({
-      ...round,
-      questions: [...round.questions, createBlankQuestion(round.questions.length)],
-    });
+    const nextQuestion = isPictureRound
+      ? createBlankPictureQuestion(round.questions.length)
+      : createBlankQuestion(round.questions.length);
+    setRound({ ...round, questions: [...round.questions, nextQuestion] });
   }
 
   function removeQuestion(index: number): void {
@@ -89,8 +116,16 @@ export function QuizCreatorScreen(): JSX.Element {
     });
   }
 
-  function updateModeConfig(modeConfig: ClassicQuizModeConfig): void {
+  function updateModeConfig(modeConfig: ClassicQuizModeConfig | GuessThePictureModeConfig): void {
     setRound({ ...round, modeConfig });
+  }
+
+  function changeRoundMode(gameModeId: string): void {
+    setRound(
+      gameModeId === GUESS_THE_PICTURE_GAME_MODE_ID
+        ? createBlankPictureRound()
+        : createBlankRound(),
+    );
   }
 
   function handleExport(): void {
@@ -142,18 +177,58 @@ export function QuizCreatorScreen(): JSX.Element {
           <h2 className="text-mono" style={{ fontSize: "0.85rem", margin: 0 }}>
             {t("creator.round1")}
           </h2>
-          <RoundSettingsEditor
-            modeConfig={round.modeConfig as ClassicQuizModeConfig}
-            onChange={updateModeConfig}
-          />
-          {round.questions.map((question, index) => (
-            <ClassicQuizQuestionEditor
-              key={question.id}
-              question={question}
-              onChange={(next) => updateQuestion(index, next)}
-              onRemove={() => removeQuestion(index)}
+
+          <label style={{ display: "grid", gap: "0.35rem" }}>
+            <span className="text-mono" style={{ fontSize: "0.75rem" }}>
+              {t("creator.roundMode")}
+            </span>
+            <select
+              value={round.gameModeId}
+              onChange={(event) => changeRoundMode(event.target.value)}
+              style={{
+                padding: "0.55rem 0.7rem",
+                borderRadius: "8px",
+                border: "1px solid var(--theme-ink-muted)",
+                background: "transparent",
+                color: "var(--theme-ink)",
+              }}
+            >
+              <option value={CLASSIC_QUIZ_GAME_MODE_ID}>{t("creator.roundModeClassicQuiz")}</option>
+              <option value={GUESS_THE_PICTURE_GAME_MODE_ID}>
+                {t("creator.roundModeGuessThePicture")}
+              </option>
+            </select>
+          </label>
+
+          {isPictureRound ? (
+            <PictureRoundSettingsEditor
+              modeConfig={round.modeConfig as GuessThePictureModeConfig}
+              onChange={updateModeConfig}
             />
-          ))}
+          ) : (
+            <RoundSettingsEditor
+              modeConfig={round.modeConfig as ClassicQuizModeConfig}
+              onChange={updateModeConfig}
+            />
+          )}
+
+          {round.questions.map((question, index) =>
+            isPictureRound ? (
+              <PictureQuestionEditor
+                key={question.id}
+                question={question}
+                onChange={(next) => updateQuestion(index, next)}
+                onRemove={() => removeQuestion(index)}
+              />
+            ) : (
+              <ClassicQuizQuestionEditor
+                key={question.id}
+                question={question}
+                onChange={(next) => updateQuestion(index, next)}
+                onRemove={() => removeQuestion(index)}
+              />
+            ),
+          )}
           <PrimaryButton onClick={addQuestion}>{t("creator.addQuestion")}</PrimaryButton>
         </section>
 

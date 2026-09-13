@@ -1,4 +1,5 @@
 import { io, type Socket } from "socket.io-client";
+import { CLASSIC_QUIZ_GAME_MODE_ID, GUESS_THE_PICTURE_GAME_MODE_ID } from "@quiz-game/contracts";
 import type {
   ActionResult,
   AdvancePhasePayload,
@@ -67,6 +68,7 @@ function applyGameEvent(event: GameEvent): void {
       });
       return;
     case "questionPresented":
+      store.setActiveGameMode(CLASSIC_QUIZ_GAME_MODE_ID);
       store.setQuestionPresented(event);
       return;
     case "roundCompleted":
@@ -74,6 +76,13 @@ function applyGameEvent(event: GameEvent): void {
       return;
     case "timerSettingsChanged":
       store.setTimerSettings(event);
+      return;
+    case "pictureQuestionPresented":
+      store.setActiveGameMode(GUESS_THE_PICTURE_GAME_MODE_ID);
+      store.setPictureQuestionPresented(event);
+      return;
+    case "pictureRevealChanged":
+      store.setPictureRevealPercent(event.revealPercent);
       return;
   }
 }
@@ -90,6 +99,8 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("questionPresented", applyGameEvent);
   socket.on("roundCompleted", applyGameEvent);
   socket.on("timerSettingsChanged", applyGameEvent);
+  socket.on("pictureQuestionPresented", applyGameEvent);
+  socket.on("pictureRevealChanged", applyGameEvent);
 
   return socket;
 }
@@ -176,4 +187,8 @@ export function updateTimerSettings(
   payload: UpdateTimerSettingsPayload,
 ): Promise<ActionResult> {
   return emitAction(socket, "moderator.updateTimerSettings", payload);
+}
+
+export function revealMore(socket: Socket): Promise<ActionResult<{ revealPercent: number }>> {
+  return emitAction(socket, "moderator.revealMore");
 }
