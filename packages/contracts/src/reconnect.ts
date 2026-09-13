@@ -3,7 +3,7 @@ import { type BuzzerEntry, type QuestionPhase } from "./game-events.js";
 import type { LobbyState, PlayerRole } from "./lobby.js";
 import type { Theme } from "./theme.js";
 import type { ClassicQuizModeConfig } from "./game-modes/classic-quiz.js";
-import type { RevealMode } from "./game-modes/guess-the-picture.js";
+import type { RevealMode, RevealStyle } from "./game-modes/guess-the-picture.js";
 
 /**
  * Lets a client that lost its socket (closed tab, refresh, dropped Wi-Fi)
@@ -43,6 +43,7 @@ export interface RejoinedPictureQuestion {
   readonly phaseDeadlineEpochMs?: number;
   readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
   readonly revealMode: RevealMode;
+  readonly revealStyle: RevealStyle;
   readonly revealDurationMs: number;
   readonly revealStepPercent: number;
   /** The moderator-driven reveal's current progress (0-100); irrelevant in "timer" mode, where revealStartEpochMs is what a client interpolates from instead. */

@@ -1,6 +1,11 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { classicQuizModeConfigSchema, type Quiz, type Theme } from "@quiz-game/contracts";
+import {
+  classicQuizModeConfigSchema,
+  type Quiz,
+  type RevealStyle,
+  type Theme,
+} from "@quiz-game/contracts";
 import {
   createSession,
   joinSession,
@@ -61,9 +66,9 @@ export function CreateOrJoinPanel(): JSX.Element {
     setUploadedTheme(result.theme);
   }
 
-  function handleUseDemoPictureQuiz(): void {
+  function handleUseDemoPictureQuiz(revealStyle: RevealStyle): void {
     setError(null);
-    setUploadedQuiz(createDemoPictureQuiz());
+    setUploadedQuiz(createDemoPictureQuiz(revealStyle));
     setUploadedTheme(null);
   }
 
@@ -196,23 +201,16 @@ export function CreateOrJoinPanel(): JSX.Element {
               {t("createJoin.quizFileLoaded", { title: uploadedQuiz.title })}
             </span>
           )}
-          <button
-            type="button"
-            onClick={handleUseDemoPictureQuiz}
-            className="text-mono"
-            style={{
-              justifySelf: "start",
-              padding: "0.3rem 0.7rem",
-              borderRadius: "999px",
-              border: "1px solid var(--theme-ink-muted)",
-              background: "transparent",
-              color: "var(--theme-ink-muted)",
-              fontSize: "0.7rem",
-              cursor: "pointer",
-            }}
-          >
-            {t("createJoin.tryPictureDemo")}
-          </button>
+          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+            <DemoQuizButton
+              label={t("createJoin.tryPictureDemoBlur")}
+              onClick={() => handleUseDemoPictureQuiz("blur")}
+            />
+            <DemoQuizButton
+              label={t("createJoin.tryPictureDemoMosaic")}
+              onClick={() => handleUseDemoPictureQuiz("mosaic")}
+            />
+          </div>
         </Field>
       )}
 
@@ -268,6 +266,33 @@ export function CreateOrJoinPanel(): JSX.Element {
         {mode === "create" ? t("createJoin.createButton") : t("createJoin.joinButton")}
       </PrimaryButton>
     </motion.div>
+  );
+}
+
+function DemoQuizButton({
+  label,
+  onClick,
+}: {
+  readonly label: string;
+  readonly onClick: () => void;
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-mono"
+      style={{
+        padding: "0.3rem 0.7rem",
+        borderRadius: "999px",
+        border: "1px solid var(--theme-ink-muted)",
+        background: "transparent",
+        color: "var(--theme-ink-muted)",
+        fontSize: "0.7rem",
+        cursor: "pointer",
+      }}
+    >
+      {label}
+    </button>
   );
 }
 

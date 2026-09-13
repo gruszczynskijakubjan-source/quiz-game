@@ -56,7 +56,12 @@ export function GuessThePicturePlayerView(): JSX.Element {
         Question {question.questionNumber} / {question.totalQuestions}
       </p>
 
-      <PictureReveal imageUrl={question.imageUrl} revealPercent={revealPercent} />
+      <PictureReveal
+        imageUrl={question.imageUrl}
+        revealPercent={revealPercent}
+        revealStyle={question.revealStyle}
+        revealSeed={question.questionId}
+      />
 
       <CurrentResponderBanner buzzerQueue={buzzerQueue} />
 

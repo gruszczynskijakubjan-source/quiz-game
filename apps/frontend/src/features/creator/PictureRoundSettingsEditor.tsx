@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { GuessThePictureModeConfig, RevealMode } from "@quiz-game/contracts";
+import type { GuessThePictureModeConfig, RevealMode, RevealStyle } from "@quiz-game/contracts";
 import { useTranslation } from "../../i18n/i18n-context.js";
 
 const MILLISECONDS_PER_SECOND = 1000;
@@ -21,6 +21,10 @@ export function PictureRoundSettingsEditor({
 
   function updateRevealMode(revealMode: RevealMode): void {
     onChange({ ...modeConfig, revealMode });
+  }
+
+  function updateRevealStyle(revealStyle: RevealStyle): void {
+    onChange({ ...modeConfig, revealStyle });
   }
 
   function updateDurationSeconds(seconds: number): void {
@@ -63,6 +67,30 @@ export function PictureRoundSettingsEditor({
               onChange={() => updateRevealMode("moderator")}
             />
             {t("pictureRoundSettings.revealModeModerator")}
+          </label>
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gap: "0.35rem" }}>
+        <span style={{ fontSize: "0.8rem" }}>{t("pictureRoundSettings.revealStyle")}</span>
+        <div style={{ display: "flex", gap: "1rem" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+            <input
+              type="radio"
+              name="reveal-style"
+              checked={modeConfig.revealStyle === "blur"}
+              onChange={() => updateRevealStyle("blur")}
+            />
+            {t("pictureRoundSettings.revealStyleBlur")}
+          </label>
+          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+            <input
+              type="radio"
+              name="reveal-style"
+              checked={modeConfig.revealStyle === "mosaic"}
+              onChange={() => updateRevealStyle("mosaic")}
+            />
+            {t("pictureRoundSettings.revealStyleMosaic")}
           </label>
         </div>
       </div>

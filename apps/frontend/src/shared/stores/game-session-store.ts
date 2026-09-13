@@ -10,6 +10,7 @@ import type {
   QuestionPresentedEvent,
   RejoinSessionResult,
   RevealMode,
+  RevealStyle,
   SessionStatus,
   Theme,
   TimerSettingsChangedEvent,
@@ -74,6 +75,7 @@ export interface PictureQuestion {
   readonly questionNumber: number;
   readonly totalQuestions: number;
   readonly revealMode: RevealMode;
+  readonly revealStyle: RevealStyle;
   readonly revealDurationMs: number;
   readonly revealStepPercent: number;
   /** Only set in "timer" mode — the epoch ms a client interpolates reveal progress from. */
@@ -251,6 +253,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
         questionNumber: event.questionNumber,
         totalQuestions: event.totalQuestions,
         revealMode: event.revealMode,
+        revealStyle: event.revealStyle,
         revealDurationMs: event.revealDurationMs,
         revealStepPercent: event.revealStepPercent,
         ...(event.revealStartEpochMs !== undefined
@@ -315,6 +318,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               questionNumber: result.currentPictureQuestion.questionNumber,
               totalQuestions: result.currentPictureQuestion.totalQuestions,
               revealMode: result.currentPictureQuestion.revealMode,
+              revealStyle: result.currentPictureQuestion.revealStyle,
               revealDurationMs: result.currentPictureQuestion.revealDurationMs,
               revealStepPercent: result.currentPictureQuestion.revealStepPercent,
               ...(result.currentPictureQuestion.revealStartEpochMs !== undefined

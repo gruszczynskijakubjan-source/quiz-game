@@ -109,7 +109,12 @@ export function GuessThePictureHostView(): JSX.Element {
         %
       </p>
 
-      <PictureReveal imageUrl={question.imageUrl} revealPercent={revealPercent} />
+      <PictureReveal
+        imageUrl={question.imageUrl}
+        revealPercent={revealPercent}
+        revealStyle={question.revealStyle}
+        revealSeed={question.questionId}
+      />
 
       {canRevealMore && (
         <PrimaryButton

@@ -723,6 +723,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         : {}),
       buzzerQueue: buzzerQueueSnapshot,
       revealMode: view.modeConfig.revealMode,
+      revealStyle: view.modeConfig.revealStyle,
       revealDurationMs: view.modeConfig.revealDurationMs,
       revealStepPercent: view.modeConfig.revealStepPercent,
       revealPercent: session.pictureRevealPercent,
@@ -758,6 +759,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       questionNumber: view.questionNumber,
       totalQuestions: view.totalQuestions,
       revealMode: view.modeConfig.revealMode,
+      revealStyle: view.modeConfig.revealStyle,
       revealDurationMs: view.modeConfig.revealDurationMs,
       revealStepPercent: view.modeConfig.revealStepPercent,
       ...(session.pictureRevealStartEpochMs !== null

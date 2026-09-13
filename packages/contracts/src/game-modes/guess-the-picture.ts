@@ -22,8 +22,20 @@ const MAX_REVEAL_STEP_PERCENT = 100;
 export const revealModeSchema = z.enum(["timer", "moderator"]);
 export type RevealMode = z.infer<typeof revealModeSchema>;
 
+/**
+ * How the image transitions from hidden to fully visible: "blur" eases a
+ * blur filter to zero across the whole image at once; "mosaic" starts
+ * fully hidden and reveals random tiles one at a time until the whole
+ * grid is uncovered — closer to a literal "reveals piece by piece" than a
+ * single easing blur, and the second reveal style the requirements ask
+ * for alongside it.
+ */
+export const revealStyleSchema = z.enum(["blur", "mosaic"]);
+export type RevealStyle = z.infer<typeof revealStyleSchema>;
+
 export const guessThePictureModeConfigSchema = z.object({
   revealMode: revealModeSchema.default("timer"),
+  revealStyle: revealStyleSchema.default("blur"),
   /** How long a "timer" reveal takes to go from 0% to 100%, in ms. */
   revealDurationMs: z.number().int().positive().default(DEFAULT_REVEAL_DURATION_MS),
   /** How many percentage points each moderator click reveals, in "moderator" mode. */

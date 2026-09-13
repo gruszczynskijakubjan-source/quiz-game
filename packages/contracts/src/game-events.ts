@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { revealModeSchema } from "./game-modes/guess-the-picture.js";
+import { revealModeSchema, revealStyleSchema } from "./game-modes/guess-the-picture.js";
 
 const MAX_REVEAL_PERCENT = 100;
 
@@ -128,6 +128,7 @@ export const pictureQuestionPresentedEventSchema = z.object({
   questionNumber: z.number().int().positive(),
   totalQuestions: z.number().int().positive(),
   revealMode: revealModeSchema,
+  revealStyle: revealStyleSchema,
   revealDurationMs: z.number().int().positive(),
   revealStepPercent: z.number().int().positive(),
   /** Only meaningful in "timer" mode — the epoch ms clients compute elapsed-vs-revealDurationMs from. */
