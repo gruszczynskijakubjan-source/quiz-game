@@ -1,5 +1,13 @@
 import { Injectable } from "@nestjs/common";
-import { ERROR_CODES, type ErrorCode, type Question, type Round } from "@quiz-game/contracts";
+import {
+  ERROR_CODES,
+  astraSignalTheme,
+  type ErrorCode,
+  type Question,
+  type Quiz,
+  type Round,
+  type Theme,
+} from "@quiz-game/contracts";
 import { BuzzerQueue } from "../domain/buzzer-queue.js";
 import { QuestionStateMachine } from "../domain/question-state-machine.js";
 import { LobbyRoster } from "../domain/lobby-roster.js";
@@ -19,6 +27,15 @@ export class GameSession {
   /** Set once the moderator starts the round; null before that. */
   public activeRound: Round | null = null;
   public activeQuestionIndex = NO_ACTIVE_QUESTION_INDEX;
+
+  /**
+   * A quiz uploaded at session-creation time (docs/00-assumptions.md §3.7 —
+   * "start a session from a quiz file"), used instead of the built-in demo
+   * round when present. Null means "play the demo round", same behavior as
+   * before this field existed.
+   */
+  public customQuiz: Quiz | null = null;
+  public theme: Theme = astraSignalTheme;
 
   private lastActivityAtEpochMs: number;
 

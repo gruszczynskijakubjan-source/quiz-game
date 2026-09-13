@@ -1,5 +1,6 @@
 import type { LobbyPlayer, LobbyTeam } from "@quiz-game/contracts";
 import type { PlayerScore, TeamScore } from "../stores/game-session-store.js";
+import { useTranslation } from "../../i18n/i18n-context.js";
 
 /**
  * Shows both breakdowns at once — per docs/00-assumptions.md §3.3, a
@@ -19,11 +20,12 @@ export function Scoreboard({
   readonly teamScores: ReadonlyArray<TeamScore>;
 }): JSX.Element {
   const unassignedPlayers = players.filter((player) => player.teamId === null);
+  const { t } = useTranslation();
 
   return (
     <div style={{ display: "grid", gap: "0.75rem" }}>
       <h3 className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-        Scoreboard
+        {t("scoreboard.title")}
       </h3>
 
       {teams.map((team) => {
@@ -53,7 +55,7 @@ export function Scoreboard({
         <div style={{ display: "grid", gap: "0.25rem" }}>
           {teams.length > 0 && (
             <span className="text-mono text-muted" style={{ fontSize: "0.7rem" }}>
-              No team
+              {t("scoreboard.noTeam")}
             </span>
           )}
           {unassignedPlayers.map((player) => (
@@ -81,6 +83,7 @@ function PlayerScoreRow({
 }): JSX.Element {
   const systemPoints = score?.systemPoints ?? 0;
   const manualPoints = score?.manualPoints ?? 0;
+  const { t } = useTranslation();
 
   return (
     <div
@@ -99,7 +102,7 @@ function PlayerScoreRow({
           <span style={{ opacity: 0.6 }}>
             {" "}
             ({manualPoints > 0 ? "+" : ""}
-            {manualPoints} manual)
+            {manualPoints} {t("scoreboard.manual")})
           </span>
         )}
       </span>

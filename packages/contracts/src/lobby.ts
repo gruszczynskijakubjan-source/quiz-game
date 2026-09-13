@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { ActionResult } from "./action-result.js";
+import { quizSchema } from "./quiz.js";
+import { themeSchema, type Theme } from "./theme.js";
 
 /**
  * Lobby schemas — docs/00-assumptions.md §3.2: players join a lobby before
@@ -44,6 +46,16 @@ export type LobbyState = z.infer<typeof lobbyStateSchema>;
 
 export const createSessionPayloadSchema = z.object({
   displayName: z.string().trim().min(1),
+  /**
+   * The moderator's exported quiz file (docs/21-quiz-versioning.md),
+   * loaded client-side and sent along with session creation — see
+   * docs/00-assumptions.md §3.7's "start a session from a quiz file"
+   * requirement. Optional: omitting it plays the built-in demo round
+   * (apps/backend/src/game/domain/demo-round.ts), same as before this field
+   * existed.
+   */
+  quiz: quizSchema.optional(),
+  theme: themeSchema.optional(),
 });
 export type CreateSessionPayload = z.infer<typeof createSessionPayloadSchema>;
 
@@ -75,11 +87,14 @@ export interface CreateSessionResult {
   readonly sessionCode: string;
   readonly playerId: string;
   readonly lobby: LobbyState;
+  /** The session's active theme — the uploaded quiz's theme if one was given at creation, otherwise the default (astra-signal). */
+  readonly theme: Theme;
 }
 
 export interface JoinSessionResult {
   readonly playerId: string;
   readonly lobby: LobbyState;
+  readonly theme: Theme;
 }
 
 // Server -> room broadcasts

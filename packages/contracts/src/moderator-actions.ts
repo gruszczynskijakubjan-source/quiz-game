@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { questionPhaseSchema } from "./game-events.js";
+import { classicQuizModeConfigSchema } from "./game-modes/classic-quiz.js";
 
 /**
  * Client -> server payloads for the moderator/player actions during an
@@ -28,3 +29,13 @@ export const answerAbcdPayloadSchema = z.object({
   selectedOptionIndex: z.number().int().nonnegative(),
 });
 export type AnswerAbcdPayload = z.infer<typeof answerAbcdPayloadSchema>;
+
+/**
+ * Lets the moderator change the round's timer behavior mid-session
+ * (docs/00-assumptions.md §3.5) — turn auto-advance on/off, or change how
+ * long either timeout runs. `.partial()` since a moderator adjusting one
+ * value (say, just disabling auto-advance) shouldn't be forced to resend
+ * the others.
+ */
+export const updateTimerSettingsPayloadSchema = classicQuizModeConfigSchema.partial();
+export type UpdateTimerSettingsPayload = z.infer<typeof updateTimerSettingsPayloadSchema>;

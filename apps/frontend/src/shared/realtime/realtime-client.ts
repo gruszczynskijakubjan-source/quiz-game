@@ -13,6 +13,7 @@ import type {
   LobbyEvent,
   OverrideScorePayload,
   ResolveBuzzPayload,
+  UpdateTimerSettingsPayload,
 } from "@quiz-game/contracts";
 import { useGameSessionStore } from "../stores/game-session-store.js";
 
@@ -69,6 +70,9 @@ function applyGameEvent(event: GameEvent): void {
     case "roundCompleted":
       store.setRoundCompleted();
       return;
+    case "timerSettingsChanged":
+      store.setTimerSettings(event);
+      return;
   }
 }
 
@@ -83,6 +87,7 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("playerScoreUpdated", applyGameEvent);
   socket.on("questionPresented", applyGameEvent);
   socket.on("roundCompleted", applyGameEvent);
+  socket.on("timerSettingsChanged", applyGameEvent);
 
   return socket;
 }
@@ -155,4 +160,11 @@ export function answerAbcd(
   payload: AnswerAbcdPayload,
 ): Promise<ActionResult<{ correct: boolean }>> {
   return emitAction(socket, "answerAbcd", payload);
+}
+
+export function updateTimerSettings(
+  socket: Socket,
+  payload: UpdateTimerSettingsPayload,
+): Promise<ActionResult> {
+  return emitAction(socket, "moderator.updateTimerSettings", payload);
 }

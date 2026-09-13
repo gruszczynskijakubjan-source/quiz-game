@@ -19,6 +19,7 @@ import {
   joinSessionPayloadSchema,
   overrideScorePayloadSchema,
   resolveBuzzPayloadSchema,
+  updateTimerSettingsPayloadSchema,
   type ActionResult,
   type AdvancePhasePayload,
   type AnswerAbcdPayload,
@@ -36,6 +37,7 @@ import {
   type OverrideScorePayload,
   type QuestionPhase,
   type ResolveBuzzPayload,
+  type UpdateTimerSettingsPayload,
 } from "@quiz-game/contracts";
 import { GameSessionRegistry, GameSession } from "./game-session-registry.js";
 import { SessionLifecycleService } from "./session-lifecycle.service.js";
@@ -143,6 +145,8 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       const payload: CreateSessionPayload = createSessionPayloadSchema.parse(rawPayload);
       const { session, moderatorPlayerId } = this.sessionLifecycle.createSession(
         payload.displayName,
+        payload.quiz,
+        payload.theme,
       );
 
       this.attachSocketToSession(socket, session, moderatorPlayerId, payload.displayName);
@@ -151,6 +155,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         sessionCode: session.sessionCode,
         playerId: moderatorPlayerId,
         lobby: session.lobby.toLobbyState(session.sessionCode),
+        theme: session.theme,
       };
     });
   }
@@ -170,7 +175,11 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       this.attachSocketToSession(socket, session, playerId, payload.displayName);
       this.broadcastLobbyUpdated(session);
 
-      return { playerId, lobby: session.lobby.toLobbyState(session.sessionCode) };
+      return {
+        playerId,
+        lobby: session.lobby.toLobbyState(session.sessionCode),
+        theme: session.theme,
+      };
     });
   }
 
@@ -390,6 +399,35 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     });
   }
 
+  @SubscribeMessage("moderator.updateTimerSettings")
+  public handleUpdateTimerSettings(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: UpdateTimerSettingsPayload =
+        updateTimerSettingsPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      const nextConfig = this.roundOrchestrator.updateModeConfig(session, payload);
+
+      if (!nextConfig.abcdOpensAutomatically) {
+        this.timeoutScheduler.cancel(session.sessionCode);
+      }
+
+      this.broadcastGameEvent(session, {
+        type: "timerSettingsChanged",
+        sessionCode: session.sessionCode,
+        abcdOpensAutomatically: nextConfig.abcdOpensAutomatically,
+        buzzInTimeoutMs: nextConfig.buzzInTimeoutMs,
+        abcdTimeoutMs: nextConfig.abcdTimeoutMs,
+      });
+
+      return {};
+    });
+  }
+
   // --- Phase transitions + auto-timeouts --------------------------------
 
   /**
@@ -583,6 +621,9 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       options: [...view.options],
       questionNumber: view.questionNumber,
       totalQuestions: view.totalQuestions,
+      abcdOpensAutomatically: view.modeConfig.abcdOpensAutomatically,
+      buzzInTimeoutMs: view.modeConfig.buzzInTimeoutMs,
+      abcdTimeoutMs: view.modeConfig.abcdTimeoutMs,
     });
   }
 

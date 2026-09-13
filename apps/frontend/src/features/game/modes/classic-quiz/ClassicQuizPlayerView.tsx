@@ -7,6 +7,7 @@ import { useGameSessionStore } from "../../../../shared/stores/game-session-stor
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
 import { useAudioPlayer } from "../../../../shared/audio/audio-context.js";
 import { answerAbcd, sendBuzz } from "../../../../shared/realtime/realtime-client.js";
+import { useTranslation } from "../../../../i18n/i18n-context.js";
 
 /**
  * Player-side UI for the "classic-quiz" mode (docs/04-game-modes-catalog.md
@@ -20,6 +21,7 @@ export function ClassicQuizPlayerView(): JSX.Element {
   const buzzerQueue = useGameSessionStore((state) => state.buzzerQueue);
   const socket = useRealtimeSocket();
   const audioPlayer = useAudioPlayer();
+  const { t } = useTranslation();
 
   const [answeredOptionIndex, setAnsweredOptionIndex] = useState<number | null>(null);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean | null>(null);
@@ -54,7 +56,7 @@ export function ClassicQuizPlayerView(): JSX.Element {
   }
 
   if (question === null) {
-    return <CenteredMessage text="Waiting for the host to present a question…" />;
+    return <CenteredMessage text={t("playerView.waitingForQuestion")} />;
   }
 
   return (
@@ -77,7 +79,7 @@ export function ClassicQuizPlayerView(): JSX.Element {
 
       {phase === "buzzInPhase" && (
         <BuzzerButton
-          label={hasLocalPlayerBuzzed ? "Buzzed in" : "Buzz in"}
+          label={hasLocalPlayerBuzzed ? t("playerView.buzzedIn") : t("playerView.buzzIn")}
           disabled={!canBuzz}
           onBuzz={handleBuzz}
         />
@@ -85,7 +87,7 @@ export function ClassicQuizPlayerView(): JSX.Element {
 
       {phase === "moderatorResolution" && (
         <p className="text-muted" style={{ fontSize: "0.9rem" }}>
-          The host is checking who buzzed in…
+          {t("playerView.checkingBuzz")}
         </p>
       )}
 
@@ -109,13 +111,13 @@ export function ClassicQuizPlayerView(): JSX.Element {
                 color: isAnswerCorrect ? "var(--theme-accent)" : "#e2504f",
               }}
             >
-              {isAnswerCorrect ? "Correct!" : "Not quite."}
+              {isAnswerCorrect ? t("playerView.correct") : t("playerView.notQuite")}
             </p>
           )}
         </div>
       )}
 
-      {phase === "closed" && <CenteredMessage text="Question closed — waiting for the next one." />}
+      {phase === "closed" && <CenteredMessage text={t("playerView.questionClosed")} />}
     </motion.div>
   );
 }

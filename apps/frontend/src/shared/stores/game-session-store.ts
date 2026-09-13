@@ -8,7 +8,10 @@ import type {
   QuestionPhase,
   QuestionPresentedEvent,
   SessionStatus,
+  Theme,
+  TimerSettingsChangedEvent,
 } from "@quiz-game/contracts";
+import { astraSignalTheme } from "@quiz-game/contracts";
 
 /**
  * The Game Session Store from docs/18-frontend-component-architecture.md §1.
@@ -44,6 +47,12 @@ export interface PresentedQuestion {
   readonly totalQuestions: number;
 }
 
+export interface TimerSettings {
+  readonly abcdOpensAutomatically: boolean;
+  readonly buzzInTimeoutMs: number;
+  readonly abcdTimeoutMs: number;
+}
+
 interface GameSessionState {
   readonly sessionCode: string | null;
   readonly sessionStatus: SessionStatus | null;
@@ -59,6 +68,8 @@ interface GameSessionState {
   readonly teamScores: ReadonlyArray<TeamScore>;
   readonly playerScores: ReadonlyArray<PlayerScore>;
   readonly roundCompleted: boolean;
+  readonly timerSettings: TimerSettings | null;
+  readonly activeTheme: Theme;
 
   setLocalIdentity: (sessionCode: string, identity: LocalIdentity) => void;
   applyLobbyState: (lobby: LobbyState) => void;
@@ -71,6 +82,8 @@ interface GameSessionState {
   setPlayerScore: (score: PlayerScore) => void;
   setRoundCompleted: () => void;
   setActiveGameMode: (gameModeId: string) => void;
+  setTimerSettings: (settings: TimerSettingsChangedEvent) => void;
+  setActiveTheme: (theme: Theme) => void;
 }
 
 const INITIAL_STATE = {
@@ -87,6 +100,8 @@ const INITIAL_STATE = {
   teamScores: [],
   playerScores: [],
   roundCompleted: false,
+  timerSettings: null,
+  activeTheme: astraSignalTheme,
 } as const;
 
 export const useGameSessionStore = create<GameSessionState>((set) => ({
@@ -131,6 +146,11 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
       phaseDeadlineEpochMs: null,
       buzzerQueue: [],
       roundCompleted: false,
+      timerSettings: {
+        abcdOpensAutomatically: event.abcdOpensAutomatically,
+        buzzInTimeoutMs: event.buzzInTimeoutMs,
+        abcdTimeoutMs: event.abcdTimeoutMs,
+      },
     });
   },
 
@@ -166,5 +186,19 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   setActiveGameMode: (gameModeId): void => {
     set({ currentGameModeId: gameModeId, currentQuestionPhase: "presenting", buzzerQueue: [] });
+  },
+
+  setTimerSettings: (settings): void => {
+    set({
+      timerSettings: {
+        abcdOpensAutomatically: settings.abcdOpensAutomatically,
+        buzzInTimeoutMs: settings.buzzInTimeoutMs,
+        abcdTimeoutMs: settings.abcdTimeoutMs,
+      },
+    });
+  },
+
+  setActiveTheme: (theme): void => {
+    set({ activeTheme: theme });
   },
 }));

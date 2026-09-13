@@ -5,6 +5,7 @@ import { assignTeam, createTeam, startGame } from "../../shared/realtime/realtim
 import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context.js";
 import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
+import { useTranslation } from "../../i18n/i18n-context.js";
 
 const NO_TEAM_GROUP_KEY = "unassigned";
 
@@ -19,6 +20,7 @@ export function WaitingRoom(): JSX.Element {
   const teams = useGameSessionStore((state) => state.teams);
   const localIdentity = useGameSessionStore((state) => state.localIdentity);
   const socket = useRealtimeSocket();
+  const { t } = useTranslation();
 
   const isModerator = localIdentity?.role === "moderator";
   const playersByTeam = groupPlayersByTeam(players, teams);
@@ -41,13 +43,13 @@ export function WaitingRoom(): JSX.Element {
         style={{ padding: "1.5rem", textAlign: "center", display: "grid", gap: "0.4rem" }}
       >
         <span className="text-mono text-muted" style={{ fontSize: "0.7rem" }}>
-          Session code
+          {t("waitingRoom.sessionCode")}
         </span>
         <span className="text-display" style={{ fontSize: "2.2rem", letterSpacing: "0.2em" }}>
           {sessionCode}
         </span>
         <span className="text-muted" style={{ fontSize: "0.8rem" }}>
-          Share this code — players open the app and enter it to join.
+          {t("waitingRoom.shareHint")}
         </span>
       </div>
 
@@ -73,7 +75,7 @@ export function WaitingRoom(): JSX.Element {
         <ModeratorControls sessionHasPlayers={players.length > 1} />
       ) : (
         <p className="text-muted" style={{ textAlign: "center", fontSize: "0.85rem" }}>
-          Waiting for the host to start the game…
+          {t("waitingRoom.waitingForHost")}
         </p>
       )}
     </motion.div>
@@ -111,6 +113,7 @@ function TeamGroup({
   readonly socket: ReturnType<typeof useRealtimeSocket>;
 }): JSX.Element {
   const teams = useGameSessionStore((state) => state.teams);
+  const { t } = useTranslation();
 
   function handleReassign(playerId: string, teamId: string): void {
     if (socket === null) {
@@ -122,11 +125,11 @@ function TeamGroup({
   return (
     <div className="surface" style={{ padding: "1rem" }}>
       <h3 className="text-mono" style={{ fontSize: "0.75rem", margin: "0 0 0.6rem", opacity: 0.7 }}>
-        {team === null ? "No team" : team.teamName} · {players.length}
+        {team === null ? t("waitingRoom.noTeam") : team.teamName} · {players.length}
       </h3>
       {players.length === 0 && (
         <p className="text-muted" style={{ fontSize: "0.8rem", margin: 0 }}>
-          Nobody here yet.
+          {t("waitingRoom.nobodyHere")}
         </p>
       )}
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "0.4rem" }}>
@@ -148,7 +151,7 @@ function TeamGroup({
                     className="text-mono"
                     style={{ fontSize: "0.65rem", opacity: 0.6, marginLeft: "0.4rem" }}
                   >
-                    host
+                    {t("waitingRoom.host")}
                   </span>
                 )}
               </span>
@@ -158,7 +161,7 @@ function TeamGroup({
                   onChange={(event) => handleReassign(player.playerId, event.target.value)}
                   style={selectStyle}
                 >
-                  <option value="">No team</option>
+                  <option value="">{t("waitingRoom.noTeam")}</option>
                   {teams.map((option) => (
                     <option key={option.teamId} value={option.teamId}>
                       {option.teamName}
@@ -198,6 +201,7 @@ function ModeratorControls({
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const socket = useRealtimeSocket();
+  const { t } = useTranslation();
 
   async function handleCreateTeam(): Promise<void> {
     const trimmedName = teamName.trim();
@@ -234,13 +238,13 @@ function ModeratorControls({
   return (
     <div className="surface" style={{ padding: "1rem", display: "grid", gap: "0.75rem" }}>
       <h3 className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-        Host controls
+        {t("waitingRoom.hostControls")}
       </h3>
       <div style={{ display: "flex", gap: "0.5rem" }}>
         <input
           value={teamName}
           onChange={(event) => setTeamName(event.target.value)}
-          placeholder="New team name"
+          placeholder={t("waitingRoom.newTeamPlaceholder")}
           style={{
             flex: 1,
             padding: "0.5rem 0.7rem",
@@ -250,7 +254,9 @@ function ModeratorControls({
             color: "var(--theme-ink)",
           }}
         />
-        <PrimaryButton onClick={() => void handleCreateTeam()}>Add team</PrimaryButton>
+        <PrimaryButton onClick={() => void handleCreateTeam()}>
+          {t("waitingRoom.addTeam")}
+        </PrimaryButton>
       </div>
 
       {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}
@@ -259,7 +265,7 @@ function ModeratorControls({
         onClick={() => void handleStartGame()}
         disabled={isStarting || !sessionHasPlayers}
       >
-        {sessionHasPlayers ? "Start game" : "Waiting for players to join…"}
+        {sessionHasPlayers ? t("waitingRoom.startGame") : t("waitingRoom.waitingForPlayers")}
       </PrimaryButton>
     </div>
   );

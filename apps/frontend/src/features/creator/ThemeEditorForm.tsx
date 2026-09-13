@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Theme } from "@quiz-game/contracts";
+import { BUILT_IN_THEMES, findBuiltInTheme, type Theme } from "@quiz-game/contracts";
 import { listAnimationPresets } from "../../theme/animation-presets.js";
 
 /**
@@ -58,8 +58,32 @@ export function ThemeEditorForm({
     onChange({ ...theme, buzzInAnimationId });
   }
 
+  function applyPreset(themeId: string): void {
+    const preset = findBuiltInTheme(themeId);
+
+    if (preset !== undefined) {
+      onChange(preset);
+    }
+  }
+
   return (
     <div style={{ display: "grid", gap: "1.25rem" }}>
+      <label style={{ display: "grid", gap: "0.35rem" }}>
+        <span className="text-mono" style={{ fontSize: "0.75rem" }}>
+          Start from a preset
+        </span>
+        <select value="" onChange={(event) => applyPreset(event.target.value)} style={inputStyle}>
+          <option value="" disabled>
+            Choose a built-in theme…
+          </option>
+          {BUILT_IN_THEMES.map((preset) => (
+            <option key={preset.id} value={preset.id}>
+              {preset.displayName}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <label style={{ display: "grid", gap: "0.35rem" }}>
         <span className="text-mono" style={{ fontSize: "0.75rem" }}>
           Theme name

@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { Injectable } from "@nestjs/common";
-import { ERROR_CODES, type ErrorCode, type LobbyTeam } from "@quiz-game/contracts";
+import {
+  ERROR_CODES,
+  astraSignalTheme,
+  type ErrorCode,
+  type LobbyTeam,
+  type Quiz,
+  type Theme,
+} from "@quiz-game/contracts";
 import { GameSession, GameSessionRegistry } from "./game-session-registry.js";
 import { generateJoinCode } from "../domain/join-code.js";
 import { UnknownPlayerError, type PlayerId } from "../domain/lobby-roster.js";
@@ -56,7 +63,11 @@ export class SessionLifecycleService {
     private readonly limits: SessionLifecycleLimits,
   ) {}
 
-  public createSession(hostDisplayName: string): {
+  public createSession(
+    hostDisplayName: string,
+    uploadedQuiz?: Quiz,
+    uploadedTheme?: Theme,
+  ): {
     session: GameSession;
     moderatorPlayerId: PlayerId;
   } {
@@ -65,6 +76,11 @@ export class SessionLifecycleService {
     const moderatorPlayerId = randomUUID();
 
     session.lobby.addPlayer(moderatorPlayerId, hostDisplayName, "moderator");
+
+    if (uploadedQuiz !== undefined) {
+      session.customQuiz = uploadedQuiz;
+    }
+    session.theme = uploadedTheme ?? astraSignalTheme;
 
     return { session, moderatorPlayerId };
   }

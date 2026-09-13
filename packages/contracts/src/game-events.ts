@@ -79,6 +79,10 @@ export const questionPresentedEventSchema = z.object({
   options: z.array(z.string().min(1)),
   questionNumber: z.number().int().positive(),
   totalQuestions: z.number().int().positive(),
+  /** The round's timer settings at the moment this question was presented — see timerSettingsChangedEvent for later live edits. */
+  abcdOpensAutomatically: z.boolean(),
+  buzzInTimeoutMs: z.number().int().positive(),
+  abcdTimeoutMs: z.number().int().positive(),
 });
 export type QuestionPresentedEvent = z.infer<typeof questionPresentedEventSchema>;
 
@@ -88,6 +92,21 @@ export const roundCompletedEventSchema = z.object({
 });
 export type RoundCompletedEvent = z.infer<typeof roundCompletedEventSchema>;
 
+/**
+ * Broadcast when the moderator changes the round's timer settings mid-session
+ * (docs/00-assumptions.md §3.5) via moderator.updateTimerSettings, so every
+ * client's displayed settings stay in sync without needing to wait for the
+ * next question.
+ */
+export const timerSettingsChangedEventSchema = z.object({
+  type: z.literal("timerSettingsChanged"),
+  sessionCode: z.string().min(1),
+  abcdOpensAutomatically: z.boolean(),
+  buzzInTimeoutMs: z.number().int().positive(),
+  abcdTimeoutMs: z.number().int().positive(),
+});
+export type TimerSettingsChangedEvent = z.infer<typeof timerSettingsChangedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -95,5 +114,6 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   playerScoreUpdatedEventSchema,
   questionPresentedEventSchema,
   roundCompletedEventSchema,
+  timerSettingsChangedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

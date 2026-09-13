@@ -1,9 +1,12 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
+import type { Quiz, Theme } from "@quiz-game/contracts";
 import { createSession, joinSession } from "../../shared/realtime/realtime-client.js";
 import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context.js";
 import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
+import { useTranslation } from "../../i18n/i18n-context.js";
+import { importQuizFile } from "./import-quiz-file.js";
 
 const JOIN_CODE_MAX_LENGTH = 4;
 
@@ -18,21 +21,40 @@ export function CreateOrJoinPanel(): JSX.Element {
   const [joinCode, setJoinCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [uploadedQuiz, setUploadedQuiz] = useState<Quiz | null>(null);
+  const [uploadedTheme, setUploadedTheme] = useState<Theme | null>(null);
 
   const socket = useRealtimeSocket();
   const setLocalIdentity = useGameSessionStore((state) => state.setLocalIdentity);
   const applyLobbyState = useGameSessionStore((state) => state.applyLobbyState);
+  const setActiveTheme = useGameSessionStore((state) => state.setActiveTheme);
+  const { t } = useTranslation();
+
+  async function handleQuizFileSelected(file: File): Promise<void> {
+    const result = await importQuizFile(file);
+
+    if (result.outcome === "invalid") {
+      setError(result.message);
+      setUploadedQuiz(null);
+      setUploadedTheme(null);
+      return;
+    }
+
+    setError(null);
+    setUploadedQuiz(result.quiz);
+    setUploadedTheme(result.theme);
+  }
 
   async function handleSubmit(): Promise<void> {
     const trimmedName = displayName.trim();
 
     if (trimmedName.length === 0) {
-      setError("Enter your name first.");
+      setError(t("createJoin.errorNoName"));
       return;
     }
 
     if (socket === null) {
-      setError("Not connected to the server yet — try again in a moment.");
+      setError(t("createJoin.errorNotConnected"));
       return;
     }
 
@@ -41,7 +63,11 @@ export function CreateOrJoinPanel(): JSX.Element {
 
     const result =
       mode === "create"
-        ? await createSession(socket, { displayName: trimmedName })
+        ? await createSession(socket, {
+            displayName: trimmedName,
+            ...(uploadedQuiz !== null ? { quiz: uploadedQuiz } : {}),
+            ...(uploadedTheme !== null ? { theme: uploadedTheme } : {}),
+          })
         : await joinSession(socket, {
             sessionCode: joinCode.trim().toUpperCase(),
             displayName: trimmedName,
@@ -60,6 +86,7 @@ export function CreateOrJoinPanel(): JSX.Element {
       role: mode === "create" ? "moderator" : "player",
     });
     applyLobbyState(result.lobby);
+    setActiveTheme(result.theme);
   }
 
   return (
@@ -81,12 +108,20 @@ export function CreateOrJoinPanel(): JSX.Element {
       </h1>
 
       <div style={{ display: "flex", gap: "0.5rem" }}>
-        <ModeTab label="Host a game" active={mode === "create"} onClick={() => setMode("create")} />
-        <ModeTab label="Join a game" active={mode === "join"} onClick={() => setMode("join")} />
+        <ModeTab
+          label={t("createJoin.hostTab")}
+          active={mode === "create"}
+          onClick={() => setMode("create")}
+        />
+        <ModeTab
+          label={t("createJoin.joinTab")}
+          active={mode === "join"}
+          onClick={() => setMode("join")}
+        />
       </div>
 
       {mode === "join" && (
-        <Field label="Session code">
+        <Field label={t("createJoin.sessionCode")}>
           <input
             value={joinCode}
             onChange={(event) => setJoinCode(event.target.value)}
@@ -102,19 +137,41 @@ export function CreateOrJoinPanel(): JSX.Element {
         </Field>
       )}
 
-      <Field label="Your name">
+      <Field label={t("createJoin.yourName")}>
         <input
           value={displayName}
           onChange={(event) => setDisplayName(event.target.value)}
-          placeholder="Marta"
+          placeholder={t("createJoin.namePlaceholder")}
           style={inputStyle}
         />
       </Field>
 
+      {mode === "create" && (
+        <Field label={t("createJoin.quizFile")}>
+          <input
+            type="file"
+            accept="application/json,.json"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+
+              if (file !== undefined) {
+                void handleQuizFileSelected(file);
+              }
+            }}
+            style={inputStyle}
+          />
+          {uploadedQuiz !== null && (
+            <span className="text-mono" style={{ fontSize: "0.7rem", opacity: 0.8 }}>
+              {t("createJoin.quizFileLoaded", { title: uploadedQuiz.title })}
+            </span>
+          )}
+        </Field>
+      )}
+
       {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}
 
       <PrimaryButton onClick={() => void handleSubmit()} disabled={isSubmitting}>
-        {mode === "create" ? "Create session" : "Join session"}
+        {mode === "create" ? t("createJoin.createButton") : t("createJoin.joinButton")}
       </PrimaryButton>
     </motion.div>
   );

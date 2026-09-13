@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { Socket } from "socket.io-client";
-import { astraSignalTheme } from "@quiz-game/contracts";
 import { ThemeProvider } from "../theme/theme-provider.js";
 import { RealtimeSocketProvider } from "../shared/realtime/realtime-socket-context.js";
 import { connectRealtimeClient } from "../shared/realtime/realtime-client.js";
@@ -10,6 +9,8 @@ import { BuzzSoundEffect } from "../shared/audio/BuzzSoundEffect.js";
 import { LobbyScreen } from "../features/lobby/LobbyScreen.js";
 import { GameScreen } from "../features/game/GameScreen.js";
 import { QuizCreatorScreen } from "../features/creator/QuizCreatorScreen.js";
+import { LocaleProvider, useTranslation } from "../i18n/i18n-context.js";
+import { SUPPORTED_LOCALES, type Locale } from "../i18n/translations.js";
 import "../theme/theme-tokens.css";
 
 type Screen = "lobby" | "game" | "creator";
@@ -23,10 +24,20 @@ const DISABLED_NAV_LINK_OPACITY = 0.4;
  * createSession/joinSession are themselves socket calls (docs/08-api-surface.md §2).
  */
 export function App(): JSX.Element {
+  return (
+    <LocaleProvider>
+      <AppShell />
+    </LocaleProvider>
+  );
+}
+
+function AppShell(): JSX.Element {
   const [screen, setScreen] = useState<Screen>("lobby");
   const [socket, setSocket] = useState<Socket | null>(null);
   const sessionStatus = useGameSessionStore((state) => state.sessionStatus);
   const localIdentity = useGameSessionStore((state) => state.localIdentity);
+  const activeTheme = useGameSessionStore((state) => state.activeTheme);
+  const { t } = useTranslation();
 
   useEffect(() => {
     const connectedSocket = connectRealtimeClient(BACKEND_URL);
@@ -44,8 +55,8 @@ export function App(): JSX.Element {
   }, [sessionStatus, localIdentity]);
 
   return (
-    <ThemeProvider theme={astraSignalTheme}>
-      <AudioProvider sounds={astraSignalTheme.sounds}>
+    <ThemeProvider theme={activeTheme}>
+      <AudioProvider sounds={activeTheme.sounds}>
         <RealtimeSocketProvider socket={socket}>
           <BuzzSoundEffect />
           <nav
@@ -57,18 +68,23 @@ export function App(): JSX.Element {
               borderBottom: "1px solid var(--theme-ink-muted)",
             }}
           >
-            <NavLink label="Lobby" active={screen === "lobby"} onClick={() => setScreen("lobby")} />
             <NavLink
-              label="Game"
+              label={t("nav.lobby")}
+              active={screen === "lobby"}
+              onClick={() => setScreen("lobby")}
+            />
+            <NavLink
+              label={t("nav.game")}
               active={screen === "game"}
               onClick={() => setScreen("game")}
               disabled={localIdentity === null}
             />
             <NavLink
-              label="Creator"
+              label={t("nav.creator")}
               active={screen === "creator"}
               onClick={() => setScreen("creator")}
             />
+            <LanguageSwitcher />
           </nav>
 
           {screen === "lobby" && <LobbyScreen />}
@@ -77,6 +93,34 @@ export function App(): JSX.Element {
         </RealtimeSocketProvider>
       </AudioProvider>
     </ThemeProvider>
+  );
+}
+
+function LanguageSwitcher(): JSX.Element {
+  const { locale, setLocale, t } = useTranslation();
+
+  return (
+    <select
+      value={locale}
+      onChange={(event) => setLocale(event.target.value as Locale)}
+      aria-label={t("language.label")}
+      className="text-mono"
+      style={{
+        marginLeft: "auto",
+        background: "transparent",
+        color: "var(--theme-ink)",
+        border: "1px solid var(--theme-ink-muted)",
+        borderRadius: "999px",
+        padding: "0.2rem 0.5rem",
+        fontSize: "0.75rem",
+      }}
+    >
+      {SUPPORTED_LOCALES.map((supportedLocale) => (
+        <option key={supportedLocale} value={supportedLocale}>
+          {supportedLocale.toUpperCase()}
+        </option>
+      ))}
+    </select>
   );
 }
 

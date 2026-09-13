@@ -70,6 +70,9 @@ describe("useGameSessionStore", () => {
       options: ["3", "4"],
       questionNumber: 1,
       totalQuestions: 2,
+      abcdOpensAutomatically: false,
+      buzzInTimeoutMs: 15000,
+      abcdTimeoutMs: 15000,
     });
 
     const state = useGameSessionStore.getState();

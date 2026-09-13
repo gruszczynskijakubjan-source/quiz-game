@@ -3,6 +3,7 @@ import type { LobbyPlayer } from "@quiz-game/contracts";
 import { overrideScore } from "../realtime/realtime-client.js";
 import { useRealtimeSocket } from "../realtime/realtime-socket-context.js";
 import { PrimaryButton } from "./PrimaryButton.js";
+import { useTranslation } from "../../i18n/i18n-context.js";
 
 const DEFAULT_AWARD_POINTS = 1;
 
@@ -23,6 +24,7 @@ export function ManualScoreAward({
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const socket = useRealtimeSocket();
+  const { t } = useTranslation();
 
   async function handleAward(): Promise<void> {
     if (socket === null || selectedPlayerId.length === 0 || points === 0) {
@@ -55,7 +57,7 @@ export function ManualScoreAward({
       }}
     >
       <h3 className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-        Award points manually
+        {t("manualScore.title")}
       </h3>
       <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
         <select
@@ -76,7 +78,7 @@ export function ManualScoreAward({
           style={{ ...selectStyle, width: "5rem" }}
         />
         <PrimaryButton onClick={() => void handleAward()} disabled={isBusy}>
-          Award
+          {t("manualScore.award")}
         </PrimaryButton>
       </div>
       {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}

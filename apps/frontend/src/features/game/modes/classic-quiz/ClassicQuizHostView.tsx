@@ -5,6 +5,7 @@ import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBa
 import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { PhaseCountdown } from "../../../../shared/ui/PhaseCountdown.js";
 import { ManualScoreAward } from "../../../../shared/ui/ManualScoreAward.js";
+import { TimerSettingsPanel } from "../../../../shared/ui/TimerSettingsPanel.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
 import {
@@ -12,6 +13,7 @@ import {
   nextQuestion,
   resolveBuzz,
 } from "../../../../shared/realtime/realtime-client.js";
+import { useTranslation, type TFunction } from "../../../../i18n/i18n-context.js";
 
 /**
  * Host-side UI for "classic-quiz": shows arrival order and gives the
@@ -34,6 +36,7 @@ export function ClassicQuizHostView(): JSX.Element {
   const teamScores = useGameSessionStore((state) => state.teamScores);
   const roundCompleted = useGameSessionStore((state) => state.roundCompleted);
   const socket = useRealtimeSocket();
+  const { t } = useTranslation();
 
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -72,7 +75,7 @@ export function ClassicQuizHostView(): JSX.Element {
   if (question === null) {
     return (
       <p className="text-muted" style={{ textAlign: "center", padding: "3rem" }}>
-        Presenting the first question…
+        {t("hostView.presenting")}
       </p>
     );
   }
@@ -97,7 +100,7 @@ export function ClassicQuizHostView(): JSX.Element {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <p className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-          Question {question.questionNumber} / {question.totalQuestions} · {phaseLabel(phase)}
+          Question {question.questionNumber} / {question.totalQuestions} · {phaseLabel(phase, t)}
         </p>
         <PhaseCountdown />
       </div>
@@ -110,7 +113,7 @@ export function ClassicQuizHostView(): JSX.Element {
       <div style={{ display: "grid", gap: "0.4rem" }}>
         {buzzerQueue.length === 0 && (
           <p className="text-muted" style={{ fontSize: "0.85rem", margin: 0 }}>
-            Nobody has buzzed in yet.
+            {t("hostView.nobodyBuzzed")}
           </p>
         )}
         {buzzerQueue.map((entry) => (
@@ -146,34 +149,34 @@ export function ClassicQuizHostView(): JSX.Element {
               onClick={() => void handleResolve("correct")}
               disabled={isBusy || selectedPlayerId === null}
             >
-              Accept answer
+              {t("hostView.acceptAnswer")}
             </PrimaryButton>
             <PrimaryButton
               onClick={() => void handleResolve("incorrect")}
               disabled={isBusy || selectedPlayerId === null}
             >
-              Reject
+              {t("hostView.reject")}
             </PrimaryButton>
           </>
         )}
         {canOpenAbcd && (
           <PrimaryButton onClick={() => void handleAdvance("abcdPhase")} disabled={isBusy}>
-            Open ABCD
+            {t("hostView.openAbcd")}
           </PrimaryButton>
         )}
         {canClose && (
           <PrimaryButton onClick={() => void handleAdvance("closed")} disabled={isBusy}>
-            Close question
+            {t("hostView.closeQuestion")}
           </PrimaryButton>
         )}
         {phase === "closed" && !roundCompleted && (
           <PrimaryButton onClick={() => void handleNextQuestion()} disabled={isBusy}>
-            Next question
+            {t("hostView.nextQuestion")}
           </PrimaryButton>
         )}
         {roundCompleted && (
           <p className="text-muted" style={{ margin: 0 }}>
-            Round complete — no more questions.
+            {t("hostView.roundComplete")}
           </p>
         )}
       </div>
@@ -185,21 +188,22 @@ export function ClassicQuizHostView(): JSX.Element {
         teamScores={teamScores}
       />
       <ManualScoreAward players={players} />
+      <TimerSettingsPanel />
     </motion.div>
   );
 }
 
-function phaseLabel(phase: string | null): string {
+function phaseLabel(phase: string | null, t: TFunction): string {
   switch (phase) {
     case "buzzInPhase":
-      return "Buzz-in phase";
+      return t("hostView.phaseBuzzIn");
     case "moderatorResolution":
-      return "Reviewing";
+      return t("hostView.phaseReviewing");
     case "abcdPhase":
-      return "ABCD open";
+      return t("hostView.phaseAbcdOpen");
     case "closed":
-      return "Closed";
+      return t("hostView.phaseClosed");
     default:
-      return "Presenting";
+      return t("hostView.phasePresenting");
   }
 }
