@@ -2,20 +2,36 @@
 
 Live quiz/party-game platform — runs on a local LAN or hosted globally, built for clean architecture as a portfolio piece.
 
-Start with the docs:
+## Documentation map
 
-- [docs/00-assumptions.md](docs/00-assumptions.md) — project assumptions (read this first)
-- [docs/c4/README.md](docs/c4/README.md) — architecture (C4 diagrams)
-- [docs/01-technology-stack.md](docs/01-technology-stack.md) — stack options considered
-- [docs/03-libraries-and-tooling.md](docs/03-libraries-and-tooling.md) — chosen libraries and tooling
-- [docs/04-game-modes-catalog.md](docs/04-game-modes-catalog.md) — the full game-mode catalog
-- [docs/05-architecture-gaps.md](docs/05-architecture-gaps.md) — known documentation/architecture gaps and their priority
+Start with [docs/00-assumptions.md](docs/00-assumptions.md), then:
+
+| # | Doc | Covers |
+|---|---|---|
+| 00 | [assumptions.md](docs/00-assumptions.md) | Business & non-functional requirements — read first |
+| 01 | [technology-stack.md](docs/01-technology-stack.md) | Stack options considered |
+| 02 | [backend-frontend-split-elixir-vs-typescript.md](docs/02-backend-frontend-split-elixir-vs-typescript.md) | Why Node/TS over Elixir |
+| 03 | [libraries-and-tooling.md](docs/03-libraries-and-tooling.md) | Chosen libraries, code-quality tooling |
+| 04 | [game-modes-catalog.md](docs/04-game-modes-catalog.md) | 30 game modes + the plugin architecture behind them |
+| 05 | [architecture-gaps.md](docs/05-architecture-gaps.md) | Round 1 gap audit (resolved) |
+| 06 | [data-model.md](docs/06-data-model.md) | ER diagram and persistence rules |
+| 07 | [realtime-flow-and-resilience.md](docs/07-realtime-flow-and-resilience.md) | Buzz-in sequence diagram + reconnection strategy |
+| 08 | [api-surface.md](docs/08-api-surface.md) | tRPC procedures and WebSocket events |
+| 09 | [moderator-authorization.md](docs/09-moderator-authorization.md) | Who can moderate, co-hosting, handoff |
+| 10 | [testing-strategy.md](docs/10-testing-strategy.md) | Coverage policy by layer |
+| 11 | [deployment.md](docs/11-deployment.md) | LAN vs hosted deployment, env vars, CI |
+| 12 | [observability.md](docs/12-observability.md) | Logging, metrics, error tracking |
+| 13 | [theme-schema-versioning.md](docs/13-theme-schema-versioning.md) | Theme contract compatibility policy |
+| 14 | [appendix-notes.md](docs/14-appendix-notes.md) | Accessibility, moderation, i18n, glossary |
+| 15 | [gap-audit-round-2.md](docs/15-gap-audit-round-2.md) | Round 2 gap audit (open) |
+
+Architecture (C4 diagrams): [docs/c4/README.md](docs/c4/README.md). Decision history: [docs/adr/README.md](docs/adr/README.md).
 
 ## Repository layout
 
 ```
-apps/backend/      NestJS + Socket.IO API and Game Session Engine
-apps/frontend/      React + Vite SPA
+apps/backend/       NestJS + Socket.IO API and Game Session Engine
+apps/frontend/       React + Vite SPA
 packages/contracts/  Shared Zod schemas (DTOs, WebSocket events, theme contract)
 ```
 
