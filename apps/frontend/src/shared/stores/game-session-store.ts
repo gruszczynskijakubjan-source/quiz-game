@@ -6,6 +6,7 @@ import type {
   LobbyTeam,
   PlayerRole,
   QuestionPhase,
+  QuestionPresentedEvent,
   SessionStatus,
 } from "@quiz-game/contracts";
 
@@ -28,6 +29,21 @@ export interface TeamScore {
   readonly manualPoints: number;
 }
 
+export interface PlayerScore {
+  readonly playerId: string;
+  readonly systemPoints: number;
+  readonly manualPoints: number;
+}
+
+export interface PresentedQuestion {
+  readonly roundId: string;
+  readonly questionId: string;
+  readonly prompt: string;
+  readonly options: ReadonlyArray<string>;
+  readonly questionNumber: number;
+  readonly totalQuestions: number;
+}
+
 interface GameSessionState {
   readonly sessionCode: string | null;
   readonly sessionStatus: SessionStatus | null;
@@ -36,16 +52,22 @@ interface GameSessionState {
   readonly teams: ReadonlyArray<LobbyTeam>;
   readonly currentGameModeId: string | null;
   readonly currentQuestionPhase: QuestionPhase | null;
+  readonly currentQuestion: PresentedQuestion | null;
   readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
   readonly teamScores: ReadonlyArray<TeamScore>;
+  readonly playerScores: ReadonlyArray<PlayerScore>;
+  readonly roundCompleted: boolean;
 
   setLocalIdentity: (sessionCode: string, identity: LocalIdentity) => void;
   applyLobbyState: (lobby: LobbyState) => void;
   setSessionStatus: (status: SessionStatus) => void;
   leaveSession: () => void;
   setQuestionPhase: (phase: QuestionPhase) => void;
+  setQuestionPresented: (event: QuestionPresentedEvent) => void;
   setBuzzerQueue: (entries: ReadonlyArray<BuzzerEntry>) => void;
   setTeamScore: (score: TeamScore) => void;
+  setPlayerScore: (score: PlayerScore) => void;
+  setRoundCompleted: () => void;
   setActiveGameMode: (gameModeId: string) => void;
 }
 
@@ -57,8 +79,11 @@ const INITIAL_STATE = {
   teams: [],
   currentGameModeId: null,
   currentQuestionPhase: null,
+  currentQuestion: null,
   buzzerQueue: [],
   teamScores: [],
+  playerScores: [],
+  roundCompleted: false,
 } as const;
 
 export const useGameSessionStore = create<GameSessionState>((set) => ({
@@ -89,6 +114,22 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     set({ currentQuestionPhase: phase });
   },
 
+  setQuestionPresented: (event): void => {
+    set({
+      currentQuestion: {
+        roundId: event.roundId,
+        questionId: event.questionId,
+        prompt: event.prompt,
+        options: event.options,
+        questionNumber: event.questionNumber,
+        totalQuestions: event.totalQuestions,
+      },
+      currentQuestionPhase: "buzzInPhase",
+      buzzerQueue: [],
+      roundCompleted: false,
+    });
+  },
+
   setBuzzerQueue: (entries): void => {
     set({ buzzerQueue: entries });
   },
@@ -100,6 +141,19 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
         score,
       ],
     }));
+  },
+
+  setPlayerScore: (score): void => {
+    set((state) => ({
+      playerScores: [
+        ...state.playerScores.filter((existing) => existing.playerId !== score.playerId),
+        score,
+      ],
+    }));
+  },
+
+  setRoundCompleted: (): void => {
+    set({ roundCompleted: true });
   },
 
   setActiveGameMode: (gameModeId): void => {

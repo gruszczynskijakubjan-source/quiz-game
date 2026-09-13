@@ -5,29 +5,70 @@ import {
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
-  WsException,
 } from "@nestjs/websockets";
-import { Logger } from "@nestjs/common";
+import { Inject, Logger } from "@nestjs/common";
 import { ZodError } from "zod";
 import type { Server, Socket } from "socket.io";
 import {
   ERROR_CODES,
   assignTeamPayloadSchema,
+  advancePhasePayloadSchema,
+  answerAbcdPayloadSchema,
   createSessionPayloadSchema,
   createTeamPayloadSchema,
   joinSessionPayloadSchema,
+  overrideScorePayloadSchema,
+  resolveBuzzPayloadSchema,
+  type ActionResult,
+  type AdvancePhasePayload,
+  type AnswerAbcdPayload,
   type AssignTeamPayload,
   type BuzzerQueueUpdatedEvent,
+  type ClassicQuizAnswerKey,
   type CreateSessionPayload,
   type CreateSessionResult,
   type CreateTeamPayload,
+  type GameEvent,
   type JoinSessionPayload,
   type JoinSessionResult,
-  type LobbyActionResult,
   type LobbyEvent,
+  type OverrideScorePayload,
+  type ResolveBuzzPayload,
 } from "@quiz-game/contracts";
 import { GameSessionRegistry, GameSession } from "./game-session-registry.js";
 import { SessionLifecycleService } from "./session-lifecycle.service.js";
+import {
+  RoundOrchestratorService,
+  type PresentedQuestionView,
+} from "./round-orchestrator.service.js";
+import type { PlayerScore } from "../domain/score-board.js";
+
+const BASE_POINT = 1;
+const FIRST_BUZZ_BONUS = 1;
+
+class NotModeratorError extends Error {
+  public readonly code: string = ERROR_CODES.UNAUTHORIZED_MODERATOR_ACTION;
+
+  public constructor() {
+    super("Only the session's moderator may perform this action.");
+  }
+}
+
+class AbcdNotOpenError extends Error {
+  public readonly code: string = ERROR_CODES.ABCD_NOT_OPEN;
+
+  public constructor() {
+    super("The ABCD phase is not currently open for this question.");
+  }
+}
+
+class NoActiveQuestionError extends Error {
+  public readonly code: string = ERROR_CODES.NO_ACTIVE_QUESTION;
+
+  public constructor() {
+    super("There is no active question to act on.");
+  }
+}
 
 interface AuthenticatedPlayerSocketData {
   sessionCode?: string;
@@ -43,9 +84,10 @@ type AuthenticatedPlayerSocket = Socket<
 >;
 
 /**
- * Realtime edge for the Game Session Engine
- * (docs/c4/02-containers.md — "Realtime channel"). Lobby handlers below are
- * thin adapters over SessionLifecycleService — see
+ * Realtime edge for the Game Session Engine (docs/c4/02-containers.md —
+ * "Realtime channel"). Every handler is a thin adapter over
+ * SessionLifecycleService / RoundOrchestratorService / the domain models on
+ * GameSession — no business rule is decided in this class itself. See
  * docs/08-api-surface.md §2 for the event catalog this implements.
  */
 // Socket.IO's transport negotiation (an XHR polling request before the
@@ -59,8 +101,9 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
   private readonly logger = new Logger(SessionGateway.name);
 
   public constructor(
-    private readonly sessionRegistry: GameSessionRegistry,
-    private readonly sessionLifecycle: SessionLifecycleService,
+    @Inject(GameSessionRegistry) private readonly sessionRegistry: GameSessionRegistry,
+    @Inject(SessionLifecycleService) private readonly sessionLifecycle: SessionLifecycleService,
+    @Inject(RoundOrchestratorService) private readonly roundOrchestrator: RoundOrchestratorService,
   ) {}
 
   public handleDisconnect(socket: AuthenticatedPlayerSocket): void {
@@ -84,12 +127,14 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     }
   }
 
+  // --- Lobby ---------------------------------------------------------
+
   @SubscribeMessage("createSession")
   public handleCreateSession(
     @MessageBody() rawPayload: unknown,
     @ConnectedSocket() socket: AuthenticatedPlayerSocket,
-  ): LobbyActionResult<CreateSessionResult> {
-    return this.runLobbyAction(() => {
+  ): ActionResult<CreateSessionResult> {
+    return this.runAction(() => {
       const payload: CreateSessionPayload = createSessionPayloadSchema.parse(rawPayload);
       const { session, moderatorPlayerId } = this.sessionLifecycle.createSession(
         payload.displayName,
@@ -109,8 +154,8 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
   public handleJoinSession(
     @MessageBody() rawPayload: unknown,
     @ConnectedSocket() socket: AuthenticatedPlayerSocket,
-  ): LobbyActionResult<JoinSessionResult> {
-    return this.runLobbyAction(() => {
+  ): ActionResult<JoinSessionResult> {
+    return this.runAction(() => {
       const payload: JoinSessionPayload = joinSessionPayloadSchema.parse(rawPayload);
       const { session, playerId } = this.sessionLifecycle.joinSession(
         payload.sessionCode,
@@ -128,8 +173,8 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
   public handleCreateTeam(
     @MessageBody() rawPayload: unknown,
     @ConnectedSocket() socket: AuthenticatedPlayerSocket,
-  ): LobbyActionResult {
-    return this.runLobbyAction(() => {
+  ): ActionResult {
+    return this.runAction(() => {
       const payload: CreateTeamPayload = createTeamPayloadSchema.parse(rawPayload);
       const session = this.requireSession(socket);
 
@@ -144,8 +189,8 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
   public handleAssignTeam(
     @MessageBody() rawPayload: unknown,
     @ConnectedSocket() socket: AuthenticatedPlayerSocket,
-  ): LobbyActionResult {
-    return this.runLobbyAction(() => {
+  ): ActionResult {
+    return this.runAction(() => {
       const payload: AssignTeamPayload = assignTeamPayloadSchema.parse(rawPayload);
       const session = this.requireSession(socket);
 
@@ -162,8 +207,8 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
   }
 
   @SubscribeMessage("startGame")
-  public handleStartGame(@ConnectedSocket() socket: AuthenticatedPlayerSocket): LobbyActionResult {
-    return this.runLobbyAction(() => {
+  public handleStartGame(@ConnectedSocket() socket: AuthenticatedPlayerSocket): ActionResult {
+    return this.runAction(() => {
       const session = this.requireSession(socket);
 
       this.sessionLifecycle.startGame(session, this.requirePlayerId(socket));
@@ -173,25 +218,162 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         status: "active",
       });
 
+      const view = this.roundOrchestrator.startRound(session);
+      this.broadcastQuestionPresented(session, view);
+      this.broadcastQuestionState(session);
+
       return {};
     });
   }
 
+  // --- In-game ---------------------------------------------------------
+
   @SubscribeMessage("buzz")
-  public handleBuzz(@ConnectedSocket() socket: AuthenticatedPlayerSocket): void {
-    const session = this.requireSession(socket);
-    const playerId = this.requirePlayerId(socket);
-    const playerDisplayName = socket.data.playerDisplayName ?? playerId;
+  public handleBuzz(@ConnectedSocket() socket: AuthenticatedPlayerSocket): ActionResult {
+    return this.runAction(() => {
+      const session = this.requireSession(socket);
+      const playerId = this.requirePlayerId(socket);
+      const playerDisplayName = socket.data.playerDisplayName ?? playerId;
 
-    session.recordActivity(Date.now());
-    const result = session.buzzerQueue.register(playerId, playerDisplayName, Date.now());
+      session.recordActivity(Date.now());
+      const result = session.buzzerQueue.register(playerId, playerDisplayName, Date.now());
 
-    if (result.outcome === "alreadyRegistered") {
-      throw new WsException(ERROR_CODES.PLAYER_ALREADY_REGISTERED);
-    }
+      if (result.outcome === "alreadyRegistered") {
+        throw Object.assign(new Error("You already buzzed in for this question."), {
+          code: ERROR_CODES.PLAYER_ALREADY_REGISTERED,
+        });
+      }
 
-    this.broadcastBuzzerQueue(session);
+      this.broadcastBuzzerQueue(session);
+      return { arrivalRank: result.arrivalRank };
+    });
   }
+
+  @SubscribeMessage("moderator.resolveBuzz")
+  public handleResolveBuzz(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: ResolveBuzzPayload = resolveBuzzPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      const phase = session.currentQuestion.phase;
+
+      if (phase !== "buzzInPhase" && phase !== "moderatorResolution") {
+        throw new AbcdNotOpenError();
+      }
+
+      if (phase === "buzzInPhase") {
+        session.currentQuestion.transitionTo("moderatorResolution");
+      }
+
+      if (payload.outcome === "correct") {
+        const score = session.scoreBoard.addSystemPoints(
+          payload.playerId,
+          BASE_POINT + FIRST_BUZZ_BONUS,
+        );
+        this.broadcastPlayerAndTeamScore(session, payload.playerId, score);
+        session.currentQuestion.transitionTo("closed");
+      }
+
+      this.broadcastQuestionState(session);
+      return {};
+    });
+  }
+
+  @SubscribeMessage("moderator.advancePhase")
+  public handleAdvancePhase(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: AdvancePhasePayload = advancePhasePayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      session.currentQuestion.transitionTo(payload.targetPhase);
+      this.broadcastQuestionState(session);
+
+      return {};
+    });
+  }
+
+  @SubscribeMessage("answerAbcd")
+  public handleAnswerAbcd(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult<{ correct: boolean }> {
+    return this.runAction(() => {
+      const payload: AnswerAbcdPayload = answerAbcdPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      const playerId = this.requirePlayerId(socket);
+
+      if (session.currentQuestion.phase !== "abcdPhase") {
+        throw new AbcdNotOpenError();
+      }
+
+      const question = session.activeQuestion;
+
+      if (question === null) {
+        throw new NoActiveQuestionError();
+      }
+
+      const answerKey = question.answerKey as ClassicQuizAnswerKey;
+      const isCorrect = payload.selectedOptionIndex === answerKey.correctOptionIndex;
+
+      if (isCorrect) {
+        const score = session.scoreBoard.addSystemPoints(playerId, BASE_POINT);
+        this.broadcastPlayerAndTeamScore(session, playerId, score);
+      }
+
+      return { correct: isCorrect };
+    });
+  }
+
+  @SubscribeMessage("moderator.overrideScore")
+  public handleOverrideScore(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: OverrideScorePayload = overrideScorePayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      const score = session.scoreBoard.addManualPoints(payload.playerId, payload.deltaPoints);
+      this.broadcastPlayerAndTeamScore(session, payload.playerId, score);
+
+      return {};
+    });
+  }
+
+  @SubscribeMessage("moderator.nextQuestion")
+  public handleNextQuestion(
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult<{ roundCompleted: boolean }> {
+    return this.runAction(() => {
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      if (!this.roundOrchestrator.hasNextQuestion(session)) {
+        this.broadcastGameEvent(session, {
+          type: "roundCompleted",
+          sessionCode: session.sessionCode,
+        });
+        return { roundCompleted: true };
+      }
+
+      const view = this.roundOrchestrator.advanceToNextQuestion(session);
+      this.broadcastQuestionPresented(session, view);
+      this.broadcastQuestionState(session);
+
+      return { roundCompleted: false };
+    });
+  }
+
+  // --- Helpers ---------------------------------------------------------
 
   private attachSocketToSession(
     socket: AuthenticatedPlayerSocket,
@@ -210,7 +392,9 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
 
   private requireSession(socket: AuthenticatedPlayerSocket): GameSession {
     if (socket.data.sessionCode === undefined) {
-      throw new WsException(ERROR_CODES.UNKNOWN_SESSION);
+      throw Object.assign(new Error("Not connected to a session."), {
+        code: ERROR_CODES.UNKNOWN_SESSION,
+      });
     }
 
     return this.sessionRegistry.getByCode(socket.data.sessionCode);
@@ -218,10 +402,18 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
 
   private requirePlayerId(socket: AuthenticatedPlayerSocket): string {
     if (socket.data.playerId === undefined) {
-      throw new WsException(ERROR_CODES.UNKNOWN_PLAYER);
+      throw Object.assign(new Error("Not identified in this session."), {
+        code: ERROR_CODES.UNKNOWN_PLAYER,
+      });
     }
 
     return socket.data.playerId;
+  }
+
+  private requireModerator(session: GameSession, playerId: string): void {
+    if (!session.lobby.isModerator(playerId)) {
+      throw new NotModeratorError();
+    }
   }
 
   private broadcastLobbyUpdated(session: GameSession): void {
@@ -232,6 +424,10 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
   }
 
   private broadcastLobbyEvent(session: GameSession, event: LobbyEvent): void {
+    this.server.to(session.realtimeRoomName).emit(event.type, event);
+  }
+
+  private broadcastGameEvent(session: GameSession, event: GameEvent): void {
     this.server.to(session.realtimeRoomName).emit(event.type, event);
   }
 
@@ -247,18 +443,80 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       })),
     };
 
-    this.server.to(session.realtimeRoomName).emit("buzzerQueueUpdated", event);
+    this.broadcastGameEvent(session, event);
+  }
+
+  private broadcastQuestionState(session: GameSession): void {
+    const question = session.activeQuestion;
+
+    if (question === null) {
+      return;
+    }
+
+    this.broadcastGameEvent(session, {
+      type: "questionStateChanged",
+      sessionCode: session.sessionCode,
+      questionId: question.id,
+      phase: session.currentQuestion.phase,
+    });
+  }
+
+  private broadcastQuestionPresented(session: GameSession, view: PresentedQuestionView): void {
+    this.broadcastGameEvent(session, {
+      type: "questionPresented",
+      sessionCode: session.sessionCode,
+      roundId: view.roundId,
+      questionId: view.questionId,
+      prompt: view.prompt,
+      options: [...view.options],
+      questionNumber: view.questionNumber,
+      totalQuestions: view.totalQuestions,
+    });
+  }
+
+  private broadcastPlayerAndTeamScore(
+    session: GameSession,
+    playerId: string,
+    score: PlayerScore,
+  ): void {
+    this.emitPlayerScore(session, playerId, score);
+
+    const teamId = session.lobby.teamIdForPlayer(playerId);
+
+    if (teamId === null) {
+      return;
+    }
+
+    const teamMemberIds = session.lobby.memberIdsOfTeam(teamId);
+    const teamTotal = session.scoreBoard.teamTotal(teamMemberIds);
+
+    this.broadcastGameEvent(session, {
+      type: "teamScoreUpdated",
+      sessionCode: session.sessionCode,
+      teamId,
+      systemPoints: teamTotal.systemPoints,
+      manualPoints: teamTotal.manualPoints,
+    });
+  }
+
+  private emitPlayerScore(session: GameSession, playerId: string, score: PlayerScore): void {
+    this.broadcastGameEvent(session, {
+      type: "playerScoreUpdated",
+      sessionCode: session.sessionCode,
+      playerId,
+      systemPoints: score.systemPoints,
+      manualPoints: score.manualPoints,
+    });
   }
 
   /**
-   * Wraps a lobby action so every failure — a Zod validation error, a
-   * thrown domain error with an ErrorCode, or anything unexpected — reaches
-   * the caller as a typed LobbyActionResult ack instead of an unhandled
-   * exception (which would leave the client's ack callback hanging). See
-   * packages/contracts/src/lobby.ts for why lobby actions use this pattern
-   * rather than WsException.
+   * Wraps an action so every failure — a Zod validation error, a thrown
+   * domain error with an ErrorCode, or anything unexpected — reaches the
+   * caller as a typed ActionResult ack instead of an unhandled exception
+   * (which would leave the client's ack callback hanging). See
+   * packages/contracts/src/action-result.ts.
    */
-  private runLobbyAction<TData extends object>(action: () => TData): LobbyActionResult<TData> {
+  private runAction<TData extends object>(action: () => TData): ActionResult<TData> {
     try {
       return { ok: true, ...action() };
     } catch (error) {

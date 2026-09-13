@@ -1,5 +1,8 @@
 import { io, type Socket } from "socket.io-client";
 import type {
+  ActionResult,
+  AdvancePhasePayload,
+  AnswerAbcdPayload,
   AssignTeamPayload,
   CreateSessionPayload,
   CreateSessionResult,
@@ -7,16 +10,17 @@ import type {
   GameEvent,
   JoinSessionPayload,
   JoinSessionResult,
-  LobbyActionResult,
   LobbyEvent,
+  OverrideScorePayload,
+  ResolveBuzzPayload,
 } from "@quiz-game/contracts";
 import { useGameSessionStore } from "../stores/game-session-store.js";
 
 /**
  * The Realtime Client Adapter from docs/18-frontend-component-architecture.md
  * §1: owns the WebSocket connection, applies incoming lobby/game events to
- * the Game Session Store, and wraps the lobby actions from
- * docs/08-api-surface.md §2 as Promise-returning calls over Socket.IO's ack
+ * the Game Session Store, and wraps every action from
+ * docs/08-api-surface.md §2 as a Promise-returning call over Socket.IO's ack
  * callback — components never touch the socket directly.
  */
 
@@ -52,6 +56,19 @@ function applyGameEvent(event: GameEvent): void {
         manualPoints: event.manualPoints,
       });
       return;
+    case "playerScoreUpdated":
+      store.setPlayerScore({
+        playerId: event.playerId,
+        systemPoints: event.systemPoints,
+        manualPoints: event.manualPoints,
+      });
+      return;
+    case "questionPresented":
+      store.setQuestionPresented(event);
+      return;
+    case "roundCompleted":
+      store.setRoundCompleted();
+      return;
   }
 }
 
@@ -63,46 +80,79 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("buzzerQueueUpdated", applyGameEvent);
   socket.on("questionStateChanged", applyGameEvent);
   socket.on("teamScoreUpdated", applyGameEvent);
+  socket.on("playerScoreUpdated", applyGameEvent);
+  socket.on("questionPresented", applyGameEvent);
+  socket.on("roundCompleted", applyGameEvent);
 
   return socket;
 }
 
-function emitLobbyAction<TResult extends object>(
+function emitAction<TResult extends object>(
   socket: Socket,
   event: string,
   payload?: object,
-): Promise<LobbyActionResult<TResult>> {
+): Promise<ActionResult<TResult>> {
   return new Promise((resolve) => {
-    socket.emit(event, payload ?? {}, (result: LobbyActionResult<TResult>) => resolve(result));
+    socket.emit(event, payload ?? {}, (result: ActionResult<TResult>) => resolve(result));
   });
 }
+
+// --- Lobby -------------------------------------------------------------
 
 export function createSession(
   socket: Socket,
   payload: CreateSessionPayload,
-): Promise<LobbyActionResult<CreateSessionResult>> {
-  return emitLobbyAction(socket, "createSession", payload);
+): Promise<ActionResult<CreateSessionResult>> {
+  return emitAction(socket, "createSession", payload);
 }
 
 export function joinSession(
   socket: Socket,
   payload: JoinSessionPayload,
-): Promise<LobbyActionResult<JoinSessionResult>> {
-  return emitLobbyAction(socket, "joinSession", payload);
+): Promise<ActionResult<JoinSessionResult>> {
+  return emitAction(socket, "joinSession", payload);
 }
 
-export function createTeam(socket: Socket, payload: CreateTeamPayload): Promise<LobbyActionResult> {
-  return emitLobbyAction(socket, "createTeam", payload);
+export function createTeam(socket: Socket, payload: CreateTeamPayload): Promise<ActionResult> {
+  return emitAction(socket, "createTeam", payload);
 }
 
-export function assignTeam(socket: Socket, payload: AssignTeamPayload): Promise<LobbyActionResult> {
-  return emitLobbyAction(socket, "assignTeam", payload);
+export function assignTeam(socket: Socket, payload: AssignTeamPayload): Promise<ActionResult> {
+  return emitAction(socket, "assignTeam", payload);
 }
 
-export function startGame(socket: Socket): Promise<LobbyActionResult> {
-  return emitLobbyAction(socket, "startGame");
+export function startGame(socket: Socket): Promise<ActionResult> {
+  return emitAction(socket, "startGame");
 }
 
-export function sendBuzz(socket: Socket): void {
-  socket.emit("buzz");
+// --- In-game -------------------------------------------------------------
+
+export function sendBuzz(socket: Socket): Promise<ActionResult<{ arrivalRank: number }>> {
+  return emitAction(socket, "buzz");
+}
+
+export function resolveBuzz(socket: Socket, payload: ResolveBuzzPayload): Promise<ActionResult> {
+  return emitAction(socket, "moderator.resolveBuzz", payload);
+}
+
+export function advancePhase(socket: Socket, payload: AdvancePhasePayload): Promise<ActionResult> {
+  return emitAction(socket, "moderator.advancePhase", payload);
+}
+
+export function overrideScore(
+  socket: Socket,
+  payload: OverrideScorePayload,
+): Promise<ActionResult> {
+  return emitAction(socket, "moderator.overrideScore", payload);
+}
+
+export function nextQuestion(socket: Socket): Promise<ActionResult<{ roundCompleted: boolean }>> {
+  return emitAction(socket, "moderator.nextQuestion");
+}
+
+export function answerAbcd(
+  socket: Socket,
+  payload: AnswerAbcdPayload,
+): Promise<ActionResult<{ correct: boolean }>> {
+  return emitAction(socket, "answerAbcd", payload);
 }

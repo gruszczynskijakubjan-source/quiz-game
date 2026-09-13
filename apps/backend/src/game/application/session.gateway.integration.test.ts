@@ -1,0 +1,171 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { Test } from "@nestjs/testing";
+import { NestFastifyApplication, FastifyAdapter } from "@nestjs/platform-fastify";
+import { io, type Socket } from "socket.io-client";
+import type {
+  ActionResult,
+  CreateSessionResult,
+  GameEvent,
+  JoinSessionResult,
+} from "@quiz-game/contracts";
+
+/**
+ * Integration coverage for the buzz -> moderator resolution -> scoring
+ * loop, per docs/10-testing-strategy.md §2: a real NestJS app, a real
+ * Socket.IO server, and real socket.io-client connections — not mocked at
+ * the framework boundary, so this exercises the actual wire format.
+ *
+ * AppModule is imported dynamically inside beforeAll, after the required
+ * env vars are set — a static top-level `import` is hoisted above any
+ * top-level code in this file (ESM import hoisting), which would run
+ * app.module.ts's ConfigModule.forRoot (and therefore env validation)
+ * before we ever get a chance to set process.env below.
+ */
+
+const TEST_PORT = 3901;
+const BACKEND_URL = `http://localhost:${TEST_PORT}/sessions`;
+
+let app: NestFastifyApplication;
+const openSockets: Socket[] = [];
+
+beforeAll(async () => {
+  process.env["DATABASE_URL"] ??= "postgresql://test:test@localhost:5432/test";
+  process.env["RECONNECT_TOKEN_SECRET"] ??= "test-secret";
+
+  const { AppModule } = await import("../../app.module.js");
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  await app.listen(TEST_PORT, "127.0.0.1");
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+afterEach(() => {
+  for (const socket of openSockets) {
+    socket.disconnect();
+  }
+  openSockets.length = 0;
+});
+
+function connectClient(): Socket {
+  const socket = io(BACKEND_URL, { transports: ["websocket"], forceNew: true });
+  openSockets.push(socket);
+  return socket;
+}
+
+function emitWithAck<TResult extends object>(
+  socket: Socket,
+  event: string,
+  payload: object = {},
+): Promise<ActionResult<TResult>> {
+  return new Promise((resolve) => {
+    socket.emit(event, payload, (result: ActionResult<TResult>) => resolve(result));
+  });
+}
+
+function waitForEvent<TEvent extends GameEvent>(
+  socket: Socket,
+  type: TEvent["type"],
+): Promise<TEvent> {
+  return new Promise((resolve) => {
+    socket.once(type as string, (event: unknown) => resolve(event as TEvent));
+  });
+}
+
+describe("SessionGateway (integration)", () => {
+  it("lets a moderator create a session and a player join it", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    expect(joined.ok).toBe(true);
+    if (!joined.ok) return;
+    expect(joined.lobby.players).toHaveLength(2);
+  });
+
+  it("runs the full buzz -> resolveBuzz -> score loop end to end", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    const questionPresented = waitForEvent(hostSocket, "questionPresented");
+    const startResult = await emitWithAck(hostSocket, "startGame");
+    expect(startResult.ok).toBe(true);
+    const presented = await questionPresented;
+    expect(presented.type).toBe("questionPresented");
+
+    const buzzResult = await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+    expect(buzzResult).toEqual({ ok: true, arrivalRank: 1 });
+
+    const playerScoreUpdated = waitForEvent(hostSocket, "playerScoreUpdated");
+    const resolveResult = await emitWithAck(hostSocket, "moderator.resolveBuzz", {
+      playerId: joined.playerId,
+      outcome: "correct",
+    });
+
+    expect(resolveResult.ok).toBe(true);
+    const scoreEvent = await playerScoreUpdated;
+    expect(scoreEvent).toMatchObject({
+      type: "playerScoreUpdated",
+      playerId: joined.playerId,
+      systemPoints: 2,
+    });
+  });
+
+  it("rejects a non-moderator trying to resolve a buzz", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+    await emitWithAck(playerSocket, "buzz");
+
+    const result = await emitWithAck(playerSocket, "moderator.resolveBuzz", {
+      playerId: joined.playerId,
+      outcome: "correct",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
+  });
+
+  it("rejects joining a session that does not exist", async () => {
+    const playerSocket = connectClient();
+
+    const result = await emitWithAck(playerSocket, "joinSession", {
+      sessionCode: "ZZZZ",
+      displayName: "Kuba",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "UNKNOWN_SESSION" });
+  });
+});

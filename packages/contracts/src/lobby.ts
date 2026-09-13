@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ActionResult } from "./action-result.js";
 
 /**
  * Lobby schemas — docs/00-assumptions.md §3.2: players join a lobby before
@@ -63,13 +64,12 @@ export const assignTeamPayloadSchema = z.object({
 });
 export type AssignTeamPayload = z.infer<typeof assignTeamPayloadSchema>;
 
-// Server -> caller acknowledgements — every lobby action resolves with one
-// of these instead of relying on a thrown WsException, so the UI always has
-// a concrete, typed error to show rather than a hung request.
-
-export type LobbyActionResult<TData extends object = object> =
-  | ({ readonly ok: true } & TData)
-  | { readonly ok: false; readonly code: string; readonly message: string };
+// Server -> caller acknowledgements — every lobby action resolves with an
+// ActionResult (packages/contracts/src/action-result.ts) instead of relying
+// on a thrown WsException, so the UI always has a concrete, typed error to
+// show rather than a hung request. Re-exported under this name for callers
+// that only ever deal with lobby actions.
+export type LobbyActionResult<TData extends object = object> = ActionResult<TData>;
 
 export interface CreateSessionResult {
   readonly sessionCode: string;

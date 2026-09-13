@@ -65,5 +65,15 @@ export default [
       ],
     },
   },
+  {
+    // Test fixtures are naturally full of literal expected values (point
+    // totals, timestamps, counts) — extracting every one into a named
+    // constant would hurt readability rather than help it, unlike in
+    // production code where the same literal usually hides real meaning.
+    files: ["**/*.test.ts", "**/*.test.tsx"],
+    rules: {
+      "@typescript-eslint/no-magic-numbers": "off",
+    },
+  },
   prettierConfig,
 ];

@@ -105,6 +105,16 @@ export class LobbyRoster {
     this.currentStatus = "active";
   }
 
+  public teamIdForPlayer(playerId: PlayerId): TeamId | null {
+    return this.playersById.get(playerId)?.teamId ?? null;
+  }
+
+  public memberIdsOfTeam(teamId: TeamId): ReadonlyArray<PlayerId> {
+    return Array.from(this.playersById.values())
+      .filter((player) => player.teamId === teamId)
+      .map((player) => player.playerId);
+  }
+
   public toLobbyState(sessionCode: string): LobbyState {
     const players: LobbyPlayer[] = Array.from(this.playersById.values()).map((player) => ({
       playerId: player.playerId,

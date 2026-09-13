@@ -47,9 +47,46 @@ export const teamScoreUpdatedEventSchema = z.object({
 });
 export type TeamScoreUpdatedEvent = z.infer<typeof teamScoreUpdatedEventSchema>;
 
+export const playerScoreUpdatedEventSchema = z.object({
+  type: z.literal("playerScoreUpdated"),
+  sessionCode: z.string().min(1),
+  playerId: z.string().min(1),
+  systemPoints: z.number().int(),
+  manualPoints: z.number().int(),
+});
+export type PlayerScoreUpdatedEvent = z.infer<typeof playerScoreUpdatedEventSchema>;
+
+/**
+ * Broadcast once per question, in addition to questionStateChanged — carries
+ * the content a client needs to render the question (docs/07-realtime-flow-and-resilience.md).
+ * `options` omits which one is correct; the server keeps that private until
+ * the question resolves, matching how a real quiz host wouldn't read out
+ * the answer key while asking the question.
+ */
+export const questionPresentedEventSchema = z.object({
+  type: z.literal("questionPresented"),
+  sessionCode: z.string().min(1),
+  roundId: z.string().min(1),
+  questionId: z.string().min(1),
+  prompt: z.string().min(1),
+  options: z.array(z.string().min(1)),
+  questionNumber: z.number().int().positive(),
+  totalQuestions: z.number().int().positive(),
+});
+export type QuestionPresentedEvent = z.infer<typeof questionPresentedEventSchema>;
+
+export const roundCompletedEventSchema = z.object({
+  type: z.literal("roundCompleted"),
+  sessionCode: z.string().min(1),
+});
+export type RoundCompletedEvent = z.infer<typeof roundCompletedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
   teamScoreUpdatedEventSchema,
+  playerScoreUpdatedEventSchema,
+  questionPresentedEventSchema,
+  roundCompletedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

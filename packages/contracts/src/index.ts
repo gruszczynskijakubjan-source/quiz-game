@@ -5,3 +5,5 @@ export * from "./quiz.js";
 export * from "./game-modes/classic-quiz.js";
 export * from "./themes/astra-signal.js";
 export * from "./lobby.js";
+export * from "./action-result.js";
+export * from "./moderator-actions.js";

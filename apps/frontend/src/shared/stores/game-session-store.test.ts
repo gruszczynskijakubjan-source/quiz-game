@@ -1,0 +1,137 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { useGameSessionStore } from "./game-session-store.js";
+
+function resetStore(): void {
+  useGameSessionStore.getState().leaveSession();
+}
+
+beforeEach(() => {
+  resetStore();
+});
+
+describe("useGameSessionStore", () => {
+  it("starts with no local identity and no session", () => {
+    const state = useGameSessionStore.getState();
+
+    expect(state.localIdentity).toBeNull();
+    expect(state.sessionCode).toBeNull();
+    expect(state.players).toEqual([]);
+  });
+
+  it("setLocalIdentity records the session code and identity", () => {
+    useGameSessionStore
+      .getState()
+      .setLocalIdentity("R78Z", { playerId: "p1", displayName: "Marta", role: "moderator" });
+
+    const state = useGameSessionStore.getState();
+    expect(state.sessionCode).toBe("R78Z");
+    expect(state.localIdentity).toEqual({
+      playerId: "p1",
+      displayName: "Marta",
+      role: "moderator",
+    });
+  });
+
+  it("applyLobbyState replaces players and teams from a server snapshot", () => {
+    useGameSessionStore.getState().applyLobbyState({
+      sessionCode: "R78Z",
+      status: "lobby",
+      players: [
+        {
+          playerId: "p1",
+          displayName: "Marta",
+          role: "moderator",
+          teamId: null,
+          connectionState: "connected",
+        },
+      ],
+      teams: [{ teamId: "t1", teamName: "Owls" }],
+    });
+
+    const state = useGameSessionStore.getState();
+    expect(state.players).toHaveLength(1);
+    expect(state.teams).toEqual([{ teamId: "t1", teamName: "Owls" }]);
+    expect(state.sessionStatus).toBe("lobby");
+  });
+
+  it("setQuestionPresented sets the current question and resets per-question state", () => {
+    useGameSessionStore
+      .getState()
+      .setBuzzerQueue([
+        { playerId: "p1", playerDisplayName: "Marta", arrivalRank: 1, receivedAtEpochMs: 1 },
+      ]);
+
+    useGameSessionStore.getState().setQuestionPresented({
+      type: "questionPresented",
+      sessionCode: "R78Z",
+      roundId: "round-1",
+      questionId: "q1",
+      prompt: "What is 2 + 2?",
+      options: ["3", "4"],
+      questionNumber: 1,
+      totalQuestions: 2,
+    });
+
+    const state = useGameSessionStore.getState();
+    expect(state.currentQuestion).toEqual({
+      roundId: "round-1",
+      questionId: "q1",
+      prompt: "What is 2 + 2?",
+      options: ["3", "4"],
+      questionNumber: 1,
+      totalQuestions: 2,
+    });
+    expect(state.currentQuestionPhase).toBe("buzzInPhase");
+    expect(state.buzzerQueue).toEqual([]);
+    expect(state.roundCompleted).toBe(false);
+  });
+
+  it("setTeamScore upserts a team's score without duplicating entries", () => {
+    useGameSessionStore.getState().setTeamScore({ teamId: "t1", systemPoints: 2, manualPoints: 0 });
+    useGameSessionStore.getState().setTeamScore({ teamId: "t1", systemPoints: 3, manualPoints: 1 });
+
+    const state = useGameSessionStore.getState();
+    expect(state.teamScores).toEqual([{ teamId: "t1", systemPoints: 3, manualPoints: 1 }]);
+  });
+
+  it("setTeamScore keeps other teams' scores untouched", () => {
+    useGameSessionStore.getState().setTeamScore({ teamId: "t1", systemPoints: 2, manualPoints: 0 });
+    useGameSessionStore.getState().setTeamScore({ teamId: "t2", systemPoints: 5, manualPoints: 0 });
+
+    const state = useGameSessionStore.getState();
+    expect(state.teamScores).toHaveLength(2);
+  });
+
+  it("setPlayerScore upserts a player's score", () => {
+    useGameSessionStore
+      .getState()
+      .setPlayerScore({ playerId: "p1", systemPoints: 1, manualPoints: 0 });
+    useGameSessionStore
+      .getState()
+      .setPlayerScore({ playerId: "p1", systemPoints: 2, manualPoints: 0 });
+
+    expect(useGameSessionStore.getState().playerScores).toEqual([
+      { playerId: "p1", systemPoints: 2, manualPoints: 0 },
+    ]);
+  });
+
+  it("setRoundCompleted flips the roundCompleted flag", () => {
+    useGameSessionStore.getState().setRoundCompleted();
+
+    expect(useGameSessionStore.getState().roundCompleted).toBe(true);
+  });
+
+  it("leaveSession resets every field back to its initial value", () => {
+    useGameSessionStore
+      .getState()
+      .setLocalIdentity("R78Z", { playerId: "p1", displayName: "Marta", role: "moderator" });
+    useGameSessionStore.getState().setRoundCompleted();
+
+    useGameSessionStore.getState().leaveSession();
+
+    const state = useGameSessionStore.getState();
+    expect(state.localIdentity).toBeNull();
+    expect(state.sessionCode).toBeNull();
+    expect(state.roundCompleted).toBe(false);
+  });
+});

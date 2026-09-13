@@ -1,16 +1,25 @@
 import { Injectable } from "@nestjs/common";
-import { ERROR_CODES, type ErrorCode } from "@quiz-game/contracts";
+import { ERROR_CODES, type ErrorCode, type Question, type Round } from "@quiz-game/contracts";
 import { BuzzerQueue } from "../domain/buzzer-queue.js";
 import { QuestionStateMachine } from "../domain/question-state-machine.js";
 import { LobbyRoster } from "../domain/lobby-roster.js";
+import { ScoreBoard } from "../domain/score-board.js";
 
 export type SessionCode = string;
 
+const NO_ACTIVE_QUESTION_INDEX = -1;
+
 export class GameSession {
-  public readonly buzzerQueue = new BuzzerQueue();
-  public readonly currentQuestion = new QuestionStateMachine();
+  public buzzerQueue = new BuzzerQueue();
+  public currentQuestion = new QuestionStateMachine();
   public readonly lobby = new LobbyRoster();
+  public readonly scoreBoard = new ScoreBoard();
   public connectedPlayerCount = 0;
+
+  /** Set once the moderator starts the round; null before that. */
+  public activeRound: Round | null = null;
+  public activeQuestionIndex = NO_ACTIVE_QUESTION_INDEX;
+
   private lastActivityAtEpochMs: number;
 
   public constructor(
@@ -22,6 +31,14 @@ export class GameSession {
 
   public get realtimeRoomName(): string {
     return `session:${this.sessionCode}`;
+  }
+
+  public get activeQuestion(): Question | null {
+    if (this.activeRound === null || this.activeQuestionIndex === NO_ACTIVE_QUESTION_INDEX) {
+      return null;
+    }
+
+    return this.activeRound.questions[this.activeQuestionIndex] ?? null;
   }
 
   public get lastActivityAt(): number {

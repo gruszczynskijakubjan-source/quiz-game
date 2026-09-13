@@ -1,27 +1,51 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { BuzzerButton } from "../../../../shared/ui/BuzzerButton.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
-import { sendBuzz } from "../../../../shared/realtime/realtime-client.js";
-import type { GameModeViewProps } from "../../game-mode-view-registry.js";
+import { answerAbcd, sendBuzz } from "../../../../shared/realtime/realtime-client.js";
 
 /**
  * Player-side UI for the "classic-quiz" mode (docs/04-game-modes-catalog.md
- * entry 1) — the buzz-in phase from docs/00-assumptions.md §3.4.
+ * entry 1) — the buzz-in phase then, if the moderator opens it, the ABCD
+ * fallback, both from docs/00-assumptions.md §3.4.
  */
-export function ClassicQuizPlayerView({ prompt }: GameModeViewProps): JSX.Element {
+export function ClassicQuizPlayerView(): JSX.Element {
+  const question = useGameSessionStore((state) => state.currentQuestion);
   const phase = useGameSessionStore((state) => state.currentQuestionPhase);
   const localPlayerId = useGameSessionStore((state) => state.localIdentity?.playerId);
   const buzzerQueue = useGameSessionStore((state) => state.buzzerQueue);
   const socket = useRealtimeSocket();
+
+  const [answeredOptionIndex, setAnsweredOptionIndex] = useState<number | null>(null);
+  const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    setAnsweredOptionIndex(null);
+    setIsAnswerCorrect(null);
+  }, [question?.questionId]);
 
   const hasLocalPlayerBuzzed = buzzerQueue.some((entry) => entry.playerId === localPlayerId);
   const canBuzz = phase === "buzzInPhase" && !hasLocalPlayerBuzzed && socket !== null;
 
   function handleBuzz(): void {
     if (socket !== null) {
-      sendBuzz(socket);
+      void sendBuzz(socket);
     }
+  }
+
+  async function handleAnswer(optionIndex: number): Promise<void> {
+    if (socket === null || answeredOptionIndex !== null) {
+      return;
+    }
+
+    setAnsweredOptionIndex(optionIndex);
+    const result = await answerAbcd(socket, { selectedOptionIndex: optionIndex });
+    setIsAnswerCorrect(result.ok ? result.correct : null);
+  }
+
+  if (question === null) {
+    return <CenteredMessage text="Waiting for the host to present a question…" />;
   }
 
   return (
@@ -30,14 +54,95 @@ export function ClassicQuizPlayerView({ prompt }: GameModeViewProps): JSX.Elemen
       animate={{ opacity: 1 }}
       style={{ display: "grid", gap: "2rem", justifyItems: "center", padding: "2rem" }}
     >
-      <p className="text-display" style={{ fontSize: "1.3rem", textAlign: "center", margin: 0 }}>
-        {prompt}
+      <p className="text-mono text-muted" style={{ fontSize: "0.75rem", margin: 0 }}>
+        Question {question.questionNumber} / {question.totalQuestions}
       </p>
-      <BuzzerButton
-        label={hasLocalPlayerBuzzed ? "Buzzed in" : "Buzz in"}
-        disabled={!canBuzz}
-        onBuzz={handleBuzz}
-      />
+      <p className="text-display" style={{ fontSize: "1.3rem", textAlign: "center", margin: 0 }}>
+        {question.prompt}
+      </p>
+
+      {phase === "buzzInPhase" && (
+        <BuzzerButton
+          label={hasLocalPlayerBuzzed ? "Buzzed in" : "Buzz in"}
+          disabled={!canBuzz}
+          onBuzz={handleBuzz}
+        />
+      )}
+
+      {phase === "moderatorResolution" && (
+        <p className="text-muted" style={{ fontSize: "0.9rem" }}>
+          The host is checking who buzzed in…
+        </p>
+      )}
+
+      {phase === "abcdPhase" && (
+        <div style={{ display: "grid", gap: "0.6rem", width: "100%", maxWidth: "22rem" }}>
+          {question.options.map((option, index) => (
+            <AbcdOptionButton
+              key={option}
+              label={option}
+              isSelected={answeredOptionIndex === index}
+              isDisabled={answeredOptionIndex !== null}
+              onSelect={() => void handleAnswer(index)}
+            />
+          ))}
+          {answeredOptionIndex !== null && isAnswerCorrect !== null && (
+            <p
+              className="text-mono"
+              style={{
+                textAlign: "center",
+                fontSize: "0.85rem",
+                color: isAnswerCorrect ? "var(--theme-accent)" : "#e2504f",
+              }}
+            >
+              {isAnswerCorrect ? "Correct!" : "Not quite."}
+            </p>
+          )}
+        </div>
+      )}
+
+      {phase === "closed" && <CenteredMessage text="Question closed — waiting for the next one." />}
     </motion.div>
+  );
+}
+
+function AbcdOptionButton({
+  label,
+  isSelected,
+  isDisabled,
+  onSelect,
+}: {
+  readonly label: string;
+  readonly isSelected: boolean;
+  readonly isDisabled: boolean;
+  readonly onSelect: () => void;
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      disabled={isDisabled}
+      style={{
+        padding: "0.75rem 1rem",
+        borderRadius: "8px",
+        border: `1px solid ${isSelected ? "var(--theme-accent)" : "var(--theme-ink-muted)"}`,
+        background: isSelected ? "var(--theme-surface)" : "transparent",
+        color: "var(--theme-ink)",
+        cursor: isDisabled ? "not-allowed" : "pointer",
+        fontFamily: "var(--theme-font-body)",
+        fontSize: "0.95rem",
+        textAlign: "left",
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+function CenteredMessage({ text }: { readonly text: string }): JSX.Element {
+  return (
+    <p className="text-muted" style={{ padding: "3rem 1rem", textAlign: "center" }}>
+      {text}
+    </p>
   );
 }

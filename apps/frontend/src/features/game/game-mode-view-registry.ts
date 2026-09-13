@@ -8,11 +8,14 @@ import type { ComponentType } from "react";
  * switch statement anywhere else in the frontend.
  */
 
-export interface GameModeViewProps {
-  readonly roundId: string;
-  readonly questionId: string;
-  readonly prompt: string;
-}
+/**
+ * Deliberately empty: a mode's view reads the active question, phase, and
+ * buzzer queue straight from the Game Session Store (the single source of
+ * truth per docs/18-frontend-component-architecture.md §1), the same way
+ * the Realtime Client Adapter populates it — not via props threaded down
+ * from GameScreen.
+ */
+export type GameModeViewProps = Record<string, never>;
 
 export interface GameModeView {
   readonly gameModeId: string;
