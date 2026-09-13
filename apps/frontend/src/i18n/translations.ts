@@ -25,6 +25,7 @@ const translations = {
     "createJoin.namePlaceholder": "Marta",
     "createJoin.quizFile": "Quiz file (optional)",
     "createJoin.quizFileLoaded": 'Loaded "{title}" — leave blank to play the demo round instead.',
+    "createJoin.tryPictureDemo": "Try the guess-the-picture demo instead",
     "createJoin.errorNoName": "Enter your name first.",
     "createJoin.errorNotConnected": "Not connected to the server yet — try again in a moment.",
     "createJoin.createButton": "Create session",
@@ -146,6 +147,7 @@ const translations = {
     "createJoin.quizFile": "Plik z quizem (opcjonalnie)",
     "createJoin.quizFileLoaded":
       'Wczytano "{title}" — zostaw puste, aby zagrać rundę demonstracyjną.',
+    "createJoin.tryPictureDemo": "Wypróbuj zamiast tego demo trybu zgadywania obrazka",
     "createJoin.errorNoName": "Najpierw wpisz swoje imię.",
     "createJoin.errorNotConnected": "Brak połączenia z serwerem — spróbuj ponownie za chwilę.",
     "createJoin.createButton": "Stwórz sesję",

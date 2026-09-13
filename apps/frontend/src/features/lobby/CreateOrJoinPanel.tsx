@@ -11,6 +11,7 @@ import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 import { importQuizFile } from "./import-quiz-file.js";
+import { createDemoPictureQuiz } from "./demo-picture-quiz.js";
 
 const JOIN_CODE_MAX_LENGTH = 4;
 const MS_PER_SECOND = 1000;
@@ -58,6 +59,12 @@ export function CreateOrJoinPanel(): JSX.Element {
     setError(null);
     setUploadedQuiz(result.quiz);
     setUploadedTheme(result.theme);
+  }
+
+  function handleUseDemoPictureQuiz(): void {
+    setError(null);
+    setUploadedQuiz(createDemoPictureQuiz());
+    setUploadedTheme(null);
   }
 
   async function handleSubmit(): Promise<void> {
@@ -189,6 +196,23 @@ export function CreateOrJoinPanel(): JSX.Element {
               {t("createJoin.quizFileLoaded", { title: uploadedQuiz.title })}
             </span>
           )}
+          <button
+            type="button"
+            onClick={handleUseDemoPictureQuiz}
+            className="text-mono"
+            style={{
+              justifySelf: "start",
+              padding: "0.3rem 0.7rem",
+              borderRadius: "999px",
+              border: "1px solid var(--theme-ink-muted)",
+              background: "transparent",
+              color: "var(--theme-ink-muted)",
+              fontSize: "0.7rem",
+              cursor: "pointer",
+            }}
+          >
+            {t("createJoin.tryPictureDemo")}
+          </button>
         </Field>
       )}
 
