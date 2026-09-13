@@ -42,6 +42,14 @@ apps/frontend/       React + Vite SPA
 packages/contracts/  Shared Zod schemas (DTOs, WebSocket events, theme contract, error codes)
 ```
 
+### What's implemented vs. scaffold-only
+
+- **Lobby** ([apps/frontend/src/features/lobby](apps/frontend/src/features/lobby)) — join-a-session UI, populates the Game Session Store. `session.create`/`session.join` (docs/08) aren't wired to a real backend endpoint yet, so it creates a local session directly — swapping that for a real tRPC call touches only this screen.
+- **One example game mode, Classic Quiz** ([apps/frontend/src/features/game/modes/classic-quiz](apps/frontend/src/features/game/modes/classic-quiz), backed by [packages/contracts/src/game-modes/classic-quiz.ts](packages/contracts/src/game-modes/classic-quiz.ts)) — buzzer PlayerView + HostView, registered in the [Game Mode View Registry](apps/frontend/src/features/game/game-mode-view-registry.ts) (docs/18 §2). Adding mode #2 from the [catalog](docs/04-game-modes-catalog.md) means a new folder under `modes/`, not editing this one.
+- **Quiz creator** ([apps/frontend/src/features/creator](apps/frontend/src/features/creator)) — authors questions for a Classic Quiz round and a theme (via the no-code [ThemeEditorForm](apps/frontend/src/features/creator/ThemeEditorForm.tsx), docs/03 §6), and exports both as one validated `*.quizgame.json` file (docs/21) via [export-quiz-file.ts](apps/frontend/src/features/creator/export-quiz-file.ts).
+- **Theme engine** ([apps/frontend/src/theme](apps/frontend/src/theme)) — `ThemeProvider` writes a `Theme`'s tokens as CSS custom properties; the default theme is `astra-signal` ([packages/contracts/src/themes/astra-signal.ts](packages/contracts/src/themes/astra-signal.ts)).
+- **Not yet wired**: importing an exported quiz file back in, real backend session/theme upload endpoints (docs/08's tRPC routers aren't implemented server-side yet — only the WebSocket `buzz` path is), and moderator authorization (the player/host toggle in `GameScreen` is a preview convenience, not the real check from docs/09).
+
 ## Getting started
 
 ```bash

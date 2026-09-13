@@ -1,0 +1,54 @@
+import { motion } from "framer-motion";
+
+/**
+ * Part of the Shared UI Kit (docs/18-frontend-component-architecture.md §1).
+ * The button itself is always clickable on its first frame — the pulse
+ * animation is a purely decorative layer on top, per the device-baseline
+ * rule in docs/22-frontend-performance-baseline.md §1 that interactivity
+ * must never depend on an animation finishing.
+ */
+
+const PULSE_ANIMATION = {
+  scale: [1, 1.03, 1],
+};
+
+const PULSE_TRANSITION = {
+  duration: 1.6,
+  repeat: Infinity,
+  ease: "easeInOut" as const,
+};
+
+export function BuzzerButton({
+  label,
+  disabled,
+  onBuzz,
+}: {
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly onBuzz: () => void;
+}): JSX.Element {
+  return (
+    <motion.button
+      type="button"
+      onClick={onBuzz}
+      disabled={disabled}
+      whileTap={disabled ? undefined : { scale: 0.94 }}
+      animate={disabled ? undefined : PULSE_ANIMATION}
+      transition={disabled ? undefined : PULSE_TRANSITION}
+      style={{
+        width: "12rem",
+        height: "12rem",
+        borderRadius: "50%",
+        border: "none",
+        background: disabled ? "var(--theme-ink-muted)" : "var(--theme-accent)",
+        color: "var(--theme-accent-ink)",
+        fontFamily: "var(--theme-font-display)",
+        fontWeight: 700,
+        fontSize: "1.1rem",
+        cursor: disabled ? "not-allowed" : "pointer",
+      }}
+    >
+      {label}
+    </motion.button>
+  );
+}
