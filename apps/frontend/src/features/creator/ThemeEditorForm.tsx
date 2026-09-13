@@ -72,7 +72,11 @@ export function ThemeEditorForm({
         <span className="text-mono" style={{ fontSize: "0.75rem" }}>
           Start from a preset
         </span>
-        <select value="" onChange={(event) => applyPreset(event.target.value)} style={inputStyle}>
+        <select
+          value={findBuiltInTheme(theme.id) !== undefined ? theme.id : ""}
+          onChange={(event) => applyPreset(event.target.value)}
+          style={inputStyle}
+        >
           <option value="" disabled>
             Choose a built-in theme…
           </option>
