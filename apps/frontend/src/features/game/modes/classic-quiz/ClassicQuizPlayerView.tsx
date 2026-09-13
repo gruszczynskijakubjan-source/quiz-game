@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { BuzzerButton } from "../../../../shared/ui/BuzzerButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
 import { PhaseCountdown } from "../../../../shared/ui/PhaseCountdown.js";
+import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
 import { useAudioPlayer } from "../../../../shared/audio/audio-context.js";
@@ -19,6 +20,10 @@ export function ClassicQuizPlayerView(): JSX.Element {
   const phase = useGameSessionStore((state) => state.currentQuestionPhase);
   const localPlayerId = useGameSessionStore((state) => state.localIdentity?.playerId);
   const buzzerQueue = useGameSessionStore((state) => state.buzzerQueue);
+  const players = useGameSessionStore((state) => state.players);
+  const teams = useGameSessionStore((state) => state.teams);
+  const playerScores = useGameSessionStore((state) => state.playerScores);
+  const teamScores = useGameSessionStore((state) => state.teamScores);
   const socket = useRealtimeSocket();
   const audioPlayer = useAudioPlayer();
   const { t } = useTranslation();
@@ -117,7 +122,17 @@ export function ClassicQuizPlayerView(): JSX.Element {
         </div>
       )}
 
-      {phase === "closed" && <CenteredMessage text={t("playerView.questionClosed")} />}
+      {phase === "closed" && (
+        <div style={{ display: "grid", gap: "1rem", width: "100%", maxWidth: "22rem" }}>
+          <CenteredMessage text={t("playerView.questionClosed")} />
+          <Scoreboard
+            players={players}
+            teams={teams}
+            playerScores={playerScores}
+            teamScores={teamScores}
+          />
+        </div>
+      )}
     </motion.div>
   );
 }
