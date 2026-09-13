@@ -65,4 +65,40 @@ describe("RoundOrchestratorService", () => {
 
     expect(() => orchestrator.advanceToNextQuestion(session)).toThrow(NoActiveRoundError);
   });
+
+  it("applies a pending mode config staged before the round starts", () => {
+    const orchestrator = new RoundOrchestratorService();
+    const session = createSession();
+
+    orchestrator.updatePendingModeConfig(session, { buzzInTimeoutMs: 5_000 });
+    const view = orchestrator.startRound(session);
+
+    expect(view.modeConfig.buzzInTimeoutMs).toBe(5_000);
+  });
+
+  it("scopes a current-question override to only the question in progress", () => {
+    const orchestrator = new RoundOrchestratorService();
+    const session = createSession();
+    orchestrator.startRound(session);
+
+    orchestrator.updateCurrentQuestionModeConfig(session, { buzzInTimeoutMs: 3_000 });
+    expect(orchestrator.effectiveModeConfig(session).buzzInTimeoutMs).toBe(3_000);
+
+    const secondView = orchestrator.advanceToNextQuestion(session);
+    expect(secondView.modeConfig.buzzInTimeoutMs).not.toBe(3_000);
+    expect(orchestrator.effectiveModeConfig(session).buzzInTimeoutMs).not.toBe(3_000);
+  });
+
+  it("persists an all-questions change and clears any current-question override", () => {
+    const orchestrator = new RoundOrchestratorService();
+    const session = createSession();
+    orchestrator.startRound(session);
+    orchestrator.updateCurrentQuestionModeConfig(session, { buzzInTimeoutMs: 3_000 });
+
+    orchestrator.updateModeConfig(session, { buzzInTimeoutMs: 9_000 });
+
+    expect(orchestrator.effectiveModeConfig(session).buzzInTimeoutMs).toBe(9_000);
+    const secondView = orchestrator.advanceToNextQuestion(session);
+    expect(secondView.modeConfig.buzzInTimeoutMs).toBe(9_000);
+  });
 });

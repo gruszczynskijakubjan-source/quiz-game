@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import {
   ERROR_CODES,
   astraSignalTheme,
+  type ClassicQuizModeConfig,
   type ErrorCode,
   type Question,
   type Quiz,
@@ -36,6 +37,22 @@ export class GameSession {
    */
   public customQuiz: Quiz | null = null;
   public theme: Theme = astraSignalTheme;
+
+  /**
+   * Timer settings the moderator chose before starting the round
+   * (docs/00-assumptions.md §3.5 — "set timers before the lobby opens the
+   * game"). Applied once, when the round starts, on top of whatever the
+   * demo round or uploaded quiz already specified; null means "use that
+   * baked-in config unchanged".
+   */
+  public pendingModeConfig: ClassicQuizModeConfig | null = null;
+
+  /**
+   * A moderator's "just this question" timer edit (docs/00-assumptions.md
+   * §3.5) — takes precedence over activeRound.modeConfig for the question
+   * in progress only, and is cleared every time a new question begins.
+   */
+  public currentQuestionModeConfigOverride: ClassicQuizModeConfig | null = null;
 
   private lastActivityAtEpochMs: number;
 

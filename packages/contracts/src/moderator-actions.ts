@@ -31,11 +31,24 @@ export const answerAbcdPayloadSchema = z.object({
 export type AnswerAbcdPayload = z.infer<typeof answerAbcdPayloadSchema>;
 
 /**
- * Lets the moderator change the round's timer behavior mid-session
- * (docs/00-assumptions.md §3.5) — turn auto-advance on/off, or change how
- * long either timeout runs. `.partial()` since a moderator adjusting one
- * value (say, just disabling auto-advance) shouldn't be forced to resend
- * the others.
+ * Lets the moderator change the round's timer behavior — before the game
+ * starts (docs/00-assumptions.md §3.5) or live, mid-question. `.partial()`
+ * since a moderator adjusting one value (say, just disabling auto-advance)
+ * shouldn't be forced to resend the others.
  */
-export const updateTimerSettingsPayloadSchema = classicQuizModeConfigSchema.partial();
+const timerSettingsPatchSchema = classicQuizModeConfigSchema.partial();
+export type TimerSettingsPatch = z.infer<typeof timerSettingsPatchSchema>;
+
+/**
+ * Whether a live, mid-question edit applies only to the question in
+ * progress or persists for every question after it. Meaningless — and
+ * ignored — before the game has started, since there's no "current
+ * question" yet to scope to.
+ */
+export const updateTimerSettingsScopeSchema = z.enum(["currentQuestion", "allQuestions"]);
+export type UpdateTimerSettingsScope = z.infer<typeof updateTimerSettingsScopeSchema>;
+
+export const updateTimerSettingsPayloadSchema = timerSettingsPatchSchema.extend({
+  scope: updateTimerSettingsScopeSchema.default("allQuestions"),
+});
 export type UpdateTimerSettingsPayload = z.infer<typeof updateTimerSettingsPayloadSchema>;

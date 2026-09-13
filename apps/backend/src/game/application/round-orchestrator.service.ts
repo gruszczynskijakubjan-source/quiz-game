@@ -5,7 +5,7 @@ import {
   type ClassicQuizModeConfig,
   type ErrorCode,
   type Question,
-  type UpdateTimerSettingsPayload,
+  type TimerSettingsPatch,
 } from "@quiz-game/contracts";
 import { GameSession } from "./game-session-registry.js";
 import { BuzzerQueue } from "../domain/buzzer-queue.js";
@@ -43,7 +43,12 @@ export class NoActiveRoundError extends Error {
 @Injectable()
 export class RoundOrchestratorService {
   public startRound(session: GameSession): PresentedQuestionView {
-    session.activeRound = session.customQuiz?.rounds[FIRST_ROUND_INDEX] ?? createDemoRound();
+    const round = session.customQuiz?.rounds[FIRST_ROUND_INDEX] ?? createDemoRound();
+
+    session.activeRound =
+      session.pendingModeConfig !== null
+        ? { ...round, modeConfig: session.pendingModeConfig }
+        : round;
     session.activeQuestionIndex = FIRST_QUESTION_INDEX;
     return this.beginActiveQuestion(session);
   }
@@ -66,25 +71,73 @@ export class RoundOrchestratorService {
   }
 
   /**
-   * Merges a moderator's live timer-settings change (docs/00-assumptions.md
-   * §3.5) into the active round for the rest of the session — future
-   * questions read the updated values; an already-scheduled timer for the
-   * current question is left running (see docs/00-assumptions.md §3.5's
-   * scope note in the gap-audit doc for why that's an accepted simplification).
+   * Merges a moderator's timer-settings change into the active round for
+   * the rest of the session (the "all questions" scope from
+   * docs/00-assumptions.md §3.5) — future questions read the updated
+   * values. Also clears any one-off current-question override, since an
+   * "all questions" edit supersedes it.
    */
-  public updateModeConfig(
-    session: GameSession,
-    partialConfig: UpdateTimerSettingsPayload,
-  ): ClassicQuizModeConfig {
+  public updateModeConfig(session: GameSession, patch: TimerSettingsPatch): ClassicQuizModeConfig {
     if (session.activeRound === null) {
       throw new NoActiveRoundError();
     }
 
     const currentConfig = this.modeConfigFor(session.activeRound.modeConfig);
-    const nextConfig = classicQuizModeConfigSchema.parse({ ...currentConfig, ...partialConfig });
+    const nextConfig = classicQuizModeConfigSchema.parse({ ...currentConfig, ...patch });
     session.activeRound = { ...session.activeRound, modeConfig: nextConfig };
+    session.currentQuestionModeConfigOverride = null;
 
     return nextConfig;
+  }
+
+  /**
+   * Applies a moderator's timer-settings change to only the question in
+   * progress (docs/00-assumptions.md §3.5's "current question" scope) —
+   * activeRound.modeConfig is left untouched, so the next question reverts
+   * to it. Cleared automatically when the next question begins.
+   */
+  public updateCurrentQuestionModeConfig(
+    session: GameSession,
+    patch: TimerSettingsPatch,
+  ): ClassicQuizModeConfig {
+    if (session.activeRound === null) {
+      throw new NoActiveRoundError();
+    }
+
+    const nextConfig = classicQuizModeConfigSchema.parse({
+      ...this.effectiveModeConfig(session),
+      ...patch,
+    });
+    session.currentQuestionModeConfigOverride = nextConfig;
+
+    return nextConfig;
+  }
+
+  /**
+   * Stages a timer-settings change made before the round has started
+   * (docs/00-assumptions.md §3.5 — set them while still in the lobby),
+   * applied once when startRound() picks the round to play.
+   */
+  public updatePendingModeConfig(
+    session: GameSession,
+    patch: TimerSettingsPatch,
+  ): ClassicQuizModeConfig {
+    const nextConfig = classicQuizModeConfigSchema.parse({
+      ...this.modeConfigFor(session.pendingModeConfig),
+      ...patch,
+    });
+    session.pendingModeConfig = nextConfig;
+
+    return nextConfig;
+  }
+
+  /** The config actually governing the question in progress: a current-question override if one is set, else the round's own config. */
+  public effectiveModeConfig(session: GameSession): ClassicQuizModeConfig {
+    if (session.currentQuestionModeConfigOverride !== null) {
+      return session.currentQuestionModeConfigOverride;
+    }
+
+    return this.modeConfigFor(session.activeRound?.modeConfig);
   }
 
   private beginActiveQuestion(session: GameSession): PresentedQuestionView {
@@ -97,6 +150,7 @@ export class RoundOrchestratorService {
     session.buzzerQueue = new BuzzerQueue();
     session.currentQuestion = new QuestionStateMachine();
     session.currentQuestion.transitionTo("buzzInPhase");
+    session.currentQuestionModeConfigOverride = null;
 
     return {
       roundId: session.activeRound.id,

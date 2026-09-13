@@ -11,7 +11,7 @@ import type {
   Theme,
   TimerSettingsChangedEvent,
 } from "@quiz-game/contracts";
-import { astraSignalTheme } from "@quiz-game/contracts";
+import { astraSignalTheme, classicQuizModeConfigSchema } from "@quiz-game/contracts";
 
 /**
  * The Game Session Store from docs/18-frontend-component-architecture.md §1.
@@ -68,7 +68,8 @@ interface GameSessionState {
   readonly teamScores: ReadonlyArray<TeamScore>;
   readonly playerScores: ReadonlyArray<PlayerScore>;
   readonly roundCompleted: boolean;
-  readonly timerSettings: TimerSettings | null;
+  /** Defaults to the classic-quiz schema's own defaults so the moderator can review/edit timer settings before the round even starts (docs/00-assumptions.md §3.5). */
+  readonly timerSettings: TimerSettings;
   readonly activeTheme: Theme;
 
   setLocalIdentity: (sessionCode: string, identity: LocalIdentity) => void;
@@ -100,7 +101,7 @@ const INITIAL_STATE = {
   teamScores: [],
   playerScores: [],
   roundCompleted: false,
-  timerSettings: null,
+  timerSettings: classicQuizModeConfigSchema.parse({}),
   activeTheme: astraSignalTheme,
 } as const;
 

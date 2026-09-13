@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ClassicQuizModeConfig } from "@quiz-game/contracts";
+import { useTranslation } from "../../i18n/i18n-context.js";
 
 const MILLISECONDS_PER_SECOND = 1000;
 
@@ -17,6 +18,8 @@ export function RoundSettingsEditor({
   readonly modeConfig: ClassicQuizModeConfig;
   readonly onChange: (next: ClassicQuizModeConfig) => void;
 }): JSX.Element {
+  const { t } = useTranslation();
+
   function updateSeconds(key: "buzzInTimeoutMs" | "abcdTimeoutMs", seconds: number): void {
     if (Number.isNaN(seconds) || seconds <= 0) {
       return;
@@ -27,7 +30,7 @@ export function RoundSettingsEditor({
   return (
     <fieldset style={fieldsetStyle}>
       <legend className="text-mono" style={{ fontSize: "0.75rem" }}>
-        Round timing
+        {t("roundSettings.legend")}
       </legend>
       <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem" }}>
         <input
@@ -37,12 +40,12 @@ export function RoundSettingsEditor({
             onChange({ ...modeConfig, abcdOpensAutomatically: event.target.checked })
           }
         />
-        Open ABCD automatically if nobody buzzes in
+        {t("roundSettings.autoOpenAbcd")}
       </label>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
         <label style={{ display: "grid", gap: "0.35rem" }}>
-          <span style={{ fontSize: "0.8rem" }}>Buzz-in timeout (seconds)</span>
+          <span style={{ fontSize: "0.8rem" }}>{t("roundSettings.buzzInTimeout")}</span>
           <input
             type="number"
             min={1}
@@ -53,7 +56,7 @@ export function RoundSettingsEditor({
           />
         </label>
         <label style={{ display: "grid", gap: "0.35rem" }}>
-          <span style={{ fontSize: "0.8rem" }}>ABCD duration (seconds)</span>
+          <span style={{ fontSize: "0.8rem" }}>{t("roundSettings.abcdDuration")}</span>
           <input
             type="number"
             min={1}

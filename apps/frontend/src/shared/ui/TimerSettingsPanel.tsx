@@ -1,40 +1,46 @@
 import { useEffect, useState } from "react";
+import type { UpdateTimerSettingsScope } from "@quiz-game/contracts";
 import { useGameSessionStore } from "../stores/game-session-store.js";
 import { useRealtimeSocket } from "../realtime/realtime-socket-context.js";
 import { updateTimerSettings } from "../realtime/realtime-client.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 
 const MS_PER_SECOND = 1000;
+const DEFAULT_SCOPE: UpdateTimerSettingsScope = "allQuestions";
 
 /**
  * Lets the moderator toggle and adjust the auto-open-ABCD / auto-close
- * timers live during play (docs/00-assumptions.md §3.5), not just once
- * pre-game in the creator. Values are edited in whole seconds for
- * readability and converted to the millisecond units the contract uses.
+ * timers — before the game starts (docs/00-assumptions.md §3.5) or live,
+ * mid-question, in which case the change can be scoped to just the
+ * question in progress or to every question from here on. Values are
+ * edited in whole seconds for readability and converted to the
+ * millisecond units the contract uses.
  */
-export function TimerSettingsPanel(): JSX.Element | null {
+export function TimerSettingsPanel(): JSX.Element {
   const timerSettings = useGameSessionStore((state) => state.timerSettings);
+  const sessionStatus = useGameSessionStore((state) => state.sessionStatus);
   const socket = useRealtimeSocket();
   const { t } = useTranslation();
 
-  const [abcdOpensAutomatically, setAbcdOpensAutomatically] = useState(false);
-  const [buzzInTimeoutSeconds, setBuzzInTimeoutSeconds] = useState(0);
-  const [abcdTimeoutSeconds, setAbcdTimeoutSeconds] = useState(0);
+  const [abcdOpensAutomatically, setAbcdOpensAutomatically] = useState(
+    timerSettings.abcdOpensAutomatically,
+  );
+  const [buzzInTimeoutSeconds, setBuzzInTimeoutSeconds] = useState(
+    Math.round(timerSettings.buzzInTimeoutMs / MS_PER_SECOND),
+  );
+  const [abcdTimeoutSeconds, setAbcdTimeoutSeconds] = useState(
+    Math.round(timerSettings.abcdTimeoutMs / MS_PER_SECOND),
+  );
+  const [scope, setScope] = useState<UpdateTimerSettingsScope>(DEFAULT_SCOPE);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    if (timerSettings === null) {
-      return;
-    }
+  const isGameActive = sessionStatus === "active";
 
+  useEffect(() => {
     setAbcdOpensAutomatically(timerSettings.abcdOpensAutomatically);
     setBuzzInTimeoutSeconds(Math.round(timerSettings.buzzInTimeoutMs / MS_PER_SECOND));
     setAbcdTimeoutSeconds(Math.round(timerSettings.abcdTimeoutMs / MS_PER_SECOND));
   }, [timerSettings]);
-
-  if (timerSettings === null) {
-    return null;
-  }
 
   async function handleApply(): Promise<void> {
     if (socket === null) {
@@ -46,6 +52,7 @@ export function TimerSettingsPanel(): JSX.Element | null {
       abcdOpensAutomatically,
       buzzInTimeoutMs: buzzInTimeoutSeconds * MS_PER_SECOND,
       abcdTimeoutMs: abcdTimeoutSeconds * MS_PER_SECOND,
+      scope: isGameActive ? scope : DEFAULT_SCOPE,
     });
     setIsSaving(false);
   }
@@ -94,6 +101,29 @@ export function TimerSettingsPanel(): JSX.Element | null {
           />
         </label>
       </div>
+
+      {isGameActive && (
+        <div role="radiogroup" style={{ display: "flex", gap: "1rem" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+            <input
+              type="radio"
+              name="timer-settings-scope"
+              checked={scope === "currentQuestion"}
+              onChange={() => setScope("currentQuestion")}
+            />
+            {t("timerSettings.scopeCurrentQuestion")}
+          </label>
+          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+            <input
+              type="radio"
+              name="timer-settings-scope"
+              checked={scope === "allQuestions"}
+              onChange={() => setScope("allQuestions")}
+            />
+            {t("timerSettings.scopeAllQuestions")}
+          </label>
+        </div>
+      )}
 
       <button
         type="button"

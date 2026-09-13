@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import { BUILT_IN_THEMES, findBuiltInTheme, type Theme } from "@quiz-game/contracts";
 import { listAnimationPresets } from "../../theme/animation-presets.js";
+import { useTranslation } from "../../i18n/i18n-context.js";
+import type { TranslationKey } from "../../i18n/translations.js";
 
 /**
  * The simplified, no-code theme authoring surface required by
@@ -20,19 +22,19 @@ const FONT_OPTIONS = [
   "'Playfair Display', serif",
 ] as const;
 
-const COLOR_FIELDS: ReadonlyArray<{ key: keyof Theme["colors"]; label: string }> = [
-  { key: "background", label: "Background" },
-  { key: "surface", label: "Surface (cards)" },
-  { key: "ink", label: "Text" },
-  { key: "inkMuted", label: "Muted text" },
-  { key: "accent", label: "Accent" },
-  { key: "accentInk", label: "Text on accent" },
+const COLOR_FIELDS: ReadonlyArray<{ key: keyof Theme["colors"]; labelKey: TranslationKey }> = [
+  { key: "background", labelKey: "themeEditor.colorBackground" },
+  { key: "surface", labelKey: "themeEditor.colorSurface" },
+  { key: "ink", labelKey: "themeEditor.colorInk" },
+  { key: "inkMuted", labelKey: "themeEditor.colorInkMuted" },
+  { key: "accent", labelKey: "themeEditor.colorAccent" },
+  { key: "accentInk", labelKey: "themeEditor.colorAccentInk" },
 ];
 
-const FONT_FIELDS: ReadonlyArray<{ key: keyof Theme["fonts"]; label: string }> = [
-  { key: "display", label: "Display font (headings)" },
-  { key: "body", label: "Body font" },
-  { key: "mono", label: "Monospace font (labels, timers)" },
+const FONT_FIELDS: ReadonlyArray<{ key: keyof Theme["fonts"]; labelKey: TranslationKey }> = [
+  { key: "display", labelKey: "themeEditor.fontDisplay" },
+  { key: "body", labelKey: "themeEditor.fontBody" },
+  { key: "mono", labelKey: "themeEditor.fontMono" },
 ];
 
 export function ThemeEditorForm({
@@ -42,6 +44,8 @@ export function ThemeEditorForm({
   readonly theme: Theme;
   readonly onChange: (nextTheme: Theme) => void;
 }): JSX.Element {
+  const { t } = useTranslation();
+
   function updateDisplayName(displayName: string): void {
     onChange({ ...theme, displayName });
   }
@@ -70,7 +74,7 @@ export function ThemeEditorForm({
     <div style={{ display: "grid", gap: "1.25rem" }}>
       <label style={{ display: "grid", gap: "0.35rem" }}>
         <span className="text-mono" style={{ fontSize: "0.75rem" }}>
-          Start from a preset
+          {t("themeEditor.startFromPreset")}
         </span>
         <select
           value={findBuiltInTheme(theme.id) !== undefined ? theme.id : ""}
@@ -78,7 +82,7 @@ export function ThemeEditorForm({
           style={inputStyle}
         >
           <option value="" disabled>
-            Choose a built-in theme…
+            {t("themeEditor.choosePreset")}
           </option>
           {BUILT_IN_THEMES.map((preset) => (
             <option key={preset.id} value={preset.id}>
@@ -90,7 +94,7 @@ export function ThemeEditorForm({
 
       <label style={{ display: "grid", gap: "0.35rem" }}>
         <span className="text-mono" style={{ fontSize: "0.75rem" }}>
-          Theme name
+          {t("themeEditor.themeName")}
         </span>
         <input
           value={theme.displayName}
@@ -101,7 +105,7 @@ export function ThemeEditorForm({
 
       <fieldset style={fieldsetStyle}>
         <legend className="text-mono" style={{ fontSize: "0.75rem" }}>
-          Colors
+          {t("themeEditor.colors")}
         </legend>
         <div
           style={{
@@ -112,7 +116,7 @@ export function ThemeEditorForm({
         >
           {COLOR_FIELDS.map((field) => (
             <label key={field.key} style={{ display: "grid", gap: "0.35rem" }}>
-              <span style={{ fontSize: "0.8rem" }}>{field.label}</span>
+              <span style={{ fontSize: "0.8rem" }}>{t(field.labelKey)}</span>
               <input
                 type="color"
                 value={theme.colors[field.key]}
@@ -131,12 +135,12 @@ export function ThemeEditorForm({
 
       <fieldset style={fieldsetStyle}>
         <legend className="text-mono" style={{ fontSize: "0.75rem" }}>
-          Fonts
+          {t("themeEditor.fonts")}
         </legend>
         <div style={{ display: "grid", gap: "0.75rem" }}>
           {FONT_FIELDS.map((field) => (
             <label key={field.key} style={{ display: "grid", gap: "0.35rem" }}>
-              <span style={{ fontSize: "0.8rem" }}>{field.label}</span>
+              <span style={{ fontSize: "0.8rem" }}>{t(field.labelKey)}</span>
               <select
                 value={theme.fonts[field.key]}
                 onChange={(event) => updateFont(field.key, event.target.value)}
@@ -155,7 +159,7 @@ export function ThemeEditorForm({
 
       <fieldset style={fieldsetStyle}>
         <legend className="text-mono" style={{ fontSize: "0.75rem" }}>
-          Buzz-in animation
+          {t("themeEditor.buzzInAnimation")}
         </legend>
         <select
           value={theme.buzzInAnimationId}

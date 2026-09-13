@@ -1,6 +1,7 @@
 import type { ClassicQuizAnswerKey } from "@quiz-game/contracts";
 import type { Question } from "@quiz-game/contracts";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
+import { useTranslation } from "../../i18n/i18n-context.js";
 
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 4;
@@ -22,6 +23,7 @@ export function ClassicQuizQuestionEditor({
   readonly onRemove: () => void;
 }): JSX.Element {
   const answerKey = question.answerKey as ClassicQuizAnswerKey;
+  const { t } = useTranslation();
 
   function updatePrompt(prompt: string): void {
     onChange({ ...question, prompt });
@@ -60,11 +62,27 @@ export function ClassicQuizQuestionEditor({
         <input
           value={question.prompt}
           onChange={(event) => updatePrompt(event.target.value)}
-          placeholder="Question prompt"
-          style={{ flex: 1, padding: "0.5rem 0.7rem", borderRadius: "8px", border: "1px solid var(--theme-ink-muted)", background: "transparent", color: "var(--theme-ink)" }}
+          placeholder={t("questionEditor.promptPlaceholder")}
+          style={{
+            flex: 1,
+            padding: "0.5rem 0.7rem",
+            borderRadius: "8px",
+            border: "1px solid var(--theme-ink-muted)",
+            background: "transparent",
+            color: "var(--theme-ink)",
+          }}
         />
-        <button type="button" onClick={onRemove} style={{ background: "none", border: "none", color: "var(--theme-ink-muted)", cursor: "pointer" }}>
-          Remove
+        <button
+          type="button"
+          onClick={onRemove}
+          style={{
+            background: "none",
+            border: "none",
+            color: "var(--theme-ink-muted)",
+            cursor: "pointer",
+          }}
+        >
+          {t("questionEditor.remove")}
         </button>
       </div>
 
@@ -75,19 +93,31 @@ export function ClassicQuizQuestionEditor({
             name={`${question.id}-correct`}
             checked={answerKey.correctOptionIndex === index}
             onChange={() => setCorrectOption(index)}
-            aria-label={`Mark option ${index + 1} correct`}
+            aria-label={t("questionEditor.markCorrect", { number: String(index + 1) })}
           />
           <input
             value={option}
             onChange={(event) => updateOption(index, event.target.value)}
-            placeholder={`Option ${index + 1}`}
-            style={{ flex: 1, padding: "0.45rem 0.6rem", borderRadius: "8px", border: "1px solid var(--theme-ink-muted)", background: "transparent", color: "var(--theme-ink)" }}
+            placeholder={t("questionEditor.optionPlaceholder", { number: String(index + 1) })}
+            style={{
+              flex: 1,
+              padding: "0.45rem 0.6rem",
+              borderRadius: "8px",
+              border: "1px solid var(--theme-ink-muted)",
+              background: "transparent",
+              color: "var(--theme-ink)",
+            }}
           />
           <button
             type="button"
             onClick={() => removeOption(index)}
             disabled={answerKey.options.length <= MIN_OPTIONS}
-            style={{ background: "none", border: "none", color: "var(--theme-ink-muted)", cursor: "pointer" }}
+            style={{
+              background: "none",
+              border: "none",
+              color: "var(--theme-ink-muted)",
+              cursor: "pointer",
+            }}
           >
             ×
           </button>
@@ -95,7 +125,7 @@ export function ClassicQuizQuestionEditor({
       ))}
 
       <PrimaryButton onClick={addOption} disabled={answerKey.options.length >= MAX_OPTIONS}>
-        Add option
+        {t("questionEditor.addOption")}
       </PrimaryButton>
     </div>
   );

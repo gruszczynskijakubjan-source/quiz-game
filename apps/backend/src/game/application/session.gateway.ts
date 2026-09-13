@@ -407,22 +407,25 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     return this.runAction(() => {
       const payload: UpdateTimerSettingsPayload =
         updateTimerSettingsPayloadSchema.parse(rawPayload);
+      const { scope, ...patch } = payload;
       const session = this.requireSession(socket);
       this.requireModerator(session, this.requirePlayerId(socket));
 
-      const nextConfig = this.roundOrchestrator.updateModeConfig(session, payload);
-
-      if (!nextConfig.abcdOpensAutomatically) {
-        this.timeoutScheduler.cancel(session.sessionCode);
+      if (session.activeRound === null) {
+        // No question in progress yet (still in the lobby) — scope is
+        // moot, just stage the change for when the round starts.
+        const nextConfig = this.roundOrchestrator.updatePendingModeConfig(session, patch);
+        this.broadcastTimerSettingsChanged(session, nextConfig);
+        return {};
       }
 
-      this.broadcastGameEvent(session, {
-        type: "timerSettingsChanged",
-        sessionCode: session.sessionCode,
-        abcdOpensAutomatically: nextConfig.abcdOpensAutomatically,
-        buzzInTimeoutMs: nextConfig.buzzInTimeoutMs,
-        abcdTimeoutMs: nextConfig.abcdTimeoutMs,
-      });
+      const nextConfig =
+        scope === "currentQuestion"
+          ? this.roundOrchestrator.updateCurrentQuestionModeConfig(session, patch)
+          : this.roundOrchestrator.updateModeConfig(session, patch);
+
+      this.rescheduleActiveTimer(session, nextConfig);
+      this.broadcastTimerSettingsChanged(session, nextConfig);
 
       return {};
     });
@@ -519,7 +522,55 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
   }
 
   private classicQuizModeConfigFor(session: GameSession): ClassicQuizModeConfig | undefined {
-    return session.activeRound?.modeConfig as ClassicQuizModeConfig | undefined;
+    if (session.activeRound === null) {
+      return undefined;
+    }
+
+    return this.roundOrchestrator.effectiveModeConfig(session);
+  }
+
+  /**
+   * Re-arms whatever timer governs the phase in progress so a moderator's
+   * live timer-settings edit takes effect immediately (docs/00-assumptions.md
+   * §3.5) instead of waiting for the next question — cancels the
+   * already-scheduled timer and, if the new settings still call for one,
+   * schedules it fresh for the new duration from now.
+   */
+  private rescheduleActiveTimer(session: GameSession, modeConfig: ClassicQuizModeConfig): void {
+    const phase = session.currentQuestion.phase;
+
+    if (phase !== "buzzInPhase" && phase !== "abcdPhase") {
+      return;
+    }
+
+    this.timeoutScheduler.cancel(session.sessionCode);
+
+    if (phase === "buzzInPhase") {
+      if (!modeConfig.abcdOpensAutomatically) {
+        this.broadcastQuestionState(session);
+        return;
+      }
+
+      this.broadcastQuestionState(session, Date.now() + modeConfig.buzzInTimeoutMs);
+      this.scheduleAutoOpenAbcd(session, modeConfig);
+      return;
+    }
+
+    this.broadcastQuestionState(session, Date.now() + modeConfig.abcdTimeoutMs);
+    this.scheduleAutoCloseAbcd(session, modeConfig);
+  }
+
+  private broadcastTimerSettingsChanged(
+    session: GameSession,
+    modeConfig: ClassicQuizModeConfig,
+  ): void {
+    this.broadcastGameEvent(session, {
+      type: "timerSettingsChanged",
+      sessionCode: session.sessionCode,
+      abcdOpensAutomatically: modeConfig.abcdOpensAutomatically,
+      buzzInTimeoutMs: modeConfig.buzzInTimeoutMs,
+      abcdTimeoutMs: modeConfig.abcdTimeoutMs,
+    });
   }
 
   // --- Helpers ---------------------------------------------------------

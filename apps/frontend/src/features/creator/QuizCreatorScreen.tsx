@@ -14,6 +14,7 @@ import { ClassicQuizQuestionEditor } from "./ClassicQuizQuestionEditor.js";
 import { RoundSettingsEditor } from "./RoundSettingsEditor.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { exportQuizFile } from "./export-quiz-file.js";
+import { useTranslation } from "../../i18n/i18n-context.js";
 
 const FIRST_ROUND_ORDER_INDEX = 0;
 
@@ -55,6 +56,7 @@ export function QuizCreatorScreen(): JSX.Element {
   const [theme, setTheme] = useState<Theme>(astraSignalTheme);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const { t } = useTranslation();
 
   function updateTitle(nextTitle: string): void {
     setTitle(nextTitle);
@@ -93,13 +95,15 @@ export function QuizCreatorScreen(): JSX.Element {
 
   function handleExport(): void {
     if (title.trim().length === 0) {
-      setTitleError("Give the quiz a title first.");
+      setTitleError(t("creator.titleError"));
       setExportMessage(null);
       return;
     }
 
     const result = exportQuizFile({ id: quizId, title, rounds: [round] }, theme);
-    setExportMessage(result.outcome === "downloaded" ? "Downloaded." : result.issues.join("; "));
+    setExportMessage(
+      result.outcome === "downloaded" ? t("creator.exportDownloaded") : result.issues.join("; "),
+    );
   }
 
   return (
@@ -115,12 +119,12 @@ export function QuizCreatorScreen(): JSX.Element {
       >
         <section style={{ display: "grid", gap: "0.75rem" }}>
           <h1 className="text-display" style={{ fontSize: "1.5rem", margin: 0 }}>
-            Quiz creator
+            {t("creator.title")}
           </h1>
           <input
             value={title}
             onChange={(event) => updateTitle(event.target.value)}
-            placeholder="Quiz title"
+            placeholder={t("creator.titlePlaceholder")}
             style={{
               padding: "0.6rem 0.8rem",
               borderRadius: "8px",
@@ -136,7 +140,7 @@ export function QuizCreatorScreen(): JSX.Element {
 
         <section style={{ display: "grid", gap: "0.75rem" }}>
           <h2 className="text-mono" style={{ fontSize: "0.85rem", margin: 0 }}>
-            Round 1 — Classic quiz
+            {t("creator.round1")}
           </h2>
           <RoundSettingsEditor
             modeConfig={round.modeConfig as ClassicQuizModeConfig}
@@ -150,18 +154,18 @@ export function QuizCreatorScreen(): JSX.Element {
               onRemove={() => removeQuestion(index)}
             />
           ))}
-          <PrimaryButton onClick={addQuestion}>Add question</PrimaryButton>
+          <PrimaryButton onClick={addQuestion}>{t("creator.addQuestion")}</PrimaryButton>
         </section>
 
         <section style={{ display: "grid", gap: "0.75rem" }}>
           <h2 className="text-mono" style={{ fontSize: "0.85rem", margin: 0 }}>
-            Theme
+            {t("creator.theme")}
           </h2>
           <ThemeEditorForm theme={theme} onChange={setTheme} />
         </section>
 
         <section style={{ display: "grid", gap: "0.5rem" }}>
-          <PrimaryButton onClick={handleExport}>Export quiz file</PrimaryButton>
+          <PrimaryButton onClick={handleExport}>{t("creator.exportFile")}</PrimaryButton>
           {exportMessage !== null && (
             <p className="text-muted" style={{ fontSize: "0.8rem", margin: 0 }}>
               {exportMessage}

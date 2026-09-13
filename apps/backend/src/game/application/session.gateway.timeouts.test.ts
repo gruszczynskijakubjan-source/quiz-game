@@ -156,4 +156,79 @@ describe("SessionGateway auto-timeout behavior", () => {
     ).length;
     expect(abcdPhaseCountAfter).toBe(abcdPhaseCount);
   });
+
+  it("re-arms the running buzz-in timer immediately with the new duration", () => {
+    const { gateway, emitted, createSocket } = createGatewayHarness();
+    const hostSocket = createSocket();
+
+    gateway.handleCreateSession({ displayName: "Marta" }, hostSocket as never);
+    gateway.handleStartGame(hostSocket as never);
+
+    // Shorten the buzz-in timeout to 5s mid-question; the original 15s
+    // timer must not be the one that fires.
+    gateway.handleUpdateTimerSettings(
+      { buzzInTimeoutMs: 5_000, scope: "allQuestions" },
+      hostSocket as never,
+    );
+    vi.advanceTimersByTime(5_000);
+
+    const phases = questionStateEvents(emitted).map((event) => event.phase);
+    expect(phases).toContain("abcdPhase");
+  });
+
+  it("turning off auto-open immediately cancels the running buzz-in timer", () => {
+    const { gateway, emitted, createSocket } = createGatewayHarness();
+    const hostSocket = createSocket();
+
+    gateway.handleCreateSession({ displayName: "Marta" }, hostSocket as never);
+    gateway.handleStartGame(hostSocket as never);
+
+    gateway.handleUpdateTimerSettings(
+      { abcdOpensAutomatically: false, scope: "allQuestions" },
+      hostSocket as never,
+    );
+    vi.advanceTimersByTime(15_000);
+
+    const phases = questionStateEvents(emitted).map((event) => event.phase);
+    expect(phases).not.toContain("abcdPhase");
+  });
+
+  it("a current-question-only timer change does not carry over to the next question", () => {
+    const { gateway, emitted, createSocket } = createGatewayHarness();
+    const hostSocket = createSocket();
+
+    gateway.handleCreateSession({ displayName: "Marta" }, hostSocket as never);
+    gateway.handleStartGame(hostSocket as never);
+    gateway.handleUpdateTimerSettings(
+      { abcdOpensAutomatically: false, scope: "currentQuestion" },
+      hostSocket as never,
+    );
+
+    gateway.handleAdvancePhase({ targetPhase: "closed" }, hostSocket as never);
+    gateway.handleNextQuestion(hostSocket as never);
+    emitted.length = 0;
+
+    // The demo round's own auto-open (15s) should apply again on question 2.
+    vi.advanceTimersByTime(15_000);
+
+    const phases = questionStateEvents(emitted).map((event) => event.phase);
+    expect(phases).toContain("abcdPhase");
+  });
+
+  it("lets the moderator stage timer settings before the game starts", () => {
+    const { gateway, emitted, createSocket } = createGatewayHarness();
+    const hostSocket = createSocket();
+
+    const created = gateway.handleCreateSession({ displayName: "Marta" }, hostSocket as never);
+    if (!created.ok) throw new Error("createSession failed");
+
+    gateway.handleUpdateTimerSettings({ buzzInTimeoutMs: 3_000 }, hostSocket as never);
+    gateway.handleStartGame(hostSocket as never);
+    emitted.length = 0;
+
+    vi.advanceTimersByTime(3_000);
+
+    const phases = questionStateEvents(emitted).map((event) => event.phase);
+    expect(phases).toContain("abcdPhase");
+  });
 });

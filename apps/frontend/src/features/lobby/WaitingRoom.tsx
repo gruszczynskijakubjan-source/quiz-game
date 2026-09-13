@@ -5,6 +5,7 @@ import { assignTeam, createTeam, startGame } from "../../shared/realtime/realtim
 import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context.js";
 import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
+import { TimerSettingsPanel } from "../../shared/ui/TimerSettingsPanel.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 
 const NO_TEAM_GROUP_KEY = "unassigned";
@@ -260,6 +261,8 @@ function ModeratorControls({
       </div>
 
       {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}
+
+      <TimerSettingsPanel />
 
       <PrimaryButton
         onClick={() => void handleStartGame()}
