@@ -27,7 +27,13 @@ export default [
     },
     rules: {
       ...tseslint.configs.recommended.rules,
-      ...sonarjs.configs.recommended.rules,
+
+      // Only cognitive-complexity is enabled from sonarjs, not its full
+      // "recommended" set: that set bundles typescript-eslint-derived rules
+      // (e.g. sonarjs/no-empty-function) built against a typescript-eslint
+      // version that conflicts with the one this repo pins, which crashes
+      // the linter entirely rather than just misfiring.
+      "sonarjs/cognitive-complexity": ["error", 12],
 
       "@typescript-eslint/no-magic-numbers": [
         "error",
@@ -49,7 +55,6 @@ export default [
         "error",
         { argsIgnorePattern: "^_" },
       ],
-      "sonarjs/cognitive-complexity": ["error", 12],
       "no-restricted-syntax": [
         "error",
         {

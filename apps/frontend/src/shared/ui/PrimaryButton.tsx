@@ -17,7 +17,7 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      whileTap={disabled ? undefined : { scale: 0.97 }}
+      whileTap={{ scale: 0.97 }}
       style={{
         padding: "0.7rem 1.4rem",
         borderRadius: "8px",

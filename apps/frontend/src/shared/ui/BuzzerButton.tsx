@@ -8,12 +8,14 @@ import { motion } from "framer-motion";
  * must never depend on an animation finishing.
  */
 
+const PULSE_PEAK_SCALE = 1.03;
 const PULSE_ANIMATION = {
-  scale: [1, 1.03, 1],
+  scale: [1, PULSE_PEAK_SCALE, 1],
 };
 
+const PULSE_DURATION_SECONDS = 1.6;
 const PULSE_TRANSITION = {
-  duration: 1.6,
+  duration: PULSE_DURATION_SECONDS,
   repeat: Infinity,
   ease: "easeInOut" as const,
 };
@@ -32,9 +34,9 @@ export function BuzzerButton({
       type="button"
       onClick={onBuzz}
       disabled={disabled}
-      whileTap={disabled ? undefined : { scale: 0.94 }}
-      animate={disabled ? undefined : PULSE_ANIMATION}
-      transition={disabled ? undefined : PULSE_TRANSITION}
+      whileTap={{ scale: 0.94 }}
+      animate={disabled ? false : PULSE_ANIMATION}
+      transition={PULSE_TRANSITION}
       style={{
         width: "12rem",
         height: "12rem",

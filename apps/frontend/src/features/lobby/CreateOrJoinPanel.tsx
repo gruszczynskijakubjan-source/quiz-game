@@ -1,0 +1,176 @@
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { motion } from "framer-motion";
+import { createSession, joinSession } from "../../shared/realtime/realtime-client.js";
+import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context.js";
+import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
+import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
+
+const JOIN_CODE_MAX_LENGTH = 4;
+
+/**
+ * The pre-lobby step from docs/00-assumptions.md §3.2: the first player to
+ * act becomes the moderator by creating a session (docs/09-moderator-authorization.md §2);
+ * everyone else joins an existing one with the code the moderator shares.
+ */
+export function CreateOrJoinPanel(): JSX.Element {
+  const [mode, setMode] = useState<"create" | "join">("create");
+  const [displayName, setDisplayName] = useState("");
+  const [joinCode, setJoinCode] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const socket = useRealtimeSocket();
+  const setLocalIdentity = useGameSessionStore((state) => state.setLocalIdentity);
+  const applyLobbyState = useGameSessionStore((state) => state.applyLobbyState);
+
+  async function handleSubmit(): Promise<void> {
+    const trimmedName = displayName.trim();
+
+    if (trimmedName.length === 0) {
+      setError("Enter your name first.");
+      return;
+    }
+
+    if (socket === null) {
+      setError("Not connected to the server yet — try again in a moment.");
+      return;
+    }
+
+    setError(null);
+    setIsSubmitting(true);
+
+    const result =
+      mode === "create"
+        ? await createSession(socket, { displayName: trimmedName })
+        : await joinSession(socket, {
+            sessionCode: joinCode.trim().toUpperCase(),
+            displayName: trimmedName,
+          });
+
+    setIsSubmitting(false);
+
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+
+    setLocalIdentity(result.lobby.sessionCode, {
+      playerId: result.playerId,
+      displayName: trimmedName,
+      role: mode === "create" ? "moderator" : "player",
+    });
+    applyLobbyState(result.lobby);
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="surface"
+      style={{
+        maxWidth: "26rem",
+        margin: "4rem auto",
+        padding: "2rem",
+        display: "grid",
+        gap: "1.25rem",
+      }}
+    >
+      <h1 className="text-display" style={{ fontSize: "1.5rem", margin: 0 }}>
+        QuizGame
+      </h1>
+
+      <div style={{ display: "flex", gap: "0.5rem" }}>
+        <ModeTab label="Host a game" active={mode === "create"} onClick={() => setMode("create")} />
+        <ModeTab label="Join a game" active={mode === "join"} onClick={() => setMode("join")} />
+      </div>
+
+      {mode === "join" && (
+        <Field label="Session code">
+          <input
+            value={joinCode}
+            onChange={(event) => setJoinCode(event.target.value)}
+            placeholder="7F2K"
+            maxLength={JOIN_CODE_MAX_LENGTH}
+            style={{
+              ...inputStyle,
+              textTransform: "uppercase",
+              letterSpacing: "0.15em",
+              fontFamily: "var(--theme-font-mono)",
+            }}
+          />
+        </Field>
+      )}
+
+      <Field label="Your name">
+        <input
+          value={displayName}
+          onChange={(event) => setDisplayName(event.target.value)}
+          placeholder="Marta"
+          style={inputStyle}
+        />
+      </Field>
+
+      {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}
+
+      <PrimaryButton onClick={() => void handleSubmit()} disabled={isSubmitting}>
+        {mode === "create" ? "Create session" : "Join session"}
+      </PrimaryButton>
+    </motion.div>
+  );
+}
+
+function ModeTab({
+  label,
+  active,
+  onClick,
+}: {
+  readonly label: string;
+  readonly active: boolean;
+  readonly onClick: () => void;
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-mono"
+      style={{
+        flex: 1,
+        padding: "0.5rem",
+        borderRadius: "8px",
+        border: `1px solid ${active ? "var(--theme-accent)" : "var(--theme-ink-muted)"}`,
+        background: active ? "var(--theme-surface)" : "transparent",
+        color: active ? "var(--theme-ink)" : "var(--theme-ink-muted)",
+        cursor: "pointer",
+        fontSize: "0.75rem",
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+function Field({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}): JSX.Element {
+  return (
+    <label style={{ display: "grid", gap: "0.35rem" }}>
+      <span className="text-mono" style={{ fontSize: "0.7rem" }}>
+        {label}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+const inputStyle: CSSProperties = {
+  padding: "0.6rem 0.8rem",
+  borderRadius: "8px",
+  border: "1px solid var(--theme-ink-muted)",
+  background: "transparent",
+  color: "var(--theme-ink)",
+};

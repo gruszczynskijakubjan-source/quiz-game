@@ -2,12 +2,14 @@ import { Injectable } from "@nestjs/common";
 import { ERROR_CODES, type ErrorCode } from "@quiz-game/contracts";
 import { BuzzerQueue } from "../domain/buzzer-queue.js";
 import { QuestionStateMachine } from "../domain/question-state-machine.js";
+import { LobbyRoster } from "../domain/lobby-roster.js";
 
 export type SessionCode = string;
 
 export class GameSession {
   public readonly buzzerQueue = new BuzzerQueue();
   public readonly currentQuestion = new QuestionStateMachine();
+  public readonly lobby = new LobbyRoster();
   public connectedPlayerCount = 0;
   private lastActivityAtEpochMs: number;
 
@@ -82,6 +84,10 @@ export class GameSessionRegistry {
     const session = new GameSession(sessionCode, Date.now());
     this.sessionsByCode.set(sessionCode, session);
     return session;
+  }
+
+  public hasSession(sessionCode: SessionCode): boolean {
+    return this.sessionsByCode.has(sessionCode);
   }
 
   public getByCode(sessionCode: SessionCode): GameSession {

@@ -1,0 +1,275 @@
+import { useState, type CSSProperties } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import type { LobbyPlayer, LobbyTeam } from "@quiz-game/contracts";
+import { assignTeam, createTeam, startGame } from "../../shared/realtime/realtime-client.js";
+import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context.js";
+import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
+import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
+
+const NO_TEAM_GROUP_KEY = "unassigned";
+
+/**
+ * The lobby waiting room from docs/00-assumptions.md §3.2: the game cannot
+ * start until the moderator says so — players just watch the roster fill in
+ * and wait, the moderator gets team management plus the Start game control.
+ */
+export function WaitingRoom(): JSX.Element {
+  const sessionCode = useGameSessionStore((state) => state.sessionCode);
+  const players = useGameSessionStore((state) => state.players);
+  const teams = useGameSessionStore((state) => state.teams);
+  const localIdentity = useGameSessionStore((state) => state.localIdentity);
+  const socket = useRealtimeSocket();
+
+  const isModerator = localIdentity?.role === "moderator";
+  const playersByTeam = groupPlayersByTeam(players, teams);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      style={{
+        maxWidth: "34rem",
+        margin: "3rem auto",
+        padding: "0 1.5rem",
+        display: "grid",
+        gap: "1.5rem",
+      }}
+    >
+      <div
+        className="surface"
+        style={{ padding: "1.5rem", textAlign: "center", display: "grid", gap: "0.4rem" }}
+      >
+        <span className="text-mono text-muted" style={{ fontSize: "0.7rem" }}>
+          Session code
+        </span>
+        <span className="text-display" style={{ fontSize: "2.2rem", letterSpacing: "0.2em" }}>
+          {sessionCode}
+        </span>
+        <span className="text-muted" style={{ fontSize: "0.8rem" }}>
+          Share this code — players open the app and enter it to join.
+        </span>
+      </div>
+
+      <div style={{ display: "grid", gap: "0.75rem" }}>
+        {teams.map((team) => (
+          <TeamGroup
+            key={team.teamId}
+            team={team}
+            players={playersByTeam.get(team.teamId) ?? []}
+            isModerator={isModerator}
+            socket={socket}
+          />
+        ))}
+        <TeamGroup
+          team={null}
+          players={playersByTeam.get(NO_TEAM_GROUP_KEY) ?? []}
+          isModerator={isModerator}
+          socket={socket}
+        />
+      </div>
+
+      {isModerator ? (
+        <ModeratorControls sessionHasPlayers={players.length > 1} />
+      ) : (
+        <p className="text-muted" style={{ textAlign: "center", fontSize: "0.85rem" }}>
+          Waiting for the host to start the game…
+        </p>
+      )}
+    </motion.div>
+  );
+}
+
+function groupPlayersByTeam(
+  players: ReadonlyArray<LobbyPlayer>,
+  teams: ReadonlyArray<LobbyTeam>,
+): Map<string, LobbyPlayer[]> {
+  const groups = new Map<string, LobbyPlayer[]>(teams.map((team) => [team.teamId, []]));
+  groups.set(NO_TEAM_GROUP_KEY, []);
+
+  for (const player of players) {
+    const key = player.teamId ?? NO_TEAM_GROUP_KEY;
+    const group = groups.get(key);
+
+    if (group !== undefined) {
+      group.push(player);
+    }
+  }
+
+  return groups;
+}
+
+function TeamGroup({
+  team,
+  players,
+  isModerator,
+  socket,
+}: {
+  readonly team: LobbyTeam | null;
+  readonly players: ReadonlyArray<LobbyPlayer>;
+  readonly isModerator: boolean;
+  readonly socket: ReturnType<typeof useRealtimeSocket>;
+}): JSX.Element {
+  const teams = useGameSessionStore((state) => state.teams);
+
+  function handleReassign(playerId: string, teamId: string): void {
+    if (socket === null) {
+      return;
+    }
+    void assignTeam(socket, { playerId, teamId: teamId.length === 0 ? null : teamId });
+  }
+
+  return (
+    <div className="surface" style={{ padding: "1rem" }}>
+      <h3 className="text-mono" style={{ fontSize: "0.75rem", margin: "0 0 0.6rem", opacity: 0.7 }}>
+        {team === null ? "No team" : team.teamName} · {players.length}
+      </h3>
+      {players.length === 0 && (
+        <p className="text-muted" style={{ fontSize: "0.8rem", margin: 0 }}>
+          Nobody here yet.
+        </p>
+      )}
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "0.4rem" }}>
+        <AnimatePresence initial={false}>
+          {players.map((player) => (
+            <motion.li
+              key={player.playerId}
+              layout
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0 }}
+              style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}
+            >
+              <ConnectionDot connected={player.connectionState === "connected"} />
+              <span style={{ flex: 1 }}>
+                {player.displayName}
+                {player.role === "moderator" && (
+                  <span
+                    className="text-mono"
+                    style={{ fontSize: "0.65rem", opacity: 0.6, marginLeft: "0.4rem" }}
+                  >
+                    host
+                  </span>
+                )}
+              </span>
+              {isModerator && player.role !== "moderator" && (
+                <select
+                  value={player.teamId ?? ""}
+                  onChange={(event) => handleReassign(player.playerId, event.target.value)}
+                  style={selectStyle}
+                >
+                  <option value="">No team</option>
+                  {teams.map((option) => (
+                    <option key={option.teamId} value={option.teamId}>
+                      {option.teamName}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </motion.li>
+          ))}
+        </AnimatePresence>
+      </ul>
+    </div>
+  );
+}
+
+function ConnectionDot({ connected }: { readonly connected: boolean }): JSX.Element {
+  return (
+    <span
+      aria-label={connected ? "Connected" : "Disconnected"}
+      style={{
+        width: "0.5rem",
+        height: "0.5rem",
+        borderRadius: "50%",
+        background: connected ? "var(--theme-accent)" : "var(--theme-ink-muted)",
+        flex: "none",
+      }}
+    />
+  );
+}
+
+function ModeratorControls({
+  sessionHasPlayers,
+}: {
+  readonly sessionHasPlayers: boolean;
+}): JSX.Element {
+  const [teamName, setTeamName] = useState("");
+  const [isStarting, setIsStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const socket = useRealtimeSocket();
+
+  async function handleCreateTeam(): Promise<void> {
+    const trimmedName = teamName.trim();
+
+    if (trimmedName.length === 0 || socket === null) {
+      return;
+    }
+
+    const result = await createTeam(socket, { teamName: trimmedName });
+
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+
+    setError(null);
+    setTeamName("");
+  }
+
+  async function handleStartGame(): Promise<void> {
+    if (socket === null) {
+      return;
+    }
+
+    setIsStarting(true);
+    const result = await startGame(socket);
+    setIsStarting(false);
+
+    if (!result.ok) {
+      setError(result.message);
+    }
+  }
+
+  return (
+    <div className="surface" style={{ padding: "1rem", display: "grid", gap: "0.75rem" }}>
+      <h3 className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
+        Host controls
+      </h3>
+      <div style={{ display: "flex", gap: "0.5rem" }}>
+        <input
+          value={teamName}
+          onChange={(event) => setTeamName(event.target.value)}
+          placeholder="New team name"
+          style={{
+            flex: 1,
+            padding: "0.5rem 0.7rem",
+            borderRadius: "8px",
+            border: "1px solid var(--theme-ink-muted)",
+            background: "transparent",
+            color: "var(--theme-ink)",
+          }}
+        />
+        <PrimaryButton onClick={() => void handleCreateTeam()}>Add team</PrimaryButton>
+      </div>
+
+      {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}
+
+      <PrimaryButton
+        onClick={() => void handleStartGame()}
+        disabled={isStarting || !sessionHasPlayers}
+      >
+        {sessionHasPlayers ? "Start game" : "Waiting for players to join…"}
+      </PrimaryButton>
+    </div>
+  );
+}
+
+const selectStyle: CSSProperties = {
+  padding: "0.3rem 0.5rem",
+  borderRadius: "6px",
+  border: "1px solid var(--theme-ink-muted)",
+  background: "var(--theme-surface)",
+  color: "var(--theme-ink)",
+  fontSize: "0.75rem",
+};

@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { MILLISECONDS_PER_MINUTE } from "../shared/time.js";
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_MAX_PLAYERS_PER_SESSION = 40;
 const DEFAULT_MAX_TEAMS_PER_SESSION = 12;
 const DEFAULT_MAX_CONCURRENT_SESSIONS = 200;
-const DEFAULT_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+const DEFAULT_SESSION_IDLE_TIMEOUT_MINUTES = 30;
+const DEFAULT_SESSION_IDLE_TIMEOUT_MS =
+  DEFAULT_SESSION_IDLE_TIMEOUT_MINUTES * MILLISECONDS_PER_MINUTE;
 
 /**
  * Validated at startup so a missing/malformed variable fails fast instead of

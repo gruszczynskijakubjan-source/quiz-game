@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { getGameModeView } from "./game-mode-view-registry.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
+import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import "./modes/index.js";
 
 const DEMO_QUESTION = {
@@ -11,13 +12,14 @@ const DEMO_QUESTION = {
 
 /**
  * Renders whichever GameModeView is registered for the active mode, per
- * docs/18-frontend-component-architecture.md §2. The player/host toggle
- * here stands in for the real moderator-vs-player distinction
- * (docs/09-moderator-authorization.md), which is a server-side check once
- * a real session/role is wired up — this scaffold just previews both.
+ * docs/18-frontend-component-architecture.md §2. Defaults to the real role
+ * from the lobby (docs/09-moderator-authorization.md); the toggle below is
+ * a dev convenience for previewing the other view without a second browser
+ * tab, not the actual authorization check (which the server enforces).
  */
 export function GameScreen(): JSX.Element {
-  const [viewAs, setViewAs] = useState<"player" | "host">("player");
+  const role = useGameSessionStore((state) => state.localIdentity?.role);
+  const [viewAs, setViewAs] = useState<"player" | "host">(role === "moderator" ? "host" : "player");
   const view = getGameModeView("classic-quiz");
   const ActiveView = viewAs === "player" ? view.PlayerView : view.HostView;
 

@@ -1,0 +1,138 @@
+import { randomUUID } from "node:crypto";
+import { Injectable } from "@nestjs/common";
+import { ERROR_CODES, type ErrorCode, type LobbyTeam } from "@quiz-game/contracts";
+import { GameSession, GameSessionRegistry } from "./game-session-registry.js";
+import { generateJoinCode } from "../domain/join-code.js";
+import { UnknownPlayerError, type PlayerId } from "../domain/lobby-roster.js";
+
+const MAX_JOIN_CODE_GENERATION_ATTEMPTS = 20;
+
+export class SessionNotJoinableError extends Error {
+  public readonly code: ErrorCode = ERROR_CODES.SESSION_NOT_JOINABLE;
+
+  public constructor(sessionCode: string) {
+    super(`Session "${sessionCode}" is not accepting new players (already started or ended).`);
+  }
+}
+
+export class NotModeratorError extends Error {
+  public readonly code: ErrorCode = ERROR_CODES.UNAUTHORIZED_MODERATOR_ACTION;
+
+  public constructor() {
+    super("Only the session's moderator may perform this action.");
+  }
+}
+
+export class SessionFullError extends Error {
+  public readonly code: ErrorCode = ERROR_CODES.SESSION_FULL;
+
+  public constructor(maxPlayersPerSession: number) {
+    super(`This session already has the maximum of ${maxPlayersPerSession} players.`);
+  }
+}
+
+export class JoinCodeExhaustionError extends Error {
+  public constructor() {
+    super("Could not allocate a unique join code after multiple attempts.");
+  }
+}
+
+export interface SessionLifecycleLimits {
+  readonly maxPlayersPerSession: number;
+}
+
+/**
+ * The Session Lifecycle Manager from docs/c4/03-components-game-engine.md:
+ * creates sessions, admits players into the lobby, manages team
+ * configuration, and gates the lobby -> active transition behind moderator
+ * authorization (docs/09-moderator-authorization.md). SessionGateway is a
+ * thin transport adapter over this service — no lobby business rule lives
+ * in the gateway itself.
+ */
+@Injectable()
+export class SessionLifecycleService {
+  public constructor(
+    private readonly sessionRegistry: GameSessionRegistry,
+    private readonly limits: SessionLifecycleLimits,
+  ) {}
+
+  public createSession(hostDisplayName: string): {
+    session: GameSession;
+    moderatorPlayerId: PlayerId;
+  } {
+    const sessionCode = this.allocateJoinCode();
+    const session = this.sessionRegistry.createSession(sessionCode);
+    const moderatorPlayerId = randomUUID();
+
+    session.lobby.addPlayer(moderatorPlayerId, hostDisplayName, "moderator");
+
+    return { session, moderatorPlayerId };
+  }
+
+  public joinSession(
+    sessionCode: string,
+    displayName: string,
+  ): { session: GameSession; playerId: PlayerId } {
+    const session = this.sessionRegistry.getByCode(sessionCode);
+
+    if (session.lobby.status !== "lobby") {
+      throw new SessionNotJoinableError(sessionCode);
+    }
+
+    if (session.lobby.playerCount >= this.limits.maxPlayersPerSession) {
+      throw new SessionFullError(this.limits.maxPlayersPerSession);
+    }
+
+    const playerId = randomUUID();
+    session.lobby.addPlayer(playerId, displayName, "player");
+
+    return { session, playerId };
+  }
+
+  public createTeam(
+    session: GameSession,
+    requestingPlayerId: PlayerId,
+    teamName: string,
+  ): LobbyTeam {
+    this.assertModerator(session, requestingPlayerId);
+    return session.lobby.createTeam(teamName);
+  }
+
+  public assignTeam(
+    session: GameSession,
+    requestingPlayerId: PlayerId,
+    targetPlayerId: PlayerId,
+    teamId: string | null,
+  ): void {
+    this.assertModerator(session, requestingPlayerId);
+
+    if (!session.lobby.hasPlayer(targetPlayerId)) {
+      throw new UnknownPlayerError(targetPlayerId);
+    }
+
+    session.lobby.assignPlayerTeam(targetPlayerId, teamId);
+  }
+
+  public startGame(session: GameSession, requestingPlayerId: PlayerId): void {
+    this.assertModerator(session, requestingPlayerId);
+    session.lobby.startGame();
+  }
+
+  private assertModerator(session: GameSession, playerId: PlayerId): void {
+    if (!session.lobby.isModerator(playerId)) {
+      throw new NotModeratorError();
+    }
+  }
+
+  private allocateJoinCode(): string {
+    for (let attempt = 0; attempt < MAX_JOIN_CODE_GENERATION_ATTEMPTS; attempt += 1) {
+      const candidate = generateJoinCode();
+
+      if (!this.sessionRegistry.hasSession(candidate)) {
+        return candidate;
+      }
+    }
+
+    throw new JoinCodeExhaustionError();
+  }
+}

@@ -3,18 +3,23 @@ import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, NestFastifyApplication } from "@nestjs/platform-fastify";
 import { AppModule } from "./app.module.js";
 import { GameSessionRegistry } from "./game/application/game-session-registry.js";
+import { MILLISECONDS_PER_SECOND } from "./shared/time.js";
 
 const DEFAULT_PORT = 3000;
 const LISTEN_ON_ALL_INTERFACES = "0.0.0.0";
-const SESSION_PRUNE_INTERVAL_MS = 60 * 1000;
+const SESSION_PRUNE_INTERVAL_SECONDS = 60;
+const SESSION_PRUNE_INTERVAL_MS = SESSION_PRUNE_INTERVAL_SECONDS * MILLISECONDS_PER_SECOND;
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule,
-    new FastifyAdapter(),
-  );
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter());
 
   const port = Number(process.env["PORT"] ?? DEFAULT_PORT);
+  const corsOrigin = process.env["CORS_ORIGIN"] ?? "*";
+
+  // The REST side (health check, and any future tRPC endpoints) needs CORS
+  // enabled separately from the WebSocket gateway's own `cors` option below
+  // — see docs/11-deployment.md §3 for CORS_ORIGIN's LAN vs hosted defaults.
+  app.enableCors({ origin: corsOrigin === "*" ? true : corsOrigin });
 
   // Reaps abandoned lobbies per docs/17-session-lifecycle-and-capacity.md §1 —
   // a single in-process sweep, proportionate to the single-process deployment

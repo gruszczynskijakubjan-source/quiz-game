@@ -1,0 +1,124 @@
+import { randomUUID } from "node:crypto";
+import type {
+  LobbyPlayer,
+  LobbyState,
+  LobbyTeam,
+  PlayerRole,
+  SessionStatus,
+} from "@quiz-game/contracts";
+
+export type PlayerId = string;
+export type TeamId = string;
+
+interface PlayerRecord {
+  readonly playerId: PlayerId;
+  displayName: string;
+  readonly role: PlayerRole;
+  teamId: TeamId | null;
+  connectionState: "connected" | "disconnected";
+}
+
+export class UnknownPlayerError extends Error {
+  public constructor(playerId: PlayerId) {
+    super(`No player "${playerId}" in this session's roster.`);
+  }
+}
+
+export class UnknownTeamError extends Error {
+  public constructor(teamId: TeamId) {
+    super(`No team "${teamId}" in this session's roster.`);
+  }
+}
+
+/**
+ * The lobby half of the Session Lifecycle Manager component
+ * (docs/c4/03-components-game-engine.md): tracks who has joined, their
+ * role, and team assignment, from session creation through
+ * docs/00-assumptions.md §3.2's lobby phase. Deliberately holds no game
+ * logic — that stays in QuestionStateMachine/BuzzerQueue.
+ */
+export class LobbyRoster {
+  private readonly playersById = new Map<PlayerId, PlayerRecord>();
+  private readonly teamsById = new Map<TeamId, string>();
+  private currentStatus: SessionStatus = "lobby";
+
+  public get status(): SessionStatus {
+    return this.currentStatus;
+  }
+
+  public get playerCount(): number {
+    return this.playersById.size;
+  }
+
+  public addPlayer(playerId: PlayerId, displayName: string, role: PlayerRole): void {
+    this.playersById.set(playerId, {
+      playerId,
+      displayName,
+      role,
+      teamId: null,
+      connectionState: "connected",
+    });
+  }
+
+  public isModerator(playerId: PlayerId): boolean {
+    return this.playersById.get(playerId)?.role === "moderator";
+  }
+
+  public hasPlayer(playerId: PlayerId): boolean {
+    return this.playersById.has(playerId);
+  }
+
+  public setPlayerConnectionState(
+    playerId: PlayerId,
+    connectionState: "connected" | "disconnected",
+  ): void {
+    const player = this.playersById.get(playerId);
+
+    if (player === undefined) {
+      throw new UnknownPlayerError(playerId);
+    }
+
+    player.connectionState = connectionState;
+  }
+
+  public createTeam(teamName: string): LobbyTeam {
+    const teamId = randomUUID();
+    this.teamsById.set(teamId, teamName);
+    return { teamId, teamName };
+  }
+
+  public assignPlayerTeam(playerId: PlayerId, teamId: TeamId | null): void {
+    const player = this.playersById.get(playerId);
+
+    if (player === undefined) {
+      throw new UnknownPlayerError(playerId);
+    }
+
+    if (teamId !== null && !this.teamsById.has(teamId)) {
+      throw new UnknownTeamError(teamId);
+    }
+
+    player.teamId = teamId;
+  }
+
+  public startGame(): void {
+    this.currentStatus = "active";
+  }
+
+  public toLobbyState(sessionCode: string): LobbyState {
+    const players: LobbyPlayer[] = Array.from(this.playersById.values()).map((player) => ({
+      playerId: player.playerId,
+      displayName: player.displayName,
+      role: player.role,
+      teamId: player.teamId,
+      connectionState: player.connectionState,
+    }));
+
+    const teams: LobbyTeam[] = Array.from(this.teamsById.entries()).map(([teamId, teamName]) => ({
+      teamId,
+      teamName,
+    }));
+
+    return { sessionCode, status: this.currentStatus, players, teams };
+  }
+}

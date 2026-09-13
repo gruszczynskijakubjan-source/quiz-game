@@ -1,10 +1,18 @@
 import { Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { GameSessionRegistry, GameSessionRegistryLimits } from "./application/game-session-registry.js";
+import {
+  GameSessionRegistry,
+  GameSessionRegistryLimits,
+} from "./application/game-session-registry.js";
+import {
+  SessionLifecycleService,
+  SessionLifecycleLimits,
+} from "./application/session-lifecycle.service.js";
 import { SessionGateway } from "./application/session.gateway.js";
 import type { Env } from "../config/env.js";
 
 export const GAME_SESSION_REGISTRY_LIMITS = Symbol("GAME_SESSION_REGISTRY_LIMITS");
+export const SESSION_LIFECYCLE_LIMITS = Symbol("SESSION_LIFECYCLE_LIMITS");
 
 @Module({
   providers: [
@@ -22,8 +30,23 @@ export const GAME_SESSION_REGISTRY_LIMITS = Symbol("GAME_SESSION_REGISTRY_LIMITS
         new GameSessionRegistry(limits),
       inject: [GAME_SESSION_REGISTRY_LIMITS],
     },
+    {
+      provide: SESSION_LIFECYCLE_LIMITS,
+      useFactory: (config: ConfigService<Env, true>): SessionLifecycleLimits => ({
+        maxPlayersPerSession: config.get("MAX_PLAYERS_PER_SESSION", { infer: true }),
+      }),
+      inject: [ConfigService],
+    },
+    {
+      provide: SessionLifecycleService,
+      useFactory: (
+        registry: GameSessionRegistry,
+        limits: SessionLifecycleLimits,
+      ): SessionLifecycleService => new SessionLifecycleService(registry, limits),
+      inject: [GameSessionRegistry, SESSION_LIFECYCLE_LIMITS],
+    },
     SessionGateway,
   ],
-  exports: [GameSessionRegistry],
+  exports: [GameSessionRegistry, SessionLifecycleService],
 })
 export class GameModule {}

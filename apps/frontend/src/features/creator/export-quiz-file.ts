@@ -1,4 +1,11 @@
-import { createQuizExportFile, quizExportFileSchema, type Quiz, type Theme } from "@quiz-game/contracts";
+import {
+  createQuizExportFile,
+  quizExportFileSchema,
+  type Quiz,
+  type Theme,
+} from "@quiz-game/contracts";
+
+const EXPORTED_JSON_INDENT_SPACES = 2;
 
 /**
  * Builds and downloads the self-contained "quiz file" from
@@ -21,7 +28,7 @@ export function exportQuizFile(quiz: Quiz, theme: Theme): ExportQuizFileResult {
     };
   }
 
-  const fileContents = JSON.stringify(validation.data, null, 2);
+  const fileContents = JSON.stringify(validation.data, null, EXPORTED_JSON_INDENT_SPACES);
   const blob = new Blob([fileContents], { type: "application/json" });
   const url = URL.createObjectURL(blob);
 
@@ -36,5 +43,11 @@ export function exportQuizFile(quiz: Quiz, theme: Theme): ExportQuizFileResult {
 }
 
 function slugify(title: string): string {
-  return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "quiz";
+  return (
+    title
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "quiz"
+  );
 }

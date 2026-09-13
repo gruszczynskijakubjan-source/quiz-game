@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { BuzzerEntry } from "@quiz-game/contracts";
 
 const FIRST_ARRIVAL_RANK = 1;
+const FONT_WEIGHT_BOLD = 700;
+const FONT_WEIGHT_REGULAR = 400;
 
 export function BuzzerQueueList({
   entries,
@@ -34,7 +36,13 @@ export function BuzzerQueueList({
               <span className="text-mono" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
                 {entry.arrivalRank}
               </span>
-              <span style={{ flex: 1, marginLeft: "0.75rem", fontWeight: isFirst ? 700 : 400 }}>
+              <span
+                style={{
+                  flex: 1,
+                  marginLeft: "0.75rem",
+                  fontWeight: isFirst ? FONT_WEIGHT_BOLD : FONT_WEIGHT_REGULAR,
+                }}
+              >
                 {entry.playerDisplayName}
               </span>
               {isFirst && (

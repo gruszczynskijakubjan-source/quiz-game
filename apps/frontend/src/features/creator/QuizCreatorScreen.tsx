@@ -4,7 +4,7 @@ import {
   astraSignalTheme,
   classicQuizModeConfigSchema,
   type Question,
-  type Quiz,
+  type Round,
   type Theme,
 } from "@quiz-game/contracts";
 import { ThemeProvider } from "../../theme/theme-provider.js";
@@ -12,6 +12,8 @@ import { ThemeEditorForm } from "./ThemeEditorForm.js";
 import { ClassicQuizQuestionEditor } from "./ClassicQuizQuestionEditor.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { exportQuizFile } from "./export-quiz-file.js";
+
+const FIRST_ROUND_ORDER_INDEX = 0;
 
 function createBlankQuestion(orderIndex: number): Question {
   return {
@@ -22,19 +24,13 @@ function createBlankQuestion(orderIndex: number): Question {
   };
 }
 
-function createBlankQuiz(): Quiz {
+function createBlankRound(): Round {
   return {
     id: crypto.randomUUID(),
-    title: "",
-    rounds: [
-      {
-        id: crypto.randomUUID(),
-        gameModeId: CLASSIC_QUIZ_GAME_MODE_ID,
-        orderIndex: 0,
-        modeConfig: classicQuizModeConfigSchema.parse({}),
-        questions: [createBlankQuestion(0)],
-      },
-    ],
+    gameModeId: CLASSIC_QUIZ_GAME_MODE_ID,
+    orderIndex: FIRST_ROUND_ORDER_INDEX,
+    modeConfig: classicQuizModeConfigSchema.parse({}),
+    questions: [createBlankQuestion(FIRST_ROUND_ORDER_INDEX)],
   };
 }
 
@@ -42,18 +38,25 @@ function createBlankQuiz(): Quiz {
  * The quiz creator from docs/00-assumptions.md §3.7: authors a quiz's
  * content and its theme side by side, with a live preview, and exports both
  * as one file via export-quiz-file.ts (docs/21-quiz-versioning.md).
+ *
+ * Title and the (single, for now) round are kept as separate state slices
+ * rather than nested inside one Quiz object — indexing into `quiz.rounds[0]`
+ * on every update left TypeScript unable to narrow the result to non-`undefined`
+ * inside the nested update handlers below, since control-flow narrowing does
+ * not carry across function boundaries. A full Quiz is assembled only at
+ * export time, in handleExport.
  */
 export function QuizCreatorScreen(): JSX.Element {
-  const [quiz, setQuiz] = useState<Quiz>(createBlankQuiz);
+  const [quizId] = useState(() => crypto.randomUUID());
+  const [title, setTitle] = useState("");
+  const [round, setRound] = useState<Round>(createBlankRound);
   const [theme, setTheme] = useState<Theme>(astraSignalTheme);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
 
-  const [round] = quiz.rounds;
-
-  function updateTitle(title: string): void {
-    setQuiz({ ...quiz, title });
-    if (titleError !== null && title.trim().length > 0) {
+  function updateTitle(nextTitle: string): void {
+    setTitle(nextTitle);
+    if (titleError !== null && nextTitle.trim().length > 0) {
       setTitleError(null);
     }
   }
@@ -62,47 +65,67 @@ export function QuizCreatorScreen(): JSX.Element {
     const questions = round.questions.map((question, questionIndex) =>
       questionIndex === index ? next : question,
     );
-    setQuiz({ ...quiz, rounds: [{ ...round, questions }] });
+    setRound({ ...round, questions });
   }
 
   function addQuestion(): void {
-    const questions = [...round.questions, createBlankQuestion(round.questions.length)];
-    setQuiz({ ...quiz, rounds: [{ ...round, questions }] });
+    setRound({
+      ...round,
+      questions: [...round.questions, createBlankQuestion(round.questions.length)],
+    });
   }
 
   function removeQuestion(index: number): void {
     if (round.questions.length <= 1) {
       return;
     }
-    const questions = round.questions.filter((_, questionIndex) => questionIndex !== index);
-    setQuiz({ ...quiz, rounds: [{ ...round, questions }] });
+    setRound({
+      ...round,
+      questions: round.questions.filter((_, questionIndex) => questionIndex !== index),
+    });
   }
 
   function handleExport(): void {
-    if (quiz.title.trim().length === 0) {
+    if (title.trim().length === 0) {
       setTitleError("Give the quiz a title first.");
       setExportMessage(null);
       return;
     }
 
-    const result = exportQuizFile(quiz, theme);
+    const result = exportQuizFile({ id: quizId, title, rounds: [round] }, theme);
     setExportMessage(result.outcome === "downloaded" ? "Downloaded." : result.issues.join("; "));
   }
 
   return (
     <ThemeProvider theme={theme}>
-      <div style={{ maxWidth: "48rem", margin: "0 auto", padding: "2rem", display: "grid", gap: "2rem" }}>
+      <div
+        style={{
+          maxWidth: "48rem",
+          margin: "0 auto",
+          padding: "2rem",
+          display: "grid",
+          gap: "2rem",
+        }}
+      >
         <section style={{ display: "grid", gap: "0.75rem" }}>
           <h1 className="text-display" style={{ fontSize: "1.5rem", margin: 0 }}>
             Quiz creator
           </h1>
           <input
-            value={quiz.title}
+            value={title}
             onChange={(event) => updateTitle(event.target.value)}
             placeholder="Quiz title"
-            style={{ padding: "0.6rem 0.8rem", borderRadius: "8px", border: "1px solid var(--theme-ink-muted)", background: "transparent", color: "var(--theme-ink)" }}
+            style={{
+              padding: "0.6rem 0.8rem",
+              borderRadius: "8px",
+              border: "1px solid var(--theme-ink-muted)",
+              background: "transparent",
+              color: "var(--theme-ink)",
+            }}
           />
-          {titleError !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{titleError}</p>}
+          {titleError !== null && (
+            <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{titleError}</p>
+          )}
         </section>
 
         <section style={{ display: "grid", gap: "0.75rem" }}>
@@ -129,7 +152,11 @@ export function QuizCreatorScreen(): JSX.Element {
 
         <section style={{ display: "grid", gap: "0.5rem" }}>
           <PrimaryButton onClick={handleExport}>Export quiz file</PrimaryButton>
-          {exportMessage !== null && <p className="text-muted" style={{ fontSize: "0.8rem", margin: 0 }}>{exportMessage}</p>}
+          {exportMessage !== null && (
+            <p className="text-muted" style={{ fontSize: "0.8rem", margin: 0 }}>
+              {exportMessage}
+            </p>
+          )}
         </section>
       </div>
     </ThemeProvider>

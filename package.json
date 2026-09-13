@@ -1,6 +1,7 @@
 {
   "name": "quiz-game",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@9.12.0",
   "engines": {
     "node": ">=20.0.0"

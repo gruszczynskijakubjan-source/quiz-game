@@ -1,0 +1,104 @@
+import { z } from "zod";
+
+/**
+ * Lobby schemas — docs/00-assumptions.md §3.2: players join a lobby before
+ * the game starts, teams are configured, and the session only leaves
+ * "lobby" once the moderator (docs/09-moderator-authorization.md) explicitly
+ * starts it. Kept as its own event/payload family, separate from the
+ * in-game GameEvent union in game-events.ts, since a lobby has no notion of
+ * questions/scoring — see docs/08-api-surface.md §4 for why the two stay
+ * distinct closed sets rather than one grab-bag union.
+ */
+
+export const playerRoleSchema = z.enum(["player", "moderator"]);
+export type PlayerRole = z.infer<typeof playerRoleSchema>;
+
+export const sessionStatusSchema = z.enum(["lobby", "active", "ended"]);
+export type SessionStatus = z.infer<typeof sessionStatusSchema>;
+
+export const lobbyPlayerSchema = z.object({
+  playerId: z.string().min(1),
+  displayName: z.string().min(1),
+  role: playerRoleSchema,
+  teamId: z.string().min(1).nullable(),
+  connectionState: z.enum(["connected", "disconnected"]),
+});
+export type LobbyPlayer = z.infer<typeof lobbyPlayerSchema>;
+
+export const lobbyTeamSchema = z.object({
+  teamId: z.string().min(1),
+  teamName: z.string().min(1),
+});
+export type LobbyTeam = z.infer<typeof lobbyTeamSchema>;
+
+export const lobbyStateSchema = z.object({
+  sessionCode: z.string().min(1),
+  status: sessionStatusSchema,
+  players: z.array(lobbyPlayerSchema),
+  teams: z.array(lobbyTeamSchema),
+});
+export type LobbyState = z.infer<typeof lobbyStateSchema>;
+
+// Client -> server payloads (docs/08-api-surface.md §2, lobby-specific additions)
+
+export const createSessionPayloadSchema = z.object({
+  displayName: z.string().trim().min(1),
+});
+export type CreateSessionPayload = z.infer<typeof createSessionPayloadSchema>;
+
+export const joinSessionPayloadSchema = z.object({
+  sessionCode: z.string().trim().min(1),
+  displayName: z.string().trim().min(1),
+});
+export type JoinSessionPayload = z.infer<typeof joinSessionPayloadSchema>;
+
+export const createTeamPayloadSchema = z.object({
+  teamName: z.string().trim().min(1),
+});
+export type CreateTeamPayload = z.infer<typeof createTeamPayloadSchema>;
+
+export const assignTeamPayloadSchema = z.object({
+  playerId: z.string().min(1),
+  teamId: z.string().min(1).nullable(),
+});
+export type AssignTeamPayload = z.infer<typeof assignTeamPayloadSchema>;
+
+// Server -> caller acknowledgements — every lobby action resolves with one
+// of these instead of relying on a thrown WsException, so the UI always has
+// a concrete, typed error to show rather than a hung request.
+
+export type LobbyActionResult<TData extends object = object> =
+  | ({ readonly ok: true } & TData)
+  | { readonly ok: false; readonly code: string; readonly message: string };
+
+export interface CreateSessionResult {
+  readonly sessionCode: string;
+  readonly playerId: string;
+  readonly lobby: LobbyState;
+}
+
+export interface JoinSessionResult {
+  readonly playerId: string;
+  readonly lobby: LobbyState;
+}
+
+// Server -> room broadcasts
+
+export const lobbyUpdatedEventSchema = z.object({
+  type: z.literal("lobbyUpdated"),
+  lobby: lobbyStateSchema,
+});
+export type LobbyUpdatedEvent = z.infer<typeof lobbyUpdatedEventSchema>;
+
+export const sessionStatusChangedEventSchema = z.object({
+  type: z.literal("sessionStatusChanged"),
+  sessionCode: z.string().min(1),
+  status: sessionStatusSchema,
+});
+export type SessionStatusChangedEvent = z.infer<typeof sessionStatusChangedEventSchema>;
+
+export const lobbyEventSchema = z.discriminatedUnion("type", [
+  lobbyUpdatedEventSchema,
+  sessionStatusChangedEventSchema,
+]);
+export type LobbyEvent = z.infer<typeof lobbyEventSchema>;

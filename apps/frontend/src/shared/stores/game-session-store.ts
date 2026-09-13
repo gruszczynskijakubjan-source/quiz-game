@@ -1,22 +1,25 @@
 import { create } from "zustand";
-import type { BuzzerEntry, QuestionPhase } from "@quiz-game/contracts";
+import type {
+  BuzzerEntry,
+  LobbyPlayer,
+  LobbyState,
+  LobbyTeam,
+  PlayerRole,
+  QuestionPhase,
+  SessionStatus,
+} from "@quiz-game/contracts";
 
 /**
  * The Game Session Store from docs/18-frontend-component-architecture.md §1.
- * Mutated only by the Realtime Client Adapter applying GameEvents — no
+ * Mutated only by the Realtime Client Adapter applying server events — no
  * component writes to it directly, matching docs/adr/0004's request/
  * response-vs-event-stream split.
  */
 
-export interface LocalPlayer {
+export interface LocalIdentity {
   readonly playerId: string;
   readonly displayName: string;
-  readonly teamId: string | null;
-}
-
-export interface Team {
-  readonly teamId: string;
-  readonly teamName: string;
+  readonly role: PlayerRole;
 }
 
 export interface TeamScore {
@@ -27,15 +30,18 @@ export interface TeamScore {
 
 interface GameSessionState {
   readonly sessionCode: string | null;
-  readonly localPlayer: LocalPlayer | null;
-  readonly players: ReadonlyArray<LocalPlayer>;
-  readonly teams: ReadonlyArray<Team>;
+  readonly sessionStatus: SessionStatus | null;
+  readonly localIdentity: LocalIdentity | null;
+  readonly players: ReadonlyArray<LobbyPlayer>;
+  readonly teams: ReadonlyArray<LobbyTeam>;
   readonly currentGameModeId: string | null;
   readonly currentQuestionPhase: QuestionPhase | null;
   readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
   readonly teamScores: ReadonlyArray<TeamScore>;
 
-  joinSession: (sessionCode: string, localPlayer: LocalPlayer, teams: ReadonlyArray<Team>) => void;
+  setLocalIdentity: (sessionCode: string, identity: LocalIdentity) => void;
+  applyLobbyState: (lobby: LobbyState) => void;
+  setSessionStatus: (status: SessionStatus) => void;
   leaveSession: () => void;
   setQuestionPhase: (phase: QuestionPhase) => void;
   setBuzzerQueue: (entries: ReadonlyArray<BuzzerEntry>) => void;
@@ -43,31 +49,40 @@ interface GameSessionState {
   setActiveGameMode: (gameModeId: string) => void;
 }
 
-export const useGameSessionStore = create<GameSessionState>((set) => ({
+const INITIAL_STATE = {
   sessionCode: null,
-  localPlayer: null,
+  sessionStatus: null,
+  localIdentity: null,
   players: [],
   teams: [],
   currentGameModeId: null,
   currentQuestionPhase: null,
   buzzerQueue: [],
   teamScores: [],
+} as const;
 
-  joinSession: (sessionCode, localPlayer, teams): void => {
-    set({ sessionCode, localPlayer, players: [localPlayer], teams });
+export const useGameSessionStore = create<GameSessionState>((set) => ({
+  ...INITIAL_STATE,
+
+  setLocalIdentity: (sessionCode, identity): void => {
+    set({ sessionCode, localIdentity: identity });
+  },
+
+  applyLobbyState: (lobby): void => {
+    set({
+      sessionCode: lobby.sessionCode,
+      sessionStatus: lobby.status,
+      players: lobby.players,
+      teams: lobby.teams,
+    });
+  },
+
+  setSessionStatus: (status): void => {
+    set({ sessionStatus: status });
   },
 
   leaveSession: (): void => {
-    set({
-      sessionCode: null,
-      localPlayer: null,
-      players: [],
-      teams: [],
-      currentGameModeId: null,
-      currentQuestionPhase: null,
-      buzzerQueue: [],
-      teamScores: [],
-    });
+    set(INITIAL_STATE);
   },
 
   setQuestionPhase: (phase): void => {
@@ -80,7 +95,10 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   setTeamScore: (score): void => {
     set((state) => ({
-      teamScores: [...state.teamScores.filter((existing) => existing.teamId !== score.teamId), score],
+      teamScores: [
+        ...state.teamScores.filter((existing) => existing.teamId !== score.teamId),
+        score,
+      ],
     }));
   },
 

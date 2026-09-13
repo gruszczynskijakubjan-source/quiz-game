@@ -11,7 +11,7 @@ import type { GameModeViewProps } from "../../game-mode-view-registry.js";
  */
 export function ClassicQuizPlayerView({ prompt }: GameModeViewProps): JSX.Element {
   const phase = useGameSessionStore((state) => state.currentQuestionPhase);
-  const localPlayerId = useGameSessionStore((state) => state.localPlayer?.playerId);
+  const localPlayerId = useGameSessionStore((state) => state.localIdentity?.playerId);
   const buzzerQueue = useGameSessionStore((state) => state.buzzerQueue);
   const socket = useRealtimeSocket();
 
