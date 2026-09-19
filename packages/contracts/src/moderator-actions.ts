@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { questionPhaseSchema } from "./game-events.js";
 import { classicQuizModeConfigSchema } from "./game-modes/classic-quiz.js";
+import { quizSchema } from "./quiz.js";
+import { themeSchema } from "./theme.js";
 
 /**
  * Client -> server payloads for the moderator/player actions during an
@@ -69,3 +71,18 @@ export const setPictureFullscreenPayloadSchema = z.object({
   enabled: z.boolean(),
 });
 export type SetPictureFullscreenPayload = z.infer<typeof setPictureFullscreenPayloadSchema>;
+
+/**
+ * Lets the moderator replace the session's quiz entirely, mid-game — not
+ * just switch between rounds already baked into the quiz uploaded at
+ * session creation (switchRoundPayloadSchema above), but load a different
+ * quiz file (a different game entirely, potentially a different mode)
+ * without losing the roster or scores, since neither is quiz-scoped either.
+ * `theme` is optional the same way createSessionPayloadSchema's is —
+ * omitting it keeps whatever theme the session already has.
+ */
+export const loadQuizPayloadSchema = z.object({
+  quiz: quizSchema,
+  theme: themeSchema.optional(),
+});
+export type LoadQuizPayload = z.infer<typeof loadQuizPayloadSchema>;

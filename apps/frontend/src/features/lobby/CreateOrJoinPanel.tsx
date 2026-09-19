@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import {
   classicQuizModeConfigSchema,
@@ -17,6 +17,7 @@ import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 import { importQuizFile } from "./import-quiz-file.js";
 import { createDemoPictureQuiz } from "./demo-picture-quiz.js";
+import { consumeJoinCodeFromUrl } from "../../app/join-link.js";
 
 const JOIN_CODE_MAX_LENGTH = 4;
 const MS_PER_SECOND = 1000;
@@ -51,6 +52,15 @@ export function CreateOrJoinPanel(): JSX.Element {
   const setActiveTheme = useGameSessionStore((state) => state.setActiveTheme);
   const setCustomQuiz = useGameSessionStore((state) => state.setCustomQuiz);
   const { t } = useTranslation();
+
+  useEffect(() => {
+    const codeFromLink = consumeJoinCodeFromUrl();
+
+    if (codeFromLink !== null) {
+      setMode("join");
+      setJoinCode(codeFromLink);
+    }
+  }, []);
 
   async function handleQuizFileSelected(file: File): Promise<void> {
     const result = await importQuizFile(file);

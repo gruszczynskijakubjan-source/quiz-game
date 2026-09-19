@@ -11,6 +11,7 @@ import type {
   GameEvent,
   JoinSessionPayload,
   JoinSessionResult,
+  LoadQuizPayload,
   LobbyEvent,
   OverrideScorePayload,
   RejoinSessionPayload,
@@ -92,6 +93,9 @@ function applyGameEvent(event: GameEvent): void {
     case "pictureFullscreenChanged":
       store.setPictureFullscreen(event.enabled);
       return;
+    case "themeChanged":
+      store.setActiveTheme(event.theme);
+      return;
   }
 }
 
@@ -111,6 +115,7 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("pictureRevealChanged", applyGameEvent);
   socket.on("roundChanged", applyGameEvent);
   socket.on("pictureFullscreenChanged", applyGameEvent);
+  socket.on("themeChanged", applyGameEvent);
 
   return socket;
 }
@@ -209,6 +214,10 @@ export function revealMore(socket: Socket): Promise<ActionResult<{ revealPercent
 
 export function switchRound(socket: Socket, payload: SwitchRoundPayload): Promise<ActionResult> {
   return emitAction(socket, "moderator.switchRound", payload);
+}
+
+export function loadQuiz(socket: Socket, payload: LoadQuizPayload): Promise<ActionResult> {
+  return emitAction(socket, "moderator.loadQuiz", payload);
 }
 
 export function setPictureFullscreen(

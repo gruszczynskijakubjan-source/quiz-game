@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { revealModeSchema, revealStyleSchema } from "./game-modes/guess-the-picture.js";
+import { themeSchema } from "./theme.js";
 
 const MAX_REVEAL_PERCENT = 100;
 
@@ -169,6 +170,19 @@ export const pictureFullscreenChangedEventSchema = z.object({
 });
 export type PictureFullscreenChangedEvent = z.infer<typeof pictureFullscreenChangedEventSchema>;
 
+/**
+ * Broadcast when moderator.loadQuiz swaps in a quiz with its own theme, so
+ * every client's colors/fonts/sounds stay in sync with the new quiz instead
+ * of keeping whatever theme the previous quiz shipped. Not broadcast when
+ * loadQuiz's theme is omitted, since nothing actually changed.
+ */
+export const themeChangedEventSchema = z.object({
+  type: z.literal("themeChanged"),
+  sessionCode: z.string().min(1),
+  theme: themeSchema,
+});
+export type ThemeChangedEvent = z.infer<typeof themeChangedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -181,5 +195,6 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   pictureRevealChangedEventSchema,
   roundChangedEventSchema,
   pictureFullscreenChangedEventSchema,
+  themeChangedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

@@ -615,4 +615,119 @@ describe("SessionGateway (integration)", () => {
 
     expect(result).toMatchObject({ ok: false, code: "NO_ACTIVE_QUESTION" });
   });
+
+  it("lets the moderator swap in an entirely different quiz mid-game, keeping the score already earned", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    // Play the built-in demo round first, so there's a score to protect.
+    await emitWithAck(hostSocket, "startGame");
+    await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+    const scoredBeforeLoad = waitForEvent(hostSocket, "playerScoreUpdated");
+    await emitWithAck(hostSocket, "moderator.resolveBuzz", {
+      playerId: joined.playerId,
+      outcome: "correct",
+    });
+    await scoredBeforeLoad;
+
+    const roundChanged = waitForEvent(hostSocket, "roundChanged");
+    const picturePresented = waitForEvent(hostSocket, "pictureQuestionPresented");
+    const loadResult = await emitWithAck(hostSocket, "moderator.loadQuiz", {
+      quiz: createPictureQuiz("moderator"),
+    });
+    expect(loadResult.ok).toBe(true);
+
+    const roundChangedEvent = await roundChanged;
+    expect(roundChangedEvent).toMatchObject({
+      type: "roundChanged",
+      roundIndex: 0,
+      totalRounds: 1,
+      gameModeId: GUESS_THE_PICTURE_GAME_MODE_ID,
+    });
+    const picturePresentedEvent = await picturePresented;
+    expect(picturePresentedEvent).toMatchObject({
+      type: "pictureQuestionPresented",
+      imageUrl: "https://example.com/picture.png",
+    });
+
+    const rejoined = await emitWithAck<RejoinSessionResult>(hostSocket, "rejoinSession", {
+      sessionCode: created.sessionCode,
+      playerId: created.playerId,
+    });
+    if (!rejoined.ok) throw new Error("rejoinSession failed");
+    expect(rejoined.playerScores.find((score) => score.playerId === joined.playerId)).toMatchObject(
+      { systemPoints: 2 },
+    );
+    expect(rejoined.totalRounds).toBe(1);
+  });
+
+  it("broadcasts themeChanged when the loaded quiz brings its own theme", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+
+    const themeChanged = waitForEvent(hostSocket, "themeChanged");
+    const loadResult = await emitWithAck(hostSocket, "moderator.loadQuiz", {
+      quiz: createPictureQuiz("moderator"),
+      theme: {
+        id: "neon-arcade",
+        displayName: "Neon Arcade",
+        colors: {
+          background: "#0e0716",
+          surface: "#140a20",
+          ink: "#f4e9ff",
+          inkMuted: "#9a7dc4",
+          accent: "#ff2fb0",
+          accentInk: "#140a20",
+        },
+        fonts: {
+          display: "'Press Start 2P', monospace",
+          body: "'Space Mono', monospace",
+          mono: "'Space Mono', monospace",
+        },
+        sounds: {},
+        buzzInAnimationId: "shake",
+        buttonPressAnimationId: "shake",
+      },
+    });
+    expect(loadResult.ok).toBe(true);
+
+    const themeChangedEvent = await themeChanged;
+    expect(themeChangedEvent).toMatchObject({ type: "themeChanged", theme: { id: "neon-arcade" } });
+  });
+
+  it("rejects a non-moderator trying to load a different quiz", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    await emitWithAck(hostSocket, "startGame");
+    const result = await emitWithAck(playerSocket, "moderator.loadQuiz", {
+      quiz: createPictureQuiz("moderator"),
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
+  });
 });

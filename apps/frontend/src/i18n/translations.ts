@@ -34,6 +34,7 @@ const translations = {
 
     "waitingRoom.sessionCode": "Session code",
     "waitingRoom.shareHint": "Share this code — players open the app and enter it to join.",
+    "waitingRoom.scanToJoin": "Or scan to join instantly",
     "waitingRoom.noTeam": "No team",
     "waitingRoom.nobodyHere": "Nobody here yet.",
     "waitingRoom.host": "host",
@@ -86,6 +87,8 @@ const translations = {
     "pictureHostView.fullscreenOff": "Exit fullscreen for players",
 
     "roundSwitcher.round": "Round",
+
+    "loadQuizControl.label": "Load a different quiz",
 
     "language.label": "Language",
 
@@ -181,6 +184,7 @@ const translations = {
 
     "waitingRoom.sessionCode": "Kod sesji",
     "waitingRoom.shareHint": "Udostępnij ten kod — gracze wpisują go, aby dołączyć.",
+    "waitingRoom.scanToJoin": "Lub zeskanuj, aby dołączyć od razu",
     "waitingRoom.noTeam": "Bez drużyny",
     "waitingRoom.nobodyHere": "Jeszcze nikogo tu nie ma.",
     "waitingRoom.host": "prowadzący",
@@ -233,6 +237,8 @@ const translations = {
     "pictureHostView.fullscreenOff": "Wyłącz pełny ekran dla graczy",
 
     "roundSwitcher.round": "Runda",
+
+    "loadQuizControl.label": "Wczytaj inny quiz",
 
     "language.label": "Język",
 

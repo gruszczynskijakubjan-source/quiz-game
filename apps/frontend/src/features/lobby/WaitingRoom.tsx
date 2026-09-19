@@ -9,6 +9,7 @@ import {
 } from "../../shared/realtime/realtime-client.js";
 import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context.js";
 import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
+import { JoinQrCode } from "../../shared/ui/JoinQrCode.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { TimerSettingsPanel } from "../../shared/ui/TimerSettingsPanel.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
@@ -65,6 +66,14 @@ export function WaitingRoom(): JSX.Element {
         <span className="text-muted" style={{ fontSize: "0.8rem" }}>
           {t("waitingRoom.shareHint")}
         </span>
+        {sessionCode !== null && (
+          <div style={{ display: "grid", gap: "0.3rem", justifyItems: "center" }}>
+            <JoinQrCode sessionCode={sessionCode} />
+            <span className="text-mono text-muted" style={{ fontSize: "0.65rem" }}>
+              {t("waitingRoom.scanToJoin")}
+            </span>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => void handleStartNewGame()}

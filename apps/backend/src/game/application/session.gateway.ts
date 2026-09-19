@@ -19,6 +19,7 @@ import {
   createSessionPayloadSchema,
   createTeamPayloadSchema,
   joinSessionPayloadSchema,
+  loadQuizPayloadSchema,
   overrideScorePayloadSchema,
   rejoinSessionPayloadSchema,
   resolveBuzzPayloadSchema,
@@ -43,6 +44,7 @@ import {
   type QuestionPhase,
   type RejoinedPictureQuestion,
   type RejoinedQuestion,
+  type LoadQuizPayload,
   type RejoinSessionPayload,
   type RejoinSessionResult,
   type ResolveBuzzPayload,
@@ -65,6 +67,7 @@ import type { PlayerScore } from "../domain/score-board.js";
 
 const BASE_POINT = 1;
 const FIRST_BUZZ_BONUS = 1;
+const FIRST_ROUND_INDEX = 0;
 
 class NotModeratorError extends Error {
   public readonly code: string = ERROR_CODES.UNAUTHORIZED_MODERATOR_ACTION;
@@ -601,26 +604,51 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         throw new InvalidRoundIndexError(payload.roundIndex);
       }
 
-      session.currentRoundIndex = payload.roundIndex;
-      session.roundCompleted = false;
-      this.setPictureFullscreen(session, false);
+      this.startRoundAtIndex(
+        session,
+        payload.roundIndex,
+        session.customQuiz.rounds.length,
+        targetRound.gameModeId,
+      );
 
-      this.broadcastGameEvent(session, {
-        type: "roundChanged",
-        sessionCode: session.sessionCode,
-        roundIndex: payload.roundIndex,
-        totalRounds: session.customQuiz.rounds.length,
-        gameModeId: targetRound.gameModeId,
-      });
+      return {};
+    });
+  }
 
-      if (this.isPictureRound(session)) {
-        const pictureView = this.pictureOrchestrator.startRound(session);
-        this.presentPictureQuestion(session, pictureView);
-      } else {
-        const view = this.roundOrchestrator.startRound(session);
-        this.broadcastQuestionPresented(session, view);
-        this.presentBuzzInPhase(session);
+  @SubscribeMessage("moderator.loadQuiz")
+  public handleLoadQuiz(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: LoadQuizPayload = loadQuizPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+      this.timeoutScheduler.cancel(session.sessionCode);
+
+      session.customQuiz = payload.quiz;
+
+      if (payload.theme !== undefined) {
+        session.theme = payload.theme;
+        this.broadcastGameEvent(session, {
+          type: "themeChanged",
+          sessionCode: session.sessionCode,
+          theme: payload.theme,
+        });
       }
+
+      const firstRound = payload.quiz.rounds[FIRST_ROUND_INDEX];
+
+      if (firstRound === undefined) {
+        throw new InvalidRoundIndexError(FIRST_ROUND_INDEX);
+      }
+
+      this.startRoundAtIndex(
+        session,
+        FIRST_ROUND_INDEX,
+        payload.quiz.rounds.length,
+        firstRound.gameModeId,
+      );
 
       return {};
     });
@@ -857,6 +885,42 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     });
 
     this.broadcastQuestionState(session);
+  }
+
+  /**
+   * Shared tail end of both moderator.switchRound and moderator.loadQuiz —
+   * "jump to a round" is the same operation whether the round comes from
+   * the quiz already on the session or one the moderator just swapped in:
+   * point currentRoundIndex at it, reset the per-round flags, broadcast
+   * roundChanged, then present its first question through whichever
+   * orchestrator the round's gameModeId calls for.
+   */
+  private startRoundAtIndex(
+    session: GameSession,
+    roundIndex: number,
+    totalRounds: number,
+    gameModeId: string,
+  ): void {
+    session.currentRoundIndex = roundIndex;
+    session.roundCompleted = false;
+    this.setPictureFullscreen(session, false);
+
+    this.broadcastGameEvent(session, {
+      type: "roundChanged",
+      sessionCode: session.sessionCode,
+      roundIndex,
+      totalRounds,
+      gameModeId,
+    });
+
+    if (this.isPictureRound(session)) {
+      const pictureView = this.pictureOrchestrator.startRound(session);
+      this.presentPictureQuestion(session, pictureView);
+    } else {
+      const view = this.roundOrchestrator.startRound(session);
+      this.broadcastQuestionPresented(session, view);
+      this.presentBuzzInPhase(session);
+    }
   }
 
   /** Single write path for pictureFullscreenEnabled so every caller (the moderator's toggle, and switchRound resetting it) broadcasts the same way. */
