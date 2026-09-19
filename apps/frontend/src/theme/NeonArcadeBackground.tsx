@@ -1,69 +1,101 @@
 import { useMemo } from "react";
 
 /**
- * An animated 80s-synthwave backdrop for the Neon Arcade theme: a grid of
- * pixel squares spanning the whole viewport, lighting up in a diagonal
- * sweep — like a Tron/digital-grid scan — above a scrolling perspective
- * grid "road" along the bottom. Rendered behind the whole page,
- * independent of whatever screen is showing. The same "custom in-code
- * theme" escape hatch MagicalEffectsOverlay.tsx uses for Wizarding
- * Academy: a flat Theme (colors/fonts/one animation id) can't express a
- * sweeping pixel field, so this theme gets one bolted on by id
+ * An animated 80s-synthwave backdrop for the Neon Arcade theme: two
+ * pixel-art boxers (drawn from box-shadow "sprite grids" — see
+ * FIGHTER_FRAME_A/B below, the classic CSS pixel-art trick of one shadow
+ * per pixel) throw punches forever in the side gutters, clear of the
+ * centered content card, above a scrolling perspective grid "road" along
+ * the bottom. Rendered behind the whole page, independent of whatever
+ * screen is showing. The same "custom
+ * in-code theme" escape hatch MagicalEffectsOverlay.tsx uses for
+ * Wizarding Academy: a flat Theme (colors/fonts/one animation id) can't
+ * express a fighting-sprite duel, so this theme gets one bolted on by id
  * (theme-provider.tsx) rather than widening the schema for every theme's
  * sake.
  *
- * Every cell shares one `neonArcadeWaveSweep` keyframes animation and
- * duration; the diagonal-sweep look comes entirely from giving each cell
- * a negative `animation-delay` proportional to its (col + row) — CSS
- * treats a negative delay as "already this far into the loop", so cells
- * further down the diagonal light up later without needing a separate
- * keyframes definition per cell.
+ * The punch/guard swap is two hand-drawn frames, not an eased transform —
+ * a `box-shadow` list can't interpolate smoothly between two differently
+ * shaped pixel sets anyway, so the keyframes below just hard-cut between
+ * them each half-cycle, which is exactly the "snap between frames" look
+ * real sprite animation has. The right-hand fighter is the same sprite
+ * mirrored (`scaleX(-1)`) and offset half a cycle out of phase, so when
+ * one throws a punch the other's guarding.
  */
 
 const GRID_CELL_PX = 48;
 const GRID_ROWS = 16;
 
-const WAVE_COLS = 22;
-const WAVE_ROWS = 13;
-const WAVE_CELL_PX = 3;
-const WAVE_STEP_SECONDS = 0.08;
-const WAVE_CYCLE_SECONDS = 4;
-const FULL_PERCENT = 100;
-const WAVE_COLOR_CHOICES = ["var(--theme-accent)", "var(--theme-ink)"] as const;
+const FIGHTER_UNIT_PX = 8;
+const FIGHTER_SKIN_COLOR = "var(--theme-ink)";
+const FIGHTER_BODY_COLOR = "var(--theme-accent)";
 
-interface WaveCell {
+interface SpritePixel {
   readonly col: number;
   readonly row: number;
-  readonly leftPercent: number;
-  readonly topPercent: number;
-  readonly delaySeconds: number;
   readonly color: string;
 }
 
-function useWaveCells(): WaveCell[] {
-  return useMemo(() => {
-    const cells: WaveCell[] = [];
+const FIGHTER_PALETTE: Record<string, string> = {
+  H: FIGHTER_SKIN_COLOR,
+  B: FIGHTER_BODY_COLOR,
+  A: FIGHTER_BODY_COLOR,
+  L: FIGHTER_BODY_COLOR,
+};
 
-    for (let row = 0; row < WAVE_ROWS; row += 1) {
-      for (let col = 0; col < WAVE_COLS; col += 1) {
-        cells.push({
-          col,
-          row,
-          leftPercent: (col / (WAVE_COLS - 1)) * FULL_PERCENT,
-          topPercent: (row / (WAVE_ROWS - 1)) * FULL_PERCENT,
-          delaySeconds: -((col + row) * WAVE_STEP_SECONDS),
-          color:
-            WAVE_COLOR_CHOICES[(col + row) % WAVE_COLOR_CHOICES.length] ?? "var(--theme-accent)",
-        });
-      }
-    }
+function spriteFromRows(rows: ReadonlyArray<string>): SpritePixel[] {
+  return rows.flatMap((rowText, row) =>
+    Array.from(rowText).flatMap((symbol, col) => {
+      const color = FIGHTER_PALETTE[symbol];
+      return color === undefined ? [] : [{ col, row, color }];
+    }),
+  );
+}
 
-    return cells;
-  }, []);
+/** Guard stance — both arms in, facing right. */
+const FIGHTER_FRAME_A: ReadonlyArray<SpritePixel> = spriteFromRows([
+  "..HH....",
+  "..HH....",
+  ".BBBB...",
+  "ABBBBB..",
+  "ABBBBB..",
+  ".BBBB...",
+  ".BBBB...",
+  ".LL.LL..",
+  ".LL.LL..",
+]);
+
+/** Punch stance — lead arm extends past the body toward the opponent. */
+const FIGHTER_FRAME_B: ReadonlyArray<SpritePixel> = spriteFromRows([
+  "..HH....",
+  "..HH....",
+  ".BBBB...",
+  ".BBBBBAA",
+  "ABBBBB..",
+  ".BBBB...",
+  ".BBBB...",
+  ".LL.LL..",
+  ".LL.LL..",
+]);
+
+function boxShadowFor(sprite: ReadonlyArray<SpritePixel>): string {
+  return sprite
+    .map(
+      (pixel) =>
+        `${pixel.col * FIGHTER_UNIT_PX}px ${pixel.row * FIGHTER_UNIT_PX}px 0 0 ${pixel.color}`,
+    )
+    .join(", ");
+}
+
+function useFighterBoxShadows(): { readonly frameA: string; readonly frameB: string } {
+  return useMemo(
+    () => ({ frameA: boxShadowFor(FIGHTER_FRAME_A), frameB: boxShadowFor(FIGHTER_FRAME_B) }),
+    [],
+  );
 }
 
 export function NeonArcadeBackground(): JSX.Element {
-  const waveCells = useWaveCells();
+  const { frameA, frameB } = useFighterBoxShadows();
 
   return (
     <div
@@ -83,29 +115,37 @@ export function NeonArcadeBackground(): JSX.Element {
           from { background-position-y: 0; }
           to { background-position-y: ${GRID_CELL_PX}px; }
         }
-        @keyframes neonArcadeWaveSweep {
-          0% { opacity: 0; }
-          4% { opacity: 1; }
-          11% { opacity: 0; }
-          100% { opacity: 0; }
+        @keyframes neonArcadeFighterLeft {
+          0%, 49% { box-shadow: ${frameA}; }
+          50%, 100% { box-shadow: ${frameB}; }
+        }
+        @keyframes neonArcadeFighterRight {
+          0%, 49% { box-shadow: ${frameB}; }
+          50%, 100% { box-shadow: ${frameA}; }
         }
       `}</style>
 
-      {waveCells.map((cell) => (
-        <div
-          key={`${cell.col}-${cell.row}`}
-          style={{
-            position: "absolute",
-            left: `${cell.leftPercent}%`,
-            top: `${cell.topPercent}%`,
-            width: WAVE_CELL_PX,
-            height: WAVE_CELL_PX,
-            background: cell.color,
-            animation: `neonArcadeWaveSweep ${WAVE_CYCLE_SECONDS}s steps(1, jump-none) infinite`,
-            animationDelay: `${cell.delaySeconds}s`,
-          }}
-        />
-      ))}
+      <div
+        style={{
+          position: "absolute",
+          left: "4%",
+          top: "62%",
+          width: FIGHTER_UNIT_PX,
+          height: FIGHTER_UNIT_PX,
+          animation: "neonArcadeFighterLeft 1.2s steps(1) infinite",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          right: "4%",
+          top: "62%",
+          width: FIGHTER_UNIT_PX,
+          height: FIGHTER_UNIT_PX,
+          transform: "scaleX(-1)",
+          animation: "neonArcadeFighterRight 1.2s steps(1) infinite",
+        }}
+      />
 
       <div
         style={{
