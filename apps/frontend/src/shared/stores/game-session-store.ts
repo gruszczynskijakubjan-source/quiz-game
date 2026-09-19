@@ -139,6 +139,8 @@ interface GameSessionState {
   /** Whether the moderator currently has the scoreboard broadcast to every player's screen — mode-agnostic, unlike pictureFullscreen. */
   readonly scoreboardBroadcastVisible: boolean;
   readonly familiadaQuestion: FamiliadaQuestion | null;
+  /** The full board's real text/points, sent only to the moderator's own socket (familiadaAnswerKeyRevealedEvent) — never present for a player. */
+  readonly familiadaAnswerKey: ReadonlyArray<FamiliadaBoardSlot> | null;
 
   setLocalIdentity: (sessionCode: string, identity: LocalIdentity) => void;
   applyLobbyState: (lobby: LobbyState) => void;
@@ -162,6 +164,7 @@ interface GameSessionState {
   setScoreboardBroadcastVisible: (visible: boolean) => void;
   setFamiliadaQuestionPresented: (event: FamiliadaQuestionPresentedEvent) => void;
   setFamiliadaBoardChanged: (event: FamiliadaBoardChangedEvent) => void;
+  setFamiliadaAnswerKeyRevealed: (answers: ReadonlyArray<FamiliadaBoardSlot>) => void;
   hydrateFromRejoin: (result: RejoinSessionResult) => void;
 }
 
@@ -189,6 +192,7 @@ const INITIAL_STATE = {
   totalRounds: 1,
   scoreboardBroadcastVisible: false,
   familiadaQuestion: null,
+  familiadaAnswerKey: null,
 } as const;
 
 export const useGameSessionStore = create<GameSessionState>((set) => ({
@@ -383,6 +387,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
       phaseDeadlineEpochMs: null,
       buzzerQueue: [],
       roundCompleted: false,
+      familiadaAnswerKey: null,
     });
   },
 
@@ -399,6 +404,10 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               isStealPhase: event.isStealPhase,
             },
     }));
+  },
+
+  setFamiliadaAnswerKeyRevealed: (answers): void => {
+    set({ familiadaAnswerKey: answers });
   },
 
   hydrateFromRejoin: (result): void => {
@@ -468,6 +477,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               controllingPlayerId: result.currentFamiliadaQuestion.controllingPlayerId,
               isStealPhase: result.currentFamiliadaQuestion.isStealPhase,
             },
+      familiadaAnswerKey: result.currentFamiliadaQuestion?.moderatorAnswerKey ?? null,
       pictureRevealPercent: result.currentPictureQuestion?.revealPercent ?? 0,
       currentQuestionPhase:
         result.currentQuestion?.phase ??

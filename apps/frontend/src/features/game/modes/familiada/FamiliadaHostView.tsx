@@ -28,6 +28,7 @@ import { FamiliadaBoard } from "./FamiliadaBoard.js";
  */
 export function FamiliadaHostView(): JSX.Element {
   const question = useGameSessionStore((state) => state.familiadaQuestion);
+  const answerKey = useGameSessionStore((state) => state.familiadaAnswerKey);
   const phase = useGameSessionStore((state) => state.currentQuestionPhase);
   const buzzerQueue = useGameSessionStore((state) => state.buzzerQueue);
   const players = useGameSessionStore((state) => state.players);
@@ -125,6 +126,13 @@ export function FamiliadaHostView(): JSX.Element {
   const canControl = hasControl && !question.isStealPhase && phase === "moderatorResolution";
   const canClose = phase === "buzzInPhase" || phase === "moderatorResolution";
 
+  function answerLabelFor(index: number): string {
+    const answer = answerKey?.find((slot) => slot.index === index);
+    return answer === undefined
+      ? `${index + 1}`
+      : `${index + 1}. ${answer.text} (${answer.points})`;
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -196,7 +204,7 @@ export function FamiliadaHostView(): JSX.Element {
                     onClick={() => void handleFaceoffResolve(index)}
                     disabled={isBusy}
                   >
-                    {index + 1}
+                    {answerLabelFor(index)}
                   </PrimaryButton>
                 ))}
                 <button
@@ -228,7 +236,7 @@ export function FamiliadaHostView(): JSX.Element {
           <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
             {hiddenIndices.map((index) => (
               <PrimaryButton key={index} onClick={() => void handleReveal(index)} disabled={isBusy}>
-                {index + 1}
+                {answerLabelFor(index)}
               </PrimaryButton>
             ))}
             <button
@@ -275,7 +283,7 @@ export function FamiliadaHostView(): JSX.Element {
           <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
             {hiddenIndices.map((index) => (
               <PrimaryButton key={index} onClick={() => void handleSteal(index)} disabled={isBusy}>
-                {index + 1}
+                {answerLabelFor(index)}
               </PrimaryButton>
             ))}
             <button

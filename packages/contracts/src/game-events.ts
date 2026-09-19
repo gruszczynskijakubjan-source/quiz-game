@@ -262,6 +262,20 @@ export const familiadaBoardChangedEventSchema = z.object({
 });
 export type FamiliadaBoardChangedEvent = z.infer<typeof familiadaBoardChangedEventSchema>;
 
+/**
+ * Sent only to the moderator's own socket (never broadcast to the room),
+ * right after familiadaQuestionPresented — the moderator has to judge
+ * spoken answers against the board, so unlike every other game-mode event
+ * this one deliberately carries content the other clients must not see.
+ */
+export const familiadaAnswerKeyRevealedEventSchema = z.object({
+  type: z.literal("familiadaAnswerKeyRevealed"),
+  sessionCode: z.string().min(1),
+  questionId: z.string().min(1),
+  answers: z.array(familiadaBoardSlotSchema),
+});
+export type FamiliadaAnswerKeyRevealedEvent = z.infer<typeof familiadaAnswerKeyRevealedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -279,5 +293,6 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   scoreboardVisibilityChangedEventSchema,
   familiadaQuestionPresentedEventSchema,
   familiadaBoardChangedEventSchema,
+  familiadaAnswerKeyRevealedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

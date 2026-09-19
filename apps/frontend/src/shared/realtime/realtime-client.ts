@@ -118,6 +118,9 @@ function applyGameEvent(event: GameEvent): void {
     case "familiadaBoardChanged":
       store.setFamiliadaBoardChanged(event);
       return;
+    case "familiadaAnswerKeyRevealed":
+      store.setFamiliadaAnswerKeyRevealed(event.answers);
+      return;
   }
 }
 
@@ -142,6 +145,7 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("scoreboardVisibilityChanged", applyGameEvent);
   socket.on("familiadaQuestionPresented", applyGameEvent);
   socket.on("familiadaBoardChanged", applyGameEvent);
+  socket.on("familiadaAnswerKeyRevealed", applyGameEvent);
 
   return socket;
 }

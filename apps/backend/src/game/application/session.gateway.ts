@@ -260,7 +260,11 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         ? this.buildRejoinedPictureQuestion(session, buzzerQueueSnapshot)
         : null;
       const currentFamiliadaQuestion = isFamiliada
-        ? this.buildRejoinedFamiliadaQuestion(session, buzzerQueueSnapshot)
+        ? this.buildRejoinedFamiliadaQuestion(
+            session,
+            buzzerQueueSnapshot,
+            player.role === "moderator",
+          )
         : null;
 
       const lobby = session.lobby.toLobbyState(session.sessionCode);
@@ -1131,6 +1135,19 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
 
     this.presentFamiliadaBuzzInPhase(session);
     this.broadcastFamiliadaBoardChanged(session);
+    this.sendFamiliadaAnswerKeyToModerator(session, view.questionId);
+  }
+
+  /** See familiadaAnswerKeyRevealedEventSchema's doc comment — emitted only to the moderator room, never broadcastGameEvent's whole-room room. */
+  private sendFamiliadaAnswerKeyToModerator(session: GameSession, questionId: string): void {
+    const answers = this.familiadaOrchestrator.fullAnswerKey(session);
+
+    this.server.to(session.moderatorRoomName).emit("familiadaAnswerKeyRevealed", {
+      type: "familiadaAnswerKeyRevealed",
+      sessionCode: session.sessionCode,
+      questionId,
+      answers: [...answers],
+    });
   }
 
   private presentFamiliadaBuzzInPhase(session: GameSession): void {
@@ -1155,6 +1172,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
   private buildRejoinedFamiliadaQuestion(
     session: GameSession,
     buzzerQueueSnapshot: ReturnType<SessionGateway["buzzerQueueSnapshot"]>,
+    isModerator: boolean,
   ): RejoinedFamiliadaQuestion | null {
     const view = this.familiadaOrchestrator.currentQuestionView(session);
 
@@ -1180,6 +1198,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       strikes: board.strikes,
       controllingPlayerId: board.controllingPlayerId,
       isStealPhase: board.isStealPhase,
+      moderatorAnswerKey: isModerator ? this.familiadaOrchestrator.fullAnswerKey(session) : null,
     };
   }
 
@@ -1344,6 +1363,9 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     socket.data.playerDisplayName = playerDisplayName;
 
     void socket.join(session.realtimeRoomName);
+    if (session.lobby.isModerator(playerId)) {
+      void socket.join(session.moderatorRoomName);
+    }
     session.connectedPlayerCount += 1;
     session.recordActivity(Date.now());
   }

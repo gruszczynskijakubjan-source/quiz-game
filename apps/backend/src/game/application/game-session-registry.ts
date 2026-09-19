@@ -105,6 +105,11 @@ export class GameSession {
     return `session:${this.sessionCode}`;
   }
 
+  /** A room only the moderator's own socket joins — for events (like familiada's answer key) the rest of the room must never see. */
+  public get moderatorRoomName(): string {
+    return `session:${this.sessionCode}:moderator`;
+  }
+
   public get activeQuestion(): Question | null {
     if (this.activeRound === null || this.activeQuestionIndex === NO_ACTIVE_QUESTION_INDEX) {
       return null;

@@ -130,6 +130,16 @@ export class FamiliadaOrchestratorService {
   }
 
   /**
+   * Every slot on the board, revealed or not — for the moderator's eyes
+   * only, since they have to judge a player's spoken answer against the
+   * full board rather than guessing from the bare number a player sees.
+   */
+  public fullAnswerKey(session: GameSession): ReadonlyArray<FamiliadaBoardSlot> {
+    const answerKey = this.answerKeyFor(session.activeQuestion?.answerKey);
+    return answerKey.answers.map((_unused, index) => this.slotFor(answerKey, index));
+  }
+
+  /**
    * Judges the player who won the initial buzz-in. A correct guess reveals
    * that slot and hands them control (no points awarded yet — see class
    * doc); a wrong guess reopens the buzzer for everyone else without

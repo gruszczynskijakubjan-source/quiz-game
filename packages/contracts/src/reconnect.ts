@@ -67,6 +67,8 @@ export interface RejoinedFamiliadaQuestion {
   readonly strikes: number;
   readonly controllingPlayerId: string | null;
   readonly isStealPhase: boolean;
+  /** Only populated for the rejoining player when they're the moderator — see familiadaAnswerKeyRevealedEvent. */
+  readonly moderatorAnswerKey: ReadonlyArray<FamiliadaBoardSlot> | null;
 }
 
 export interface RejoinedPlayerScore {
