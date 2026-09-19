@@ -1,63 +1,89 @@
 import { useMemo } from "react";
 
 /**
- * An animated 80s-synthwave backdrop for the Neon Arcade theme — hard-
- * edged pixel dots strobing across the whole viewport (8-bit sprite dust,
- * not soft glowing stars) over a scrolling perspective grid along the
- * bottom, rendered behind the whole page independent of whatever screen
- * is showing. The same "custom in-code theme" escape hatch
- * MagicalEffectsOverlay.tsx uses for Wizarding Academy: a flat Theme
- * (colors/fonts/one animation id) can't express a scrolling grid or a
- * pixel field, so this theme gets one bolted on by id (theme-provider.tsx)
- * rather than widening the schema for every theme's sake. Every animation
- * here uses a `steps()` timing function rather than easing, so motion
- * snaps between frames like a low-res sprite instead of smoothly
- * interpolating — the actual "pixel art" part of the brief.
+ * An animated 80s-synthwave backdrop for the Neon Arcade theme: a pixel-
+ * art car (drawn from a box-shadow "sprite grid" — see CAR_SPRITE below)
+ * drives forever across the upper part of the page, above a scrolling
+ * perspective grid "road" along the bottom. Rendered behind the whole
+ * page, independent of whatever screen is showing. The same "custom
+ * in-code theme" escape hatch MagicalEffectsOverlay.tsx uses for
+ * Wizarding Academy: a flat Theme (colors/fonts/one animation id) can't
+ * express a driving sprite, so this theme gets one bolted on by id
+ * (theme-provider.tsx) rather than widening the schema for every theme's
+ * sake. The car's wheel-bob uses a `steps()` timing function rather than
+ * easing, so it snaps between frames like a low-res sprite instead of
+ * smoothly interpolating; the car's horizontal drive stays linear, since
+ * a car crossing the screen reads better as continuous motion even with
+ * a blocky sprite.
  */
 
 const GRID_CELL_PX = 48;
 const GRID_ROWS = 16;
 
-const PIXEL_COUNT = 70;
-const PIXEL_MIN_SIZE_PX = 2;
-const PIXEL_SIZE_STEPS = 3;
-const PIXEL_MIN_DURATION_SECONDS = 0.6;
-const PIXEL_DURATION_STEPS = 5;
-const PIXEL_DURATION_STEP_SECONDS = 0.3;
-const PIXEL_MAX_DELAY_SECONDS = 3;
-const FULL_PERCENT = 100;
-const PIXEL_COLOR_CHOICES = ["var(--theme-accent)", "var(--theme-ink)"] as const;
+// --- Pixel-art car sprite -------------------------------------------------
+// A synthwave car silhouette drawn as a grid of "big pixels" via a single
+// element's box-shadow list (one shadow per pixel) — the standard CSS
+// pixel-art trick, and the only way to get crisp, hard-edged sprite art
+// without a spritesheet image asset. It drives along the grid "road"
+// below, looping forever.
 
-interface Pixel {
-  readonly id: number;
-  readonly leftPercent: number;
-  readonly topPercent: number;
-  readonly sizePx: number;
-  readonly durationSeconds: number;
-  readonly delaySeconds: number;
+const CAR_UNIT_PX = 4;
+const CAR_BODY_COLOR = "var(--theme-accent)";
+const CAR_WINDOW_COLOR = "var(--theme-ink)";
+const CAR_WHEEL_COLOR = "#050505";
+const CAR_LIGHT_COLOR = "#fff7cc";
+
+interface SpritePixel {
+  readonly col: number;
+  readonly row: number;
   readonly color: string;
 }
 
-function usePixels(): Pixel[] {
+const CAR_SPRITE_PALETTE: Record<string, string> = {
+  B: CAR_BODY_COLOR,
+  W: CAR_WINDOW_COLOR,
+  T: CAR_WHEEL_COLOR,
+  L: CAR_LIGHT_COLOR,
+};
+
+/**
+ * A synthwave car, drawn as ASCII art — one character per pixel, blank
+ * (`.`) for transparent — so the sprite's shape is visible directly in
+ * source instead of a list of numeric column ranges. Nose points right
+ * (the car's lights sit at the row's far end), matching the left-to-right
+ * drive direction it animates in below.
+ */
+const CAR_SPRITE_ROWS: ReadonlyArray<string> = [
+  "....................",
+  "........BBBBB......",
+  "......BBBWWWBBB....",
+  "..BBBBBBBBBBBBBBBB..",
+  ".LBBBBBBBBBBBBBBBBL.",
+  ".BBBBBBBBBBBBBBBBBB.",
+  "..BBBBBBBBBBBBBBBB..",
+  "...TT..........TT...",
+  "...TT..........TT...",
+];
+
+const CAR_SPRITE: ReadonlyArray<SpritePixel> = CAR_SPRITE_ROWS.flatMap((rowText, row) =>
+  Array.from(rowText).flatMap((symbol, col) => {
+    const color = CAR_SPRITE_PALETTE[symbol];
+    return color === undefined ? [] : [{ col, row, color }];
+  }),
+);
+
+function useCarBoxShadow(): string {
   return useMemo(
     () =>
-      Array.from({ length: PIXEL_COUNT }, (_unused, id) => ({
-        id,
-        leftPercent: Math.random() * FULL_PERCENT,
-        topPercent: Math.random() * FULL_PERCENT,
-        sizePx: PIXEL_MIN_SIZE_PX + Math.floor(Math.random() * PIXEL_SIZE_STEPS),
-        durationSeconds:
-          PIXEL_MIN_DURATION_SECONDS +
-          Math.floor(Math.random() * PIXEL_DURATION_STEPS) * PIXEL_DURATION_STEP_SECONDS,
-        delaySeconds: Math.random() * PIXEL_MAX_DELAY_SECONDS,
-        color: PIXEL_COLOR_CHOICES[id % PIXEL_COLOR_CHOICES.length] ?? "var(--theme-accent)",
-      })),
+      CAR_SPRITE.map(
+        (pixel) => `${pixel.col * CAR_UNIT_PX}px ${pixel.row * CAR_UNIT_PX}px 0 0 ${pixel.color}`,
+      ).join(", "),
     [],
   );
 }
 
 export function NeonArcadeBackground(): JSX.Element {
-  const pixels = usePixels();
+  const carBoxShadow = useCarBoxShadow();
 
   return (
     <div
@@ -77,27 +103,35 @@ export function NeonArcadeBackground(): JSX.Element {
           from { background-position-y: 0; }
           to { background-position-y: ${GRID_CELL_PX}px; }
         }
-        @keyframes neonArcadePixelBlink {
-          0%, 49% { opacity: 1; }
-          50%, 100% { opacity: 0; }
+        @keyframes neonArcadeCarDrive {
+          from { transform: translateX(-20vw); }
+          to { transform: translateX(120vw); }
+        }
+        @keyframes neonArcadeCarBob {
+          0%, 49% { transform: translateY(0); }
+          50%, 100% { transform: translateY(-${CAR_UNIT_PX}px); }
         }
       `}</style>
 
-      {pixels.map((pixel) => (
+      <div
+        style={{
+          position: "absolute",
+          top: "22%",
+          left: 0,
+          width: CAR_UNIT_PX,
+          height: CAR_UNIT_PX,
+          animation: "neonArcadeCarDrive 9s linear infinite",
+        }}
+      >
         <div
-          key={pixel.id}
           style={{
-            position: "absolute",
-            left: `${pixel.leftPercent}%`,
-            top: `${pixel.topPercent}%`,
-            width: pixel.sizePx,
-            height: pixel.sizePx,
-            background: pixel.color,
-            animation: `neonArcadePixelBlink ${pixel.durationSeconds}s steps(1, jump-none) infinite`,
-            animationDelay: `${pixel.delaySeconds}s`,
+            width: CAR_UNIT_PX,
+            height: CAR_UNIT_PX,
+            boxShadow: carBoxShadow,
+            animation: "neonArcadeCarBob 0.5s steps(1, jump-none) infinite",
           }}
         />
-      ))}
+      </div>
 
       <div
         style={{
