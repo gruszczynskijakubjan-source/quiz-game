@@ -6,6 +6,7 @@ import { connectRealtimeClient, rejoinSession } from "../shared/realtime/realtim
 import { useGameSessionStore } from "../shared/stores/game-session-store.js";
 import { clearSessionIdentity, loadSessionIdentity } from "../shared/stores/session-persistence.js";
 import { AudioProvider } from "../shared/audio/audio-context.js";
+import { useResolvedThemeSounds } from "../theme/use-resolved-theme-sounds.js";
 import { BuzzSoundEffect } from "../shared/audio/BuzzSoundEffect.js";
 import { ScoreCelebrationEffect } from "../shared/ui/ScoreCelebrationEffect.js";
 import { MuteToggle } from "../shared/ui/MuteToggle.js";
@@ -44,6 +45,7 @@ function AppShell(): JSX.Element {
   const sessionStatus = useGameSessionStore((state) => state.sessionStatus);
   const localIdentity = useGameSessionStore((state) => state.localIdentity);
   const activeTheme = useGameSessionStore((state) => state.activeTheme);
+  const resolvedThemeSounds = useResolvedThemeSounds(activeTheme);
   const sessionCode = useGameSessionStore((state) => state.sessionCode);
   const { t } = useTranslation();
 
@@ -89,7 +91,7 @@ function AppShell(): JSX.Element {
 
   return (
     <ThemeProvider theme={activeTheme}>
-      <AudioProvider sounds={activeTheme.sounds}>
+      <AudioProvider sounds={resolvedThemeSounds}>
         <RealtimeSocketProvider socket={socket}>
           <BuzzSoundEffect />
           <ScoreCelebrationEffect />
