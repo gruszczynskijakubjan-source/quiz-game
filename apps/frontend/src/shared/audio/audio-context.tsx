@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import type { ThemeSoundTokens } from "@quiz-game/contracts";
 import { ThemeAudioPlayer, type AudioPlayer } from "./audio-player.js";
+import { loadMutePreference } from "./mute-preference.js";
 
 const AudioPlayerContext = createContext<AudioPlayer | null>(null);
 
@@ -23,6 +24,7 @@ export function AudioProvider({
 
   if (playerRef.current === null) {
     playerRef.current = new ThemeAudioPlayer(sounds, themeId);
+    playerRef.current.setMuted(loadMutePreference());
   }
 
   useEffect(() => {

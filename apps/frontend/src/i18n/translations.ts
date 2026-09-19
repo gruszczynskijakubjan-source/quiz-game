@@ -99,6 +99,9 @@ const translations = {
 
     "loadQuizControl.label": "Load a different quiz",
 
+    "audio.mute": "Mute",
+    "audio.unmute": "Unmute",
+
     "language.label": "Language",
 
     "creator.title": "Quiz creator",
@@ -257,6 +260,9 @@ const translations = {
     "roundSwitcher.round": "Runda",
 
     "loadQuizControl.label": "Wczytaj inny quiz",
+
+    "audio.mute": "Wycisz",
+    "audio.unmute": "Włącz dźwięk",
 
     "language.label": "Język",
 

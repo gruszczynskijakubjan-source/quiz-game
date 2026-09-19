@@ -7,6 +7,7 @@ import { useGameSessionStore } from "../shared/stores/game-session-store.js";
 import { clearSessionIdentity, loadSessionIdentity } from "../shared/stores/session-persistence.js";
 import { AudioProvider } from "../shared/audio/audio-context.js";
 import { BuzzSoundEffect } from "../shared/audio/BuzzSoundEffect.js";
+import { MuteToggle } from "../shared/ui/MuteToggle.js";
 import { LobbyScreen } from "../features/lobby/LobbyScreen.js";
 import { GameScreen } from "../features/game/GameScreen.js";
 import { QuizCreatorScreen } from "../features/creator/QuizCreatorScreen.js";
@@ -112,6 +113,7 @@ function AppShell(): JSX.Element {
               onClick={() => setScreen("creator")}
             />
             {sessionCode !== null && <SessionCodeBadge sessionCode={sessionCode} />}
+            <MuteToggle />
             <LanguageSwitcher />
           </nav>
 
