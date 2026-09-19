@@ -1,89 +1,69 @@
 import { useMemo } from "react";
 
 /**
- * An animated 80s-synthwave backdrop for the Neon Arcade theme: a pixel-
- * art car (drawn from a box-shadow "sprite grid" — see CAR_SPRITE below)
- * drives forever across the upper part of the page, above a scrolling
- * perspective grid "road" along the bottom. Rendered behind the whole
- * page, independent of whatever screen is showing. The same "custom
- * in-code theme" escape hatch MagicalEffectsOverlay.tsx uses for
- * Wizarding Academy: a flat Theme (colors/fonts/one animation id) can't
- * express a driving sprite, so this theme gets one bolted on by id
+ * An animated 80s-synthwave backdrop for the Neon Arcade theme: a grid of
+ * pixel squares spanning the whole viewport, lighting up in a diagonal
+ * sweep — like a Tron/digital-grid scan — above a scrolling perspective
+ * grid "road" along the bottom. Rendered behind the whole page,
+ * independent of whatever screen is showing. The same "custom in-code
+ * theme" escape hatch MagicalEffectsOverlay.tsx uses for Wizarding
+ * Academy: a flat Theme (colors/fonts/one animation id) can't express a
+ * sweeping pixel field, so this theme gets one bolted on by id
  * (theme-provider.tsx) rather than widening the schema for every theme's
- * sake. The car's wheel-bob uses a `steps()` timing function rather than
- * easing, so it snaps between frames like a low-res sprite instead of
- * smoothly interpolating; the car's horizontal drive stays linear, since
- * a car crossing the screen reads better as continuous motion even with
- * a blocky sprite.
+ * sake.
+ *
+ * Every cell shares one `neonArcadeWaveSweep` keyframes animation and
+ * duration; the diagonal-sweep look comes entirely from giving each cell
+ * a negative `animation-delay` proportional to its (col + row) — CSS
+ * treats a negative delay as "already this far into the loop", so cells
+ * further down the diagonal light up later without needing a separate
+ * keyframes definition per cell.
  */
 
 const GRID_CELL_PX = 48;
 const GRID_ROWS = 16;
 
-// --- Pixel-art car sprite -------------------------------------------------
-// A synthwave car silhouette drawn as a grid of "big pixels" via a single
-// element's box-shadow list (one shadow per pixel) — the standard CSS
-// pixel-art trick, and the only way to get crisp, hard-edged sprite art
-// without a spritesheet image asset. It drives along the grid "road"
-// below, looping forever.
+const WAVE_COLS = 22;
+const WAVE_ROWS = 13;
+const WAVE_CELL_PX = 3;
+const WAVE_STEP_SECONDS = 0.08;
+const WAVE_CYCLE_SECONDS = 4;
+const FULL_PERCENT = 100;
+const WAVE_COLOR_CHOICES = ["var(--theme-accent)", "var(--theme-ink)"] as const;
 
-const CAR_UNIT_PX = 4;
-const CAR_BODY_COLOR = "var(--theme-accent)";
-const CAR_WINDOW_COLOR = "var(--theme-ink)";
-const CAR_WHEEL_COLOR = "#050505";
-const CAR_LIGHT_COLOR = "#fff7cc";
-
-interface SpritePixel {
+interface WaveCell {
   readonly col: number;
   readonly row: number;
+  readonly leftPercent: number;
+  readonly topPercent: number;
+  readonly delaySeconds: number;
   readonly color: string;
 }
 
-const CAR_SPRITE_PALETTE: Record<string, string> = {
-  B: CAR_BODY_COLOR,
-  W: CAR_WINDOW_COLOR,
-  T: CAR_WHEEL_COLOR,
-  L: CAR_LIGHT_COLOR,
-};
+function useWaveCells(): WaveCell[] {
+  return useMemo(() => {
+    const cells: WaveCell[] = [];
 
-/**
- * A synthwave car, drawn as ASCII art — one character per pixel, blank
- * (`.`) for transparent — so the sprite's shape is visible directly in
- * source instead of a list of numeric column ranges. Nose points right
- * (the car's lights sit at the row's far end), matching the left-to-right
- * drive direction it animates in below.
- */
-const CAR_SPRITE_ROWS: ReadonlyArray<string> = [
-  "....................",
-  "........BBBBB......",
-  "......BBBWWWBBB....",
-  "..BBBBBBBBBBBBBBBB..",
-  ".LBBBBBBBBBBBBBBBBL.",
-  ".BBBBBBBBBBBBBBBBBB.",
-  "..BBBBBBBBBBBBBBBB..",
-  "...TT..........TT...",
-  "...TT..........TT...",
-];
+    for (let row = 0; row < WAVE_ROWS; row += 1) {
+      for (let col = 0; col < WAVE_COLS; col += 1) {
+        cells.push({
+          col,
+          row,
+          leftPercent: (col / (WAVE_COLS - 1)) * FULL_PERCENT,
+          topPercent: (row / (WAVE_ROWS - 1)) * FULL_PERCENT,
+          delaySeconds: -((col + row) * WAVE_STEP_SECONDS),
+          color:
+            WAVE_COLOR_CHOICES[(col + row) % WAVE_COLOR_CHOICES.length] ?? "var(--theme-accent)",
+        });
+      }
+    }
 
-const CAR_SPRITE: ReadonlyArray<SpritePixel> = CAR_SPRITE_ROWS.flatMap((rowText, row) =>
-  Array.from(rowText).flatMap((symbol, col) => {
-    const color = CAR_SPRITE_PALETTE[symbol];
-    return color === undefined ? [] : [{ col, row, color }];
-  }),
-);
-
-function useCarBoxShadow(): string {
-  return useMemo(
-    () =>
-      CAR_SPRITE.map(
-        (pixel) => `${pixel.col * CAR_UNIT_PX}px ${pixel.row * CAR_UNIT_PX}px 0 0 ${pixel.color}`,
-      ).join(", "),
-    [],
-  );
+    return cells;
+  }, []);
 }
 
 export function NeonArcadeBackground(): JSX.Element {
-  const carBoxShadow = useCarBoxShadow();
+  const waveCells = useWaveCells();
 
   return (
     <div
@@ -103,35 +83,29 @@ export function NeonArcadeBackground(): JSX.Element {
           from { background-position-y: 0; }
           to { background-position-y: ${GRID_CELL_PX}px; }
         }
-        @keyframes neonArcadeCarDrive {
-          from { transform: translateX(-20vw); }
-          to { transform: translateX(120vw); }
-        }
-        @keyframes neonArcadeCarBob {
-          0%, 49% { transform: translateY(0); }
-          50%, 100% { transform: translateY(-${CAR_UNIT_PX}px); }
+        @keyframes neonArcadeWaveSweep {
+          0% { opacity: 0; }
+          4% { opacity: 1; }
+          11% { opacity: 0; }
+          100% { opacity: 0; }
         }
       `}</style>
 
-      <div
-        style={{
-          position: "absolute",
-          top: "22%",
-          left: 0,
-          width: CAR_UNIT_PX,
-          height: CAR_UNIT_PX,
-          animation: "neonArcadeCarDrive 9s linear infinite",
-        }}
-      >
+      {waveCells.map((cell) => (
         <div
+          key={`${cell.col}-${cell.row}`}
           style={{
-            width: CAR_UNIT_PX,
-            height: CAR_UNIT_PX,
-            boxShadow: carBoxShadow,
-            animation: "neonArcadeCarBob 0.5s steps(1, jump-none) infinite",
+            position: "absolute",
+            left: `${cell.leftPercent}%`,
+            top: `${cell.topPercent}%`,
+            width: WAVE_CELL_PX,
+            height: WAVE_CELL_PX,
+            background: cell.color,
+            animation: `neonArcadeWaveSweep ${WAVE_CYCLE_SECONDS}s steps(1, jump-none) infinite`,
+            animationDelay: `${cell.delaySeconds}s`,
           }}
         />
-      </div>
+      ))}
 
       <div
         style={{
