@@ -1,9 +1,9 @@
 /**
  * An animated 80s-synthwave backdrop for the Neon Arcade theme: a striped
  * gradient sun setting behind a two-layer city skyline, a glowing horizon,
- * and a pixel-art car parked on a long scrolling perspective grid "road".
- * Rendered behind the whole page, independent of whatever screen is
- * showing. The same "custom in-code theme" escape hatch
+ * and a pixel-art car hopping lanes on a long scrolling perspective grid
+ * "road". Rendered behind the whole page, independent of whatever screen
+ * is showing. The same "custom in-code theme" escape hatch
  * MagicalEffectsOverlay.tsx uses for Wizarding Academy: a flat Theme
  * (colors/fonts/one animation id) can't express a skyline or a sprite, so
  * this theme gets one bolted on by id (theme-provider.tsx) rather than
@@ -19,10 +19,38 @@
 // --- Road ----------------------------------------------------------------
 
 const GRID_CELL_PX = 48;
-const GRID_PERSPECTIVE_PX = 620;
-const GRID_ROTATE_DEG = 77;
-/** The road's height, and so where the horizon sits — everything skyline-side is anchored to the same number. */
-const GRID_HEIGHT_PERCENT = 64;
+const GRID_ROTATE_DEG = 62;
+/**
+ * The road is a plane rotated back about its bottom edge, so a point `d`
+ * up the plane lands `d·cos(θ)·P / (P + d·sin(θ))` above that edge. What
+ * matters for the scene is that the plane's *far edge* lands exactly on
+ * the horizon — otherwise the grid stops short and leaves a dead band
+ * between the road and the city. These three constants are solved
+ * together for that: with θ = 62° and the plane 300% of the viewport
+ * tall, a perspective of 98vh puts the far edge at 38% of the viewport,
+ * which is where HORIZON_FROM_BOTTOM_PERCENT (and so the skyline) sits.
+ * The perspective is in `vh` rather than `px` so that stays true at any
+ * viewport height — a px perspective pins the convergence to an absolute
+ * distance while the skyline stays a percentage, and they drift apart.
+ */
+const GRID_PERSPECTIVE_VH = 98;
+const HORIZON_FROM_BOTTOM_PERCENT = 38;
+const GRID_PLANE_HEIGHT_PERCENT = 300;
+const GRID_SCROLL_SECONDS = 1.4;
+/**
+ * Deliberately no mask and no blurred "bloom" copy of this plane: at 300%
+ * of the viewport the element is thousands of pixels tall, and both a
+ * mask-image and a filter on something that big made the browser drop the
+ * near half of the grid entirely (the far end still drew, the rows
+ * closest to the viewer vanished). The far edge doesn't need a fade
+ * anyway — the horizon line, haze and skyline all sit on top of it.
+ */
+const ROAD_LINE_OPACITY = 0.9;
+
+// --- Scene ---------------------------------------------------------------
+
+/** How far the whole scene is dimmed toward the background color, so page text stays readable over it. */
+const SCENE_VEIL_OPACITY = 0.38;
 
 // --- Skyline -------------------------------------------------------------
 
@@ -71,13 +99,10 @@ const NEAR_BUILDINGS: ReadonlyArray<Building> = [
   { leftPercent: 95, widthPx: 30, heightPx: 104 },
 ];
 
-/** How far the whole scene is dimmed toward the background color, so page text stays readable over it. */
-const SCENE_VEIL_OPACITY = 0.55;
-
 const FAR_BUILDING_COLOR = "var(--theme-surface)";
 const NEAR_BUILDING_COLOR = "var(--theme-background)";
-const FAR_WINDOW_OPACITY = 0.3;
-const NEAR_WINDOW_OPACITY = 0.5;
+const FAR_WINDOW_OPACITY = 0.45;
+const NEAR_WINDOW_OPACITY = 0.7;
 const ANTENNA_WIDTH_PX = 2;
 const BEACON_SIZE_PX = 4;
 
@@ -97,6 +122,7 @@ const CAR_TRIM_COLOR = "var(--theme-accent-ink)";
 const CAR_GLASS_COLOR = "var(--theme-ink)";
 const CAR_LIGHT_COLOR = "#ff5c3a";
 const CAR_WHEEL_COLOR = "#050505";
+const CAR_LANE_SECONDS = 11;
 
 const CAR_PALETTE: Record<string, string> = {
   R: CAR_BODY_COLOR,
@@ -154,6 +180,24 @@ function taillightStyle(col: number): React.CSSProperties {
   };
 }
 
+function roadStyle(): React.CSSProperties {
+  return {
+    position: "absolute",
+    left: "-60%",
+    right: "-60%",
+    bottom: 0,
+    height: `${GRID_PLANE_HEIGHT_PERCENT}%`,
+    backgroundImage:
+      "linear-gradient(var(--theme-accent) 1px, transparent 1px), linear-gradient(90deg, var(--theme-accent) 1px, transparent 1px)",
+    backgroundSize: `${GRID_CELL_PX}px ${GRID_CELL_PX}px`,
+    backgroundRepeat: "repeat",
+    transform: `perspective(${GRID_PERSPECTIVE_VH}vh) rotateX(${GRID_ROTATE_DEG}deg)`,
+    transformOrigin: "bottom center",
+    opacity: ROAD_LINE_OPACITY,
+    animation: `neonArcadeGridScroll ${GRID_SCROLL_SECONDS}s linear infinite`,
+  };
+}
+
 export function NeonArcadeBackground(): JSX.Element {
   return (
     <div
@@ -173,12 +217,19 @@ export function NeonArcadeBackground(): JSX.Element {
           to { background-position-y: ${GRID_CELL_PX}px; }
         }
         @keyframes neonArcadeTaillight {
-          0%, 100% { box-shadow: 0 0 10px 2px ${CAR_LIGHT_COLOR}; }
-          50% { box-shadow: 0 0 18px 5px ${CAR_LIGHT_COLOR}; }
+          0%, 100% { box-shadow: 0 0 12px 3px ${CAR_LIGHT_COLOR}; }
+          50% { box-shadow: 0 0 22px 6px ${CAR_LIGHT_COLOR}; }
         }
         @keyframes neonArcadeBeacon {
           0%, 60% { opacity: 1; }
           70%, 100% { opacity: 0.1; }
+        }
+        @keyframes neonArcadeCarLane {
+          0%, 20% { left: 16%; }
+          25%, 45% { left: 42%; }
+          50%, 70% { left: 84%; }
+          75%, 95% { left: 42%; }
+          100% { left: 16%; }
         }
       `}</style>
 
@@ -187,7 +238,7 @@ export function NeonArcadeBackground(): JSX.Element {
         style={{
           position: "absolute",
           left: "50%",
-          bottom: `${GRID_HEIGHT_PERCENT}%`,
+          bottom: `${HORIZON_FROM_BOTTOM_PERCENT}%`,
           width: "36vmin",
           height: "36vmin",
           borderRadius: "50%",
@@ -195,6 +246,7 @@ export function NeonArcadeBackground(): JSX.Element {
           transform: "translate(-50%, 22%)",
           background:
             "linear-gradient(180deg, var(--theme-accent) 0%, var(--theme-accent) 35%, var(--theme-ink-muted) 100%)",
+          boxShadow: "0 0 90px 18px var(--theme-accent)",
         }}
       >
         <div
@@ -210,18 +262,18 @@ export function NeonArcadeBackground(): JSX.Element {
         />
       </div>
 
-      {/* Horizon haze behind the skyline — what the buildings silhouette against. */}
+      {/* Horizon haze behind the skyline — what the buildings silhouette against, and what the road's far end fades into. */}
       <div
         style={{
           position: "absolute",
           left: 0,
           right: 0,
-          bottom: `${GRID_HEIGHT_PERCENT}%`,
-          height: "22vmin",
-          transform: "translateY(35%)",
+          bottom: `${HORIZON_FROM_BOTTOM_PERCENT}%`,
+          height: "26vmin",
+          transform: "translateY(38%)",
           background:
-            "radial-gradient(ellipse 55% 100% at 50% 100%, var(--theme-accent) 0%, transparent 72%)",
-          opacity: 0.35,
+            "radial-gradient(ellipse 60% 100% at 50% 100%, var(--theme-accent) 0%, transparent 72%)",
+          opacity: 0.5,
         }}
       />
 
@@ -238,52 +290,41 @@ export function NeonArcadeBackground(): JSX.Element {
         opacity={1}
       />
 
+      {/* The road. */}
+      <div style={roadStyle()} />
+
       {/* The horizon line itself — a hard, glowing edge where the road meets the city. */}
       <div
         style={{
           position: "absolute",
           left: 0,
           right: 0,
-          bottom: `${GRID_HEIGHT_PERCENT}%`,
-          height: 2,
-          background: "var(--theme-accent)",
-          boxShadow: "0 0 16px 3px var(--theme-accent)",
+          bottom: `${HORIZON_FROM_BOTTOM_PERCENT}%`,
+          height: 3,
+          background: "var(--theme-ink)",
+          boxShadow: "0 0 26px 7px var(--theme-accent)",
         }}
       />
 
-      {/* The road: long, scrolling toward the viewer, fading out into the horizon. */}
+      {/* The car, facing away from the viewer, hopping between lanes rather than sliding — period-correct sprite movement. */}
       <div
         style={{
           position: "absolute",
-          left: "-60%",
-          right: "-60%",
-          bottom: 0,
-          height: `${GRID_HEIGHT_PERCENT}%`,
-          backgroundImage:
-            "linear-gradient(var(--theme-accent) 1px, transparent 1px), linear-gradient(90deg, var(--theme-accent) 1px, transparent 1px)",
-          backgroundSize: `${GRID_CELL_PX}px ${GRID_CELL_PX}px`,
-          backgroundRepeat: "repeat",
-          transform: `perspective(${GRID_PERSPECTIVE_PX}px) rotateX(${GRID_ROTATE_DEG}deg)`,
-          transformOrigin: "bottom center",
-          opacity: 0.55,
-          WebkitMaskImage: "linear-gradient(180deg, transparent 0%, black 14%, black 100%)",
-          maskImage: "linear-gradient(180deg, transparent 0%, black 14%, black 100%)",
-          animation: "neonArcadeGridScroll 1.4s linear infinite",
-        }}
-      />
-
-      {/* The car, facing away from the viewer — parked off-centre, in the gutter the page's own centred content leaves empty. */}
-      <div
-        style={{
-          position: "absolute",
-          left: "16%",
           bottom: "11%",
           width: CAR_COLS * CAR_UNIT_PX,
           height: CAR_ROWS * CAR_UNIT_PX,
           transform: "translateX(-50%)",
+          animation: `neonArcadeCarLane ${CAR_LANE_SECONDS}s steps(1) infinite`,
         }}
       >
-        <div style={{ width: CAR_UNIT_PX, height: CAR_UNIT_PX, boxShadow: CAR_BOX_SHADOW }} />
+        <div
+          style={{
+            width: CAR_UNIT_PX,
+            height: CAR_UNIT_PX,
+            boxShadow: CAR_BOX_SHADOW,
+            filter: "drop-shadow(0 0 7px var(--theme-accent))",
+          }}
+        />
         <div style={taillightStyle(TAILLIGHT_LEFT_COL)} />
         <div style={taillightStyle(TAILLIGHT_RIGHT_COL)} />
         <div
@@ -295,7 +336,7 @@ export function NeonArcadeBackground(): JSX.Element {
             height: CAR_UNIT_PX,
             background:
               "radial-gradient(ellipse at center, var(--theme-accent) 0%, transparent 70%)",
-            opacity: 0.4,
+            opacity: 0.55,
             filter: "blur(3px)",
           }}
         />
@@ -341,7 +382,7 @@ function SkylineLayer({
         position: "absolute",
         left: 0,
         right: 0,
-        bottom: `${GRID_HEIGHT_PERCENT}%`,
+        bottom: `${HORIZON_FROM_BOTTOM_PERCENT}%`,
         height: "40vmin",
         opacity,
       }}
@@ -388,7 +429,7 @@ function SkylineLayer({
                   height: BEACON_SIZE_PX,
                   marginLeft: -BEACON_SIZE_PX,
                   background: "var(--theme-accent)",
-                  boxShadow: "0 0 8px 2px var(--theme-accent)",
+                  boxShadow: "0 0 10px 3px var(--theme-accent)",
                   animation: "neonArcadeBeacon 2.2s steps(1) infinite",
                 }}
               />
