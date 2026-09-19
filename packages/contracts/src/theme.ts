@@ -35,6 +35,14 @@ export const themeSoundTokensSchema = z.object({
   correctAnswer: z.string().url().optional(),
   wrongAnswer: z.string().url().optional(),
   /**
+   * Played on every button press (apps/frontend/src/shared/ui/PressFlourish.tsx)
+   * alongside that button's theme.buttonPressAnimationId flourish. Optional
+   * like every other event cue — when unset, ThemeAudioPlayer synthesizes a
+   * short click via the Web Audio API instead of staying silent, so presses
+   * always have some audible feedback even before a creator uploads one.
+   */
+  buttonPress: z.string().url().optional(),
+  /**
    * A looping background track for the whole session — the one sound
    * token that isn't a one-shot event cue, so the Audio Player treats it
    * differently (loop, lower volume, started once unlocked rather than

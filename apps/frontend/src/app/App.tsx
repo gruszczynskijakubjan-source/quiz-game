@@ -83,7 +83,7 @@ function AppShell(): JSX.Element {
 
   return (
     <ThemeProvider theme={activeTheme}>
-      <AudioProvider sounds={activeTheme.sounds}>
+      <AudioProvider sounds={activeTheme.sounds} themeId={activeTheme.id}>
         <RealtimeSocketProvider socket={socket}>
           <BuzzSoundEffect />
           <nav

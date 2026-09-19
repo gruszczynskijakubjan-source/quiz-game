@@ -21,16 +21,73 @@ class FakeAudio {
   public pause(): void {}
 }
 
+/** Stubs the global AudioContext to test playSynthesizedClick's oscillator/gain wiring without a real audio device. */
+class FakeOscillator {
+  public type = "sine";
+  public readonly frequency = { value: 0 };
+  public readonly startCalls: number[] = [];
+  public readonly stopCalls: number[] = [];
+
+  public connect(): void {}
+
+  public start(when: number): void {
+    this.startCalls.push(when);
+  }
+
+  public stop(when: number): void {
+    this.stopCalls.push(when);
+  }
+}
+
+class FakeGainNode {
+  public readonly gain = {
+    setValueAtTime: vi.fn(),
+    exponentialRampToValueAtTime: vi.fn(),
+  };
+
+  public connect(): void {}
+}
+
+class FakeAudioContext {
+  public readonly currentTime = 0;
+  public readonly createdOscillators: FakeOscillator[] = [];
+
+  public createOscillator(): FakeOscillator {
+    const oscillator = new FakeOscillator();
+    this.createdOscillators.push(oscillator);
+    return oscillator;
+  }
+
+  public createGain(): FakeGainNode {
+    return new FakeGainNode();
+  }
+
+  public get destination(): Record<string, never> {
+    return {};
+  }
+}
+
 let constructedAudios: FakeAudio[] = [];
+let constructedAudioContexts: FakeAudioContext[] = [];
 
 beforeEach(() => {
   constructedAudios = [];
+  constructedAudioContexts = [];
   vi.stubGlobal(
     "Audio",
     class extends FakeAudio {
       public constructor(src?: string) {
         super(src);
         constructedAudios.push(this);
+      }
+    },
+  );
+  vi.stubGlobal(
+    "AudioContext",
+    class extends FakeAudioContext {
+      public constructor() {
+        super();
+        constructedAudioContexts.push(this);
       }
     },
   );
@@ -170,5 +227,60 @@ describe("ThemeAudioPlayer", () => {
     expect(constructedAudios.some((audio) => audio.src === "https://example.com/loop.mp3")).toBe(
       false,
     );
+  });
+
+  it("plays the configured URL for buttonPress instead of synthesizing a click", () => {
+    const player = new ThemeAudioPlayer({ buttonPress: "https://example.com/click.mp3" });
+
+    player.play("buttonPress");
+
+    const played = constructedAudios.find((audio) => audio.src === "https://example.com/click.mp3");
+    expect(played?.playCalls).toHaveLength(1);
+    expect(constructedAudioContexts).toHaveLength(0);
+  });
+
+  it("synthesizes a single-note click for a default-styled theme with no buttonPress URL", () => {
+    const player = new ThemeAudioPlayer({});
+
+    player.play("buttonPress");
+
+    expect(constructedAudioContexts).toHaveLength(1);
+    expect(constructedAudioContexts[0]?.createdOscillators).toHaveLength(1);
+  });
+
+  it("synthesizes a two-note chime for the Wizarding Academy theme with no buttonPress URL", () => {
+    const player = new ThemeAudioPlayer({}, "wizarding-academy");
+
+    player.play("buttonPress");
+
+    expect(constructedAudioContexts).toHaveLength(1);
+    expect(constructedAudioContexts[0]?.createdOscillators).toHaveLength(2);
+  });
+
+  it("reuses the same AudioContext across repeated synthesized clicks", () => {
+    const player = new ThemeAudioPlayer({});
+
+    player.play("buttonPress");
+    player.play("buttonPress");
+
+    expect(constructedAudioContexts).toHaveLength(1);
+  });
+
+  it("does not synthesize a click while muted", () => {
+    const player = new ThemeAudioPlayer({});
+    player.setMuted(true);
+
+    player.play("buttonPress");
+
+    expect(constructedAudioContexts).toHaveLength(0);
+  });
+
+  it("switches click style when setThemeId changes the theme", () => {
+    const player = new ThemeAudioPlayer({});
+    player.setThemeId("wizarding-academy");
+
+    player.play("buttonPress");
+
+    expect(constructedAudioContexts[0]?.createdOscillators).toHaveLength(2);
   });
 });

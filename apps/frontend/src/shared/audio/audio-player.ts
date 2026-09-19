@@ -1,8 +1,17 @@
-import type { ThemeSoundTokens } from "@quiz-game/contracts";
+import { WIZARDING_ACADEMY_THEME_ID, type ThemeSoundTokens } from "@quiz-game/contracts";
 
 export type SoundEventName = keyof ThemeSoundTokens;
 
 const BACKGROUND_MUSIC_VOLUME = 0.35;
+
+const CLICK_GAIN = 0.18;
+const CLICK_FADE_FLOOR_GAIN = 0.0001;
+const CLICK_DURATION_SECONDS = 0.09;
+const CLICK_FREQUENCY_HZ = 720;
+const MAGIC_CLICK_FIRST_NOTE_HZ = 880;
+const MAGIC_CLICK_SECOND_NOTE_HZ = 1320;
+const MAGIC_CLICK_NOTE_FREQUENCIES_HZ = [MAGIC_CLICK_FIRST_NOTE_HZ, MAGIC_CLICK_SECOND_NOTE_HZ];
+const MAGIC_CLICK_NOTE_GAP_SECONDS = 0.09;
 
 /**
  * The audio strategy for "in case someone turns something on": browsers
@@ -39,10 +48,17 @@ export interface AudioPlayer {
 export class ThemeAudioPlayer implements AudioPlayer {
   private readonly audioElementsByUrl = new Map<string, HTMLAudioElement>();
   private backgroundElement: HTMLAudioElement | null = null;
+  private audioContext: AudioContext | null = null;
   private hasUnlocked = false;
   private muted = false;
+  private isMagicClickStyle: boolean;
 
-  public constructor(private sounds: ThemeSoundTokens) {}
+  public constructor(
+    private sounds: ThemeSoundTokens,
+    themeId?: string,
+  ) {
+    this.isMagicClickStyle = themeId === WIZARDING_ACADEMY_THEME_ID;
+  }
 
   public updateSounds(sounds: ThemeSoundTokens): void {
     const backgroundChanged = sounds.background !== this.sounds.background;
@@ -57,6 +73,10 @@ export class ThemeAudioPlayer implements AudioPlayer {
     if (this.hasUnlocked) {
       this.playBackgroundLoop();
     }
+  }
+
+  public setThemeId(themeId: string): void {
+    this.isMagicClickStyle = themeId === WIZARDING_ACADEMY_THEME_ID;
   }
 
   public unlock(): void {
@@ -88,6 +108,10 @@ export class ThemeAudioPlayer implements AudioPlayer {
     const url = this.sounds[eventName];
 
     if (url === undefined) {
+      if (eventName === "buttonPress") {
+        this.playSynthesizedClick();
+      }
+
       return;
     }
 
@@ -131,6 +155,57 @@ export class ThemeAudioPlayer implements AudioPlayer {
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  /**
+   * The out-of-the-box "button press" sound: no theme ships one bundled
+   * (copyright — see wizarding-academy.ts's doc comment), so rather than
+   * staying silent until a creator uploads one, every press gets a tiny
+   * synthesized tone via the Web Audio API — a plain click normally, a
+   * two-note chime for the magic theme, matching its "magicBurst" press
+   * animation.
+   */
+  private playSynthesizedClick(): void {
+    const context = this.ensureAudioContext();
+
+    if (context === null) {
+      return;
+    }
+
+    const frequencies = this.isMagicClickStyle
+      ? MAGIC_CLICK_NOTE_FREQUENCIES_HZ
+      : [CLICK_FREQUENCY_HZ];
+
+    frequencies.forEach((frequencyHz, noteIndex) => {
+      const startTime = context.currentTime + noteIndex * MAGIC_CLICK_NOTE_GAP_SECONDS;
+      const oscillator = context.createOscillator();
+      const gainNode = context.createGain();
+
+      oscillator.type = this.isMagicClickStyle ? "triangle" : "square";
+      oscillator.frequency.value = frequencyHz;
+      gainNode.gain.setValueAtTime(CLICK_GAIN, startTime);
+      gainNode.gain.exponentialRampToValueAtTime(
+        CLICK_FADE_FLOOR_GAIN,
+        startTime + CLICK_DURATION_SECONDS,
+      );
+
+      oscillator.connect(gainNode);
+      gainNode.connect(context.destination);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + CLICK_DURATION_SECONDS);
+    });
+  }
+
+  private ensureAudioContext(): AudioContext | null {
+    if (typeof AudioContext === "undefined") {
+      return null;
+    }
+
+    if (this.audioContext === null) {
+      this.audioContext = new AudioContext();
+    }
+
+    return this.audioContext;
   }
 
   private elementFor(url: string): HTMLAudioElement {

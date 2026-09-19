@@ -9,6 +9,9 @@ const BYTES_PER_KILOBYTE = 1024;
 const MAX_BACKGROUND_MUSIC_MEGABYTES = 8;
 const MAX_BACKGROUND_MUSIC_BYTES =
   MAX_BACKGROUND_MUSIC_MEGABYTES * BYTES_PER_KILOBYTE * BYTES_PER_KILOBYTE;
+const MAX_BUTTON_PRESS_SOUND_MEGABYTES = 1;
+const MAX_BUTTON_PRESS_SOUND_BYTES =
+  MAX_BUTTON_PRESS_SOUND_MEGABYTES * BYTES_PER_KILOBYTE * BYTES_PER_KILOBYTE;
 
 /**
  * The simplified, no-code theme authoring surface required by
@@ -52,6 +55,7 @@ export function ThemeEditorForm({
 }): JSX.Element {
   const { t } = useTranslation();
   const [backgroundMusicError, setBackgroundMusicError] = useState<string | null>(null);
+  const [buttonPressSoundError, setButtonPressSoundError] = useState<string | null>(null);
 
   function updateDisplayName(displayName: string): void {
     onChange({ ...theme, displayName });
@@ -100,6 +104,28 @@ export function ThemeEditorForm({
     setBackgroundMusicError(null);
     const nextSounds = { ...theme.sounds };
     delete nextSounds.background;
+    onChange({ ...theme, sounds: nextSounds });
+  }
+
+  async function updateButtonPressSound(file: File): Promise<void> {
+    if (file.size > MAX_BUTTON_PRESS_SOUND_BYTES) {
+      setButtonPressSoundError(t("themeEditor.buttonPressSoundTooLarge"));
+      return;
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setButtonPressSoundError(null);
+      onChange({ ...theme, sounds: { ...theme.sounds, buttonPress: dataUrl } });
+    } catch {
+      setButtonPressSoundError(t("themeEditor.buttonPressSoundReadError"));
+    }
+  }
+
+  function removeButtonPressSound(): void {
+    setButtonPressSoundError(null);
+    const nextSounds = { ...theme.sounds };
+    delete nextSounds.buttonPress;
     onChange({ ...theme, sounds: nextSounds });
   }
 
@@ -222,6 +248,49 @@ export function ThemeEditorForm({
             </option>
           ))}
         </select>
+      </fieldset>
+
+      <fieldset style={fieldsetStyle}>
+        <legend className="text-mono" style={{ fontSize: "0.75rem" }}>
+          {t("themeEditor.buttonPressSound")}
+        </legend>
+        <div style={{ display: "grid", gap: "0.6rem" }}>
+          <p className="text-muted" style={{ fontSize: "0.75rem", margin: 0 }}>
+            {t("themeEditor.buttonPressSoundHint")}
+          </p>
+          <label style={{ display: "grid", gap: "0.35rem" }}>
+            <span style={{ fontSize: "0.8rem" }}>{t("themeEditor.buttonPressSoundUpload")}</span>
+            <input
+              type="file"
+              accept="audio/mpeg,.mp3"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+
+                if (file !== undefined) {
+                  void updateButtonPressSound(file);
+                }
+
+                event.target.value = "";
+              }}
+            />
+          </label>
+
+          {theme.sounds.buttonPress !== undefined && (
+            <div style={{ display: "grid", gap: "0.5rem" }}>
+              <span style={{ fontSize: "0.8rem" }}>{t("themeEditor.buttonPressSoundLoaded")}</span>
+              <audio controls src={theme.sounds.buttonPress} style={{ width: "100%" }} />
+              <button type="button" onClick={removeButtonPressSound} style={inputStyle}>
+                {t("themeEditor.buttonPressSoundRemove")}
+              </button>
+            </div>
+          )}
+
+          {buttonPressSoundError !== null && (
+            <p role="alert" style={{ fontSize: "0.8rem", color: "var(--theme-accent)" }}>
+              {buttonPressSoundError}
+            </p>
+          )}
+        </div>
       </fieldset>
 
       <fieldset style={fieldsetStyle}>
