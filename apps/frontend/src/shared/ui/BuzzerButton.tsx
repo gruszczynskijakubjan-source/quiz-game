@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { PressFlourish, usePressFlourish } from "./PressFlourish.js";
 
 /**
  * Part of the Shared UI Kit (docs/18-frontend-component-architecture.md §1).
@@ -29,15 +30,24 @@ export function BuzzerButton({
   readonly disabled: boolean;
   readonly onBuzz: () => void;
 }): JSX.Element {
+  const { isActive, trigger } = usePressFlourish();
+
+  function handleClick(): void {
+    trigger();
+    onBuzz();
+  }
+
   return (
     <motion.button
       type="button"
-      onClick={onBuzz}
+      onClick={handleClick}
       disabled={disabled}
       whileTap={{ scale: 0.94 }}
       animate={disabled ? false : PULSE_ANIMATION}
       transition={PULSE_TRANSITION}
       style={{
+        position: "relative",
+        overflow: "hidden",
         width: "12rem",
         height: "12rem",
         borderRadius: "50%",
@@ -51,6 +61,7 @@ export function BuzzerButton({
       }}
     >
       {label}
+      <PressFlourish active={isActive} />
     </motion.button>
   );
 }

@@ -19,4 +19,5 @@ export const chronicleTheme: Theme = {
   },
   sounds: {},
   buzzInAnimationId: "glow",
+  buttonPressAnimationId: "glow",
 };

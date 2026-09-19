@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import type { ReactNode } from "react";
+import { PressFlourish, usePressFlourish } from "./PressFlourish.js";
 
 export function PrimaryButton({
   children,
@@ -12,13 +13,22 @@ export function PrimaryButton({
   readonly disabled?: boolean;
   readonly type?: "button" | "submit";
 }): JSX.Element {
+  const { isActive, trigger } = usePressFlourish();
+
+  function handleClick(): void {
+    trigger();
+    onClick?.();
+  }
+
   return (
     <motion.button
       type={type}
-      onClick={onClick}
+      onClick={handleClick}
       disabled={disabled}
       whileTap={{ scale: 0.97 }}
       style={{
+        position: "relative",
+        overflow: "hidden",
         padding: "0.7rem 1.4rem",
         borderRadius: "8px",
         border: "none",
@@ -30,6 +40,7 @@ export function PrimaryButton({
       }}
     >
       {children}
+      <PressFlourish active={isActive} />
     </motion.button>
   );
 }

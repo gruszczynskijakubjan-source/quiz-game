@@ -19,4 +19,5 @@ export const championsLeagueTheme: Theme = {
   },
   sounds: {},
   buzzInAnimationId: "pulse",
+  buttonPressAnimationId: "pulse",
 };

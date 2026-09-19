@@ -58,6 +58,14 @@ export type ThemeSoundTokens = z.infer<typeof themeSoundTokensSchema>;
  */
 export const DEFAULT_BUZZ_IN_ANIMATION_ID = "pulse" as const;
 
+/**
+ * Same registry, same fallback contract as buzzInAnimationId above — this
+ * one names the preset a button plays once, on press, rather than one that
+ * loops while an indicator is mounted (Buzzer/PrimaryButton wire it up via
+ * apps/frontend/src/shared/ui/PressFlourish.tsx).
+ */
+export const DEFAULT_BUTTON_PRESS_ANIMATION_ID = "pulse" as const;
+
 export const themeSchema = z.object({
   id: z.string().min(1),
   displayName: z.string().min(1),
@@ -66,6 +74,7 @@ export const themeSchema = z.object({
   sounds: themeSoundTokensSchema.default({}),
   backgroundImageUrl: z.string().url().optional(),
   buzzInAnimationId: z.string().min(1).default(DEFAULT_BUZZ_IN_ANIMATION_ID),
+  buttonPressAnimationId: z.string().min(1).default(DEFAULT_BUTTON_PRESS_ANIMATION_ID),
 });
 export type Theme = z.infer<typeof themeSchema>;
 

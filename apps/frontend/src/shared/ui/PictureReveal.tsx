@@ -1,5 +1,7 @@
 import { useMemo } from "react";
-import type { RevealStyle } from "@quiz-game/contracts";
+import { motion } from "framer-motion";
+import { WIZARDING_ACADEMY_THEME_ID, type RevealStyle } from "@quiz-game/contracts";
+import { useActiveTheme } from "../../theme/theme-provider.js";
 import { seededShuffle } from "./seeded-shuffle.js";
 
 const MAX_PERCENT = 100;
@@ -10,6 +12,12 @@ const MIN_OPACITY = 0.55;
 const MOSAIC_COLUMNS = 10;
 const MOSAIC_ROWS = 7;
 const MOSAIC_TILE_COUNT = MOSAIC_COLUMNS * MOSAIC_ROWS;
+
+const MAGIC_HAZE_MAX_OPACITY = 0.4;
+const MAGIC_HAZE_PULSE_SCALE = 1.06;
+const MAGIC_HAZE_PULSE_DURATION_SECONDS = 2.2;
+const MAGIC_TILE_POP_SCALE = 1.18;
+const MAGIC_TILE_GLOW_DURATION_SECONDS = 0.55;
 
 /**
  * Renders the "guess-the-picture" image at its current reveal progress
@@ -37,6 +45,8 @@ export function PictureReveal({
   readonly revealSeed?: string;
 }): JSX.Element {
   const clampedPercent = Math.min(MAX_PERCENT, Math.max(0, revealPercent));
+  const theme = useActiveTheme();
+  const isMagical = theme.id === WIZARDING_ACADEMY_THEME_ID;
 
   return (
     <div
@@ -58,13 +68,45 @@ export function PictureReveal({
           width: "100%",
           height: "100%",
           objectFit: "cover",
+          transition: "filter 0.4s ease-out, opacity 0.4s ease-out",
           ...(revealStyle === "blur" ? blurStyle(clampedPercent) : {}),
         }}
       />
+      {revealStyle === "blur" && isMagical && <MagicRevealHaze revealPercent={clampedPercent} />}
       {revealStyle === "mosaic" && (
-        <MosaicOverlay revealPercent={clampedPercent} seed={revealSeed ?? imageUrl} />
+        <MosaicOverlay
+          revealPercent={clampedPercent}
+          seed={revealSeed ?? imageUrl}
+          isMagical={isMagical}
+        />
       )}
     </div>
+  );
+}
+
+/**
+ * The Wizarding Academy theme's take on the "blur" reveal — a slowly
+ * pulsing golden haze layered over the image, fading out in step with the
+ * blur itself so the picture seems to burn through a magical mist rather
+ * than simply come into focus.
+ */
+function MagicRevealHaze({ revealPercent }: { readonly revealPercent: number }): JSX.Element {
+  const hazeOpacity = MAGIC_HAZE_MAX_OPACITY * (1 - revealPercent / MAX_PERCENT);
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      animate={{ scale: [1, MAGIC_HAZE_PULSE_SCALE, 1] }}
+      transition={{ duration: MAGIC_HAZE_PULSE_DURATION_SECONDS, repeat: Infinity }}
+      style={{
+        position: "absolute",
+        inset: 0,
+        opacity: hazeOpacity,
+        background: "radial-gradient(circle, var(--theme-accent) 0%, transparent 70%)",
+        transition: "opacity 0.4s ease-out",
+        pointerEvents: "none",
+      }}
+    />
   );
 }
 
@@ -78,9 +120,11 @@ function blurStyle(clampedPercent: number): { filter: string; opacity: number } 
 function MosaicOverlay({
   revealPercent,
   seed,
+  isMagical,
 }: {
   readonly revealPercent: number;
   readonly seed: string;
+  readonly isMagical: boolean;
 }): JSX.Element {
   const tileRevealOrder = useMemo(() => seededShuffle(seed, MOSAIC_TILE_COUNT), [seed]);
   const revealedTileCount = Math.round((revealPercent / MAX_PERCENT) * MOSAIC_TILE_COUNT);
@@ -99,16 +143,41 @@ function MosaicOverlay({
         gridTemplateRows: `repeat(${MOSAIC_ROWS}, 1fr)`,
       }}
     >
-      {Array.from({ length: MOSAIC_TILE_COUNT }, (_unused, tileIndex) => (
-        <div
-          key={tileIndex}
-          style={{
-            background: "var(--theme-surface)",
-            opacity: revealedTileIndices.has(tileIndex) ? 0 : 1,
-            transition: "opacity 0.25s ease-out",
-          }}
-        />
-      ))}
+      {Array.from({ length: MOSAIC_TILE_COUNT }, (_unused, tileIndex) =>
+        isMagical ? (
+          <MagicMosaicTile key={tileIndex} isRevealed={revealedTileIndices.has(tileIndex)} />
+        ) : (
+          <div
+            key={tileIndex}
+            style={{
+              background: "var(--theme-surface)",
+              opacity: revealedTileIndices.has(tileIndex) ? 0 : 1,
+              transition: "opacity 0.25s ease-out",
+            }}
+          />
+        ),
+      )}
     </div>
+  );
+}
+
+/**
+ * The magic theme's mosaic tile: instead of a plain opacity fade, a
+ * revealed tile pops outward through a golden glow before vanishing — a
+ * tiny "puff of magic" per tile rather than a mechanical wipe.
+ */
+function MagicMosaicTile({ isRevealed }: { readonly isRevealed: boolean }): JSX.Element {
+  return (
+    <motion.div
+      animate={{
+        opacity: isRevealed ? 0 : 1,
+        scale: isRevealed ? MAGIC_TILE_POP_SCALE : 1,
+        boxShadow: isRevealed
+          ? "0 0 12px 4px var(--theme-accent)"
+          : "0 0 0px 0px var(--theme-accent)",
+      }}
+      transition={{ duration: MAGIC_TILE_GLOW_DURATION_SECONDS, ease: "easeOut" }}
+      style={{ background: "var(--theme-surface)" }}
+    />
   );
 }

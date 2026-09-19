@@ -1,4 +1,9 @@
-import { DEFAULT_BUZZ_IN_ANIMATION_ID, DEFAULT_THEME_ID, type Theme } from "../theme.js";
+import {
+  DEFAULT_BUTTON_PRESS_ANIMATION_ID,
+  DEFAULT_BUZZ_IN_ANIMATION_ID,
+  DEFAULT_THEME_ID,
+  type Theme,
+} from "../theme.js";
 
 /**
  * Ships as the default theme for every new quiz — see
@@ -23,4 +28,5 @@ export const astraSignalTheme: Theme = {
   },
   sounds: {},
   buzzInAnimationId: DEFAULT_BUZZ_IN_ANIMATION_ID,
+  buttonPressAnimationId: DEFAULT_BUTTON_PRESS_ANIMATION_ID,
 };

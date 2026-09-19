@@ -69,6 +69,10 @@ export function ThemeEditorForm({
     onChange({ ...theme, buzzInAnimationId });
   }
 
+  function updateButtonPressAnimation(buttonPressAnimationId: string): void {
+    onChange({ ...theme, buttonPressAnimationId });
+  }
+
   function applyPreset(themeId: string): void {
     const preset = findBuiltInTheme(themeId);
 
@@ -193,6 +197,23 @@ export function ThemeEditorForm({
         <select
           value={theme.buzzInAnimationId}
           onChange={(event) => updateBuzzInAnimation(event.target.value)}
+          style={inputStyle}
+        >
+          {listAnimationPresets().map((preset) => (
+            <option key={preset.id} value={preset.id}>
+              {preset.displayName}
+            </option>
+          ))}
+        </select>
+      </fieldset>
+
+      <fieldset style={fieldsetStyle}>
+        <legend className="text-mono" style={{ fontSize: "0.75rem" }}>
+          {t("themeEditor.buttonPressAnimation")}
+        </legend>
+        <select
+          value={theme.buttonPressAnimationId}
+          onChange={(event) => updateButtonPressAnimation(event.target.value)}
           style={inputStyle}
         >
           {listAnimationPresets().map((preset) => (

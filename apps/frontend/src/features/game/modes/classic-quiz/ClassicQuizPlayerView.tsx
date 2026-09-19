@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { BuzzerButton } from "../../../../shared/ui/BuzzerButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
 import { PhaseCountdown } from "../../../../shared/ui/PhaseCountdown.js";
+import { PressFlourish, usePressFlourish } from "../../../../shared/ui/PressFlourish.js";
 import { QuestionMediaImage } from "../../../../shared/ui/QuestionMediaImage.js";
 import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
@@ -151,12 +152,21 @@ function AbcdOptionButton({
   readonly isDisabled: boolean;
   readonly onSelect: () => void;
 }): JSX.Element {
+  const { isActive, trigger } = usePressFlourish();
+
+  function handleClick(): void {
+    trigger();
+    onSelect();
+  }
+
   return (
     <button
       type="button"
-      onClick={onSelect}
+      onClick={handleClick}
       disabled={isDisabled}
       style={{
+        position: "relative",
+        overflow: "hidden",
         padding: "0.75rem 1rem",
         borderRadius: "8px",
         border: `1px solid ${isSelected ? "var(--theme-accent)" : "var(--theme-ink-muted)"}`,
@@ -169,6 +179,7 @@ function AbcdOptionButton({
       }}
     >
       {label}
+      <PressFlourish active={isActive} />
     </button>
   );
 }

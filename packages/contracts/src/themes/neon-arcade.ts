@@ -19,4 +19,5 @@ export const neonArcadeTheme: Theme = {
   },
   sounds: {},
   buzzInAnimationId: "shake",
+  buttonPressAnimationId: "shake",
 };

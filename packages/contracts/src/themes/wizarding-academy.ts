@@ -2,13 +2,15 @@ import type { Theme } from "../theme.js";
 
 /**
  * A magical-school-styled theme — candlelit stone, old gold, enchanted
- * parchment — paired with the "sparkle" buzz-in animation
- * (apps/frontend/src/theme/animation-presets.ts) and the dedicated
- * MagicalEffectsOverlay (apps/frontend/src/theme/MagicalEffectsOverlay.tsx)
- * that activates specifically for this theme id — the "room for future
- * custom in-code themes" docs/00-assumptions.md §3.6 asked for, used for
- * the first time here since a floating-embers/sparkle backdrop is more
- * than the flat Theme schema can express on its own.
+ * parchment — paired with the "sparkle" buzz-in animation and the
+ * "magicBurst" button-press animation (both in
+ * apps/frontend/src/theme/animation-presets.ts), plus the dedicated
+ * MagicalEffectsOverlay (apps/frontend/src/theme/MagicalEffectsOverlay.tsx),
+ * HourglassTimer, and magic-styled PictureReveal transitions, all
+ * special-cased by this theme's id at their point of use — the "room for
+ * future custom in-code themes" docs/00-assumptions.md §3.6 asked for, since
+ * these effects are richer than the flat Theme schema can express on its
+ * own.
  */
 export const WIZARDING_ACADEMY_THEME_ID = "wizarding-academy" as const;
 
@@ -30,4 +32,5 @@ export const wizardingAcademyTheme: Theme = {
   },
   sounds: {},
   buzzInAnimationId: "sparkle",
+  buttonPressAnimationId: "magicBurst",
 };

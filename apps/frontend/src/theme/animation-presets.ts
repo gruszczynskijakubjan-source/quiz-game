@@ -137,3 +137,29 @@ registerAnimationPreset({
     exit: { opacity: 0, scale: SPARKLE_RESTING_SCALE },
   },
 });
+
+const MAGIC_BURST_START_SCALE = 0.5;
+const MAGIC_BURST_PEAK_SCALE = 1.6;
+const MAGIC_BURST_END_SCALE = 2;
+const MAGIC_BURST_PEAK_OPACITY = 0.85;
+const MAGIC_BURST_DURATION_SECONDS = 0.6;
+
+/**
+ * A one-shot golden flash + outward ring, for "this button was just
+ * pressed" flourishes (apps/frontend/src/shared/ui/PressFlourish.tsx)
+ * rather than a looping indicator like the presets above — it plays once
+ * and fades, matching how a press flourish mounts briefly then unmounts.
+ */
+registerAnimationPreset({
+  id: "magicBurst",
+  displayName: "Magic Burst",
+  variants: {
+    initial: { opacity: 0, scale: MAGIC_BURST_START_SCALE },
+    animate: {
+      opacity: [0, MAGIC_BURST_PEAK_OPACITY, 0],
+      scale: [MAGIC_BURST_START_SCALE, MAGIC_BURST_PEAK_SCALE, MAGIC_BURST_END_SCALE],
+      transition: { duration: MAGIC_BURST_DURATION_SECONDS, ease: "easeOut" },
+    },
+    exit: { opacity: 0 },
+  },
+});
