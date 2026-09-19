@@ -1,101 +1,86 @@
 import { useMemo } from "react";
 
 /**
- * An animated 80s-synthwave backdrop for the Neon Arcade theme: two
- * pixel-art boxers (drawn from box-shadow "sprite grids" — see
- * FIGHTER_FRAME_A/B below, the classic CSS pixel-art trick of one shadow
- * per pixel) throw punches forever in the side gutters, clear of the
- * centered content card, above a scrolling perspective grid "road" along
- * the bottom. Rendered behind the whole page, independent of whatever
- * screen is showing. The same "custom
- * in-code theme" escape hatch MagicalEffectsOverlay.tsx uses for
- * Wizarding Academy: a flat Theme (colors/fonts/one animation id) can't
- * express a fighting-sprite duel, so this theme gets one bolted on by id
- * (theme-provider.tsx) rather than widening the schema for every theme's
- * sake.
+ * An animated 80s-synthwave backdrop for the Neon Arcade theme: a pseudo-3D
+ * cockpit-flight effect in the style of early vector arcade games (Star
+ * Wars, Elite) — a scrolling perspective grid "road" along the bottom
+ * (unchanged from the original), a mirrored "ceiling" grid along the top
+ * so it reads as flying through a tunnel, and pixel obstacles that rush
+ * outward from the vanishing point at screen center as if flying toward
+ * the viewer, occasionally answered by a muzzle-flash "shot" from the
+ * bottom-center gun position. Rendered behind the whole page, independent
+ * of whatever screen is showing. The same "custom in-code theme" escape
+ * hatch MagicalEffectsOverlay.tsx uses for Wizarding Academy: a flat
+ * Theme (colors/fonts/one animation id) can't express any of this, so
+ * this theme gets one bolted on by id (theme-provider.tsx) rather than
+ * widening the schema for every theme's sake.
  *
- * The punch/guard swap is two hand-drawn frames, not an eased transform —
- * a `box-shadow` list can't interpolate smoothly between two differently
- * shaped pixel sets anyway, so the keyframes below just hard-cut between
- * them each half-cycle, which is exactly the "snap between frames" look
- * real sprite animation has. The right-hand fighter is the same sprite
- * mirrored (`scaleX(-1)`) and offset half a cycle out of phase, so when
- * one throws a punch the other's guarding.
+ * Every obstacle gets its own tiny generated @keyframes block (its
+ * outward direction/distance is baked into the keyframes text itself,
+ * since a single shared keyframes definition can't vary its end position
+ * per element) — the same "generate CSS text in JS" approach the grid's
+ * own scroll keyframes already uses for GRID_CELL_PX.
  */
 
 const GRID_CELL_PX = 48;
 const GRID_ROWS = 16;
 
-const FIGHTER_UNIT_PX = 8;
-const FIGHTER_SKIN_COLOR = "var(--theme-ink)";
-const FIGHTER_BODY_COLOR = "var(--theme-accent)";
+const OBSTACLE_COUNT = 16;
+const OBSTACLE_MIN_DISTANCE_PX = 260;
+const OBSTACLE_DISTANCE_JITTER_PX = 220;
+const OBSTACLE_MIN_DURATION_SECONDS = 2.2;
+const OBSTACLE_DURATION_JITTER_SECONDS = 1.8;
+const OBSTACLE_SIZE_PX = 10;
+const RADIANS_PER_TURN = 2;
+const FULL_TURN_RADIANS = Math.PI * RADIANS_PER_TURN;
+const OBSTACLE_COLOR_CHOICES = ["var(--theme-accent)", "var(--theme-ink)"] as const;
 
-interface SpritePixel {
-  readonly col: number;
-  readonly row: number;
+interface Obstacle {
+  readonly id: number;
+  readonly dxPx: number;
+  readonly dyPx: number;
+  readonly durationSeconds: number;
+  readonly delaySeconds: number;
   readonly color: string;
 }
 
-const FIGHTER_PALETTE: Record<string, string> = {
-  H: FIGHTER_SKIN_COLOR,
-  B: FIGHTER_BODY_COLOR,
-  A: FIGHTER_BODY_COLOR,
-  L: FIGHTER_BODY_COLOR,
-};
-
-function spriteFromRows(rows: ReadonlyArray<string>): SpritePixel[] {
-  return rows.flatMap((rowText, row) =>
-    Array.from(rowText).flatMap((symbol, col) => {
-      const color = FIGHTER_PALETTE[symbol];
-      return color === undefined ? [] : [{ col, row, color }];
-    }),
-  );
-}
-
-/** Guard stance — both arms in, facing right. */
-const FIGHTER_FRAME_A: ReadonlyArray<SpritePixel> = spriteFromRows([
-  "..HH....",
-  "..HH....",
-  ".BBBB...",
-  "ABBBBB..",
-  "ABBBBB..",
-  ".BBBB...",
-  ".BBBB...",
-  ".LL.LL..",
-  ".LL.LL..",
-]);
-
-/** Punch stance — lead arm extends past the body toward the opponent. */
-const FIGHTER_FRAME_B: ReadonlyArray<SpritePixel> = spriteFromRows([
-  "..HH....",
-  "..HH....",
-  ".BBBB...",
-  ".BBBBBAA",
-  "ABBBBB..",
-  ".BBBB...",
-  ".BBBB...",
-  ".LL.LL..",
-  ".LL.LL..",
-]);
-
-function boxShadowFor(sprite: ReadonlyArray<SpritePixel>): string {
-  return sprite
-    .map(
-      (pixel) =>
-        `${pixel.col * FIGHTER_UNIT_PX}px ${pixel.row * FIGHTER_UNIT_PX}px 0 0 ${pixel.color}`,
-    )
-    .join(", ");
-}
-
-function useFighterBoxShadows(): { readonly frameA: string; readonly frameB: string } {
+function useObstacles(): Obstacle[] {
   return useMemo(
-    () => ({ frameA: boxShadowFor(FIGHTER_FRAME_A), frameB: boxShadowFor(FIGHTER_FRAME_B) }),
+    () =>
+      Array.from({ length: OBSTACLE_COUNT }, (_unused, id) => {
+        const angle = Math.random() * FULL_TURN_RADIANS;
+        const distance = OBSTACLE_MIN_DISTANCE_PX + Math.random() * OBSTACLE_DISTANCE_JITTER_PX;
+        const durationSeconds =
+          OBSTACLE_MIN_DURATION_SECONDS + Math.random() * OBSTACLE_DURATION_JITTER_SECONDS;
+
+        return {
+          id,
+          dxPx: Math.cos(angle) * distance,
+          dyPx: Math.sin(angle) * distance,
+          durationSeconds,
+          delaySeconds: -(Math.random() * durationSeconds),
+          color:
+            OBSTACLE_COLOR_CHOICES[id % OBSTACLE_COLOR_CHOICES.length] ?? "var(--theme-accent)",
+        };
+      }),
     [],
   );
 }
 
 export function NeonArcadeBackground(): JSX.Element {
-  const { frameA, frameB } = useFighterBoxShadows();
+  const obstacles = useObstacles();
+
+  const obstacleKeyframes = obstacles
+    .map(
+      (obstacle) => `
+        @keyframes neonArcadeObstacle${obstacle.id} {
+          0% { transform: translate(-50%, -50%) translate(0, 0) scale(0.15); opacity: 0; }
+          12% { opacity: 1; }
+          85% { opacity: 1; }
+          100% { transform: translate(-50%, -50%) translate(${obstacle.dxPx}px, ${obstacle.dyPx}px) scale(3); opacity: 0; }
+        }`,
+    )
+    .join("\n");
 
   return (
     <div
@@ -115,35 +100,62 @@ export function NeonArcadeBackground(): JSX.Element {
           from { background-position-y: 0; }
           to { background-position-y: ${GRID_CELL_PX}px; }
         }
-        @keyframes neonArcadeFighterLeft {
-          0%, 49% { box-shadow: ${frameA}; }
-          50%, 100% { box-shadow: ${frameB}; }
+        @keyframes neonArcadeGunFlash {
+          0%, 92% { opacity: 0; transform: translateX(-50%) scale(0.6); }
+          95% { opacity: 1; transform: translateX(-50%) scale(1.4); }
+          100% { opacity: 0; transform: translateX(-50%) scale(0.6); }
         }
-        @keyframes neonArcadeFighterRight {
-          0%, 49% { box-shadow: ${frameB}; }
-          50%, 100% { box-shadow: ${frameA}; }
-        }
+        ${obstacleKeyframes}
       `}</style>
 
+      {/* Ceiling grid — mirror of the road below, so the road reads as a tunnel flying past. */}
       <div
         style={{
           position: "absolute",
-          left: "4%",
-          top: "62%",
-          width: FIGHTER_UNIT_PX,
-          height: FIGHTER_UNIT_PX,
-          animation: "neonArcadeFighterLeft 1.2s steps(1) infinite",
+          left: "-50%",
+          right: "-50%",
+          top: 0,
+          height: "50%",
+          backgroundImage:
+            "linear-gradient(var(--theme-accent) 1px, transparent 1px), linear-gradient(90deg, var(--theme-accent) 1px, transparent 1px)",
+          backgroundSize: `${GRID_CELL_PX}px ${GRID_CELL_PX}px`,
+          backgroundRepeat: "repeat",
+          transform: `perspective(${GRID_ROWS * GRID_CELL_PX}px) rotateX(-72deg)`,
+          transformOrigin: "top center",
+          opacity: 0.35,
+          animation: "neonArcadeGridScroll 1.1s linear infinite reverse",
         }}
       />
+
+      {/* Obstacles rushing outward from the vanishing point — the "flying into the screen" effect. */}
+      {obstacles.map((obstacle) => (
+        <div
+          key={obstacle.id}
+          style={{
+            position: "absolute",
+            left: "50%",
+            top: "45%",
+            width: OBSTACLE_SIZE_PX,
+            height: OBSTACLE_SIZE_PX,
+            background: obstacle.color,
+            animation: `neonArcadeObstacle${obstacle.id} ${obstacle.durationSeconds}s linear infinite`,
+            animationDelay: `${obstacle.delaySeconds}s`,
+          }}
+        />
+      ))}
+
+      {/* Muzzle flash — the cockpit's gun firing at whatever's out there. */}
       <div
         style={{
           position: "absolute",
-          right: "4%",
-          top: "62%",
-          width: FIGHTER_UNIT_PX,
-          height: FIGHTER_UNIT_PX,
-          transform: "scaleX(-1)",
-          animation: "neonArcadeFighterRight 1.2s steps(1) infinite",
+          left: "50%",
+          bottom: "8%",
+          width: 14,
+          height: 14,
+          borderRadius: "50%",
+          background: "var(--theme-ink)",
+          boxShadow: "0 0 12px 4px var(--theme-accent)",
+          animation: "neonArcadeGunFlash 2.6s linear infinite",
         }}
       />
 
