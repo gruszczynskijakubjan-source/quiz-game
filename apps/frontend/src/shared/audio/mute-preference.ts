@@ -2,9 +2,11 @@ const STORAGE_KEY = "quiz-game.audio-muted";
 
 /**
  * Persists the moderator/player's mute choice (MuteToggle.tsx) across page
- * reloads and rejoining, the same localStorage-backed pattern
- * session-persistence.ts uses for identity — without this, muting would
- * reset every time AudioProvider remounted a fresh ThemeAudioPlayer.
+ * reloads and new tabs — without this, muting would reset every time
+ * AudioProvider remounted a fresh ThemeAudioPlayer. Unlike
+ * session-persistence.ts's identity (deliberately per-tab via
+ * sessionStorage), muting is a personal preference that should follow the
+ * user everywhere, so this one stays in localStorage on purpose.
  */
 export function loadMutePreference(): boolean {
   if (typeof window === "undefined") {

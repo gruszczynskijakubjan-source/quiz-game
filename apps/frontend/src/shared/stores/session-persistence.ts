@@ -8,6 +8,15 @@ const STORAGE_KEY = "quiz-game.session-identity";
  * at the "create or join" screen with no way back into a session they'd
  * already joined. Holds just enough to call `rejoinSession` — the server
  * is the source of truth for everything else once reconnected.
+ *
+ * Deliberately `sessionStorage`, not `localStorage`: same-origin tabs share
+ * one `localStorage`, so two tabs open on different sessions (e.g. a
+ * moderator tab and a "test as player" tab from TestModeScreen) would
+ * clobber each other's stored identity, and a background tab's socket
+ * reconnecting would silently rejoin it into whichever session the other
+ * tab last wrote — surfacing as the whole page (theme included) jumping to
+ * a different session on a tab switch. `sessionStorage` is scoped to this
+ * one tab/browsing context, so each tab only ever rejoins its own session.
  */
 export interface StoredSessionIdentity {
   readonly sessionCode: string;
@@ -21,7 +30,7 @@ export function saveSessionIdentity(identity: StoredSessionIdentity): void {
     return;
   }
 
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(identity));
+  window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(identity));
 }
 
 export function loadSessionIdentity(): StoredSessionIdentity | null {
@@ -29,7 +38,7 @@ export function loadSessionIdentity(): StoredSessionIdentity | null {
     return null;
   }
 
-  const raw = window.localStorage.getItem(STORAGE_KEY);
+  const raw = window.sessionStorage.getItem(STORAGE_KEY);
 
   if (raw === null) {
     return null;
@@ -63,5 +72,5 @@ export function clearSessionIdentity(): void {
     return;
   }
 
-  window.localStorage.removeItem(STORAGE_KEY);
+  window.sessionStorage.removeItem(STORAGE_KEY);
 }
