@@ -26,6 +26,7 @@ export function WaitingRoom(): JSX.Element {
   const players = useGameSessionStore((state) => state.players);
   const teams = useGameSessionStore((state) => state.teams);
   const localIdentity = useGameSessionStore((state) => state.localIdentity);
+  const isTestSession = useGameSessionStore((state) => state.isTestSession);
   const socket = useRealtimeSocket();
   const { t } = useTranslation();
 
@@ -113,7 +114,7 @@ export function WaitingRoom(): JSX.Element {
       </div>
 
       {isModerator ? (
-        <ModeratorControls sessionHasPlayers={players.length > 1} />
+        <ModeratorControls sessionHasPlayers={players.length > 1} canStartSolo={isTestSession} />
       ) : (
         <p className="text-muted" style={{ textAlign: "center", fontSize: "0.85rem" }}>
           {t("waitingRoom.waitingForHost")}
@@ -235,8 +236,11 @@ function ConnectionDot({ connected }: { readonly connected: boolean }): JSX.Elem
 
 function ModeratorControls({
   sessionHasPlayers,
+  canStartSolo,
 }: {
   readonly sessionHasPlayers: boolean;
+  /** Set by Test Mode (game-session-store's isTestSession) — lets the moderator click "Start game" alone to preview every feature without needing a second real player. */
+  readonly canStartSolo: boolean;
 }): JSX.Element {
   const [teamName, setTeamName] = useState("");
   const [isStarting, setIsStarting] = useState(false);
@@ -306,9 +310,11 @@ function ModeratorControls({
 
       <PrimaryButton
         onClick={() => void handleStartGame()}
-        disabled={isStarting || !sessionHasPlayers}
+        disabled={isStarting || !(sessionHasPlayers || canStartSolo)}
       >
-        {sessionHasPlayers ? t("waitingRoom.startGame") : t("waitingRoom.waitingForPlayers")}
+        {sessionHasPlayers || canStartSolo
+          ? t("waitingRoom.startGame")
+          : t("waitingRoom.waitingForPlayers")}
       </PrimaryButton>
     </div>
   );

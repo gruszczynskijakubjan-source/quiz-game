@@ -141,6 +141,8 @@ interface GameSessionState {
   readonly familiadaQuestion: FamiliadaQuestion | null;
   /** The full board's real text/points, sent only to the moderator's own socket (familiadaAnswerKeyRevealedEvent) — never present for a player. */
   readonly familiadaAnswerKey: ReadonlyArray<FamiliadaBoardSlot> | null;
+  /** Set by TestModeScreen right after creating a session — lets WaitingRoom's moderator controls skip the "wait for a second player" gate so every feature is clickable solo. */
+  readonly isTestSession: boolean;
 
   setLocalIdentity: (sessionCode: string, identity: LocalIdentity) => void;
   applyLobbyState: (lobby: LobbyState) => void;
@@ -165,6 +167,7 @@ interface GameSessionState {
   setFamiliadaQuestionPresented: (event: FamiliadaQuestionPresentedEvent) => void;
   setFamiliadaBoardChanged: (event: FamiliadaBoardChangedEvent) => void;
   setFamiliadaAnswerKeyRevealed: (answers: ReadonlyArray<FamiliadaBoardSlot>) => void;
+  setTestSession: (isTestSession: boolean) => void;
   hydrateFromRejoin: (result: RejoinSessionResult) => void;
 }
 
@@ -193,6 +196,7 @@ const INITIAL_STATE = {
   scoreboardBroadcastVisible: false,
   familiadaQuestion: null,
   familiadaAnswerKey: null,
+  isTestSession: false,
 } as const;
 
 export const useGameSessionStore = create<GameSessionState>((set) => ({
@@ -408,6 +412,10 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   setFamiliadaAnswerKeyRevealed: (answers): void => {
     set({ familiadaAnswerKey: answers });
+  },
+
+  setTestSession: (isTestSession): void => {
+    set({ isTestSession });
   },
 
   hydrateFromRejoin: (result): void => {

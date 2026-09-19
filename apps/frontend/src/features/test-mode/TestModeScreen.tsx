@@ -55,6 +55,7 @@ export function TestModeScreen(): JSX.Element {
   const applyLobbyState = useGameSessionStore((state) => state.applyLobbyState);
   const setActiveTheme = useGameSessionStore((state) => state.setActiveTheme);
   const setCustomQuiz = useGameSessionStore((state) => state.setCustomQuiz);
+  const setTestSession = useGameSessionStore((state) => state.setTestSession);
   const { t } = useTranslation();
 
   async function handleStart(): Promise<void> {
@@ -92,6 +93,7 @@ export function TestModeScreen(): JSX.Element {
     applyLobbyState(result.lobby);
     setActiveTheme(result.theme);
     setCustomQuiz(quiz ?? null);
+    setTestSession(true);
     void updateTimerSettings(socket, { scope: "allQuestions" });
   }
 
