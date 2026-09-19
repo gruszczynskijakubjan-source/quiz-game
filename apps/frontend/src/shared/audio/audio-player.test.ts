@@ -19,6 +19,10 @@ class FakeAudio {
   }
 
   public pause(): void {}
+
+  public addEventListener(): void {}
+
+  public removeEventListener(): void {}
 }
 
 /** Stubs the global AudioContext to test playSynthesizedClick's oscillator/gain wiring without a real audio device. */

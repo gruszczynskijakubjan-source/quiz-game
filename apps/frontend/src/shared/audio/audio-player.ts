@@ -3,6 +3,10 @@ import { WIZARDING_ACADEMY_THEME_ID, type ThemeSoundTokens } from "@quiz-game/co
 export type SoundEventName = keyof ThemeSoundTokens;
 
 const BACKGROUND_MUSIC_VOLUME = 0.35;
+/** How much of the loop's start/end is faded in/out so the seam where it wraps back to the beginning isn't an audible jump cut. */
+const BACKGROUND_LOOP_FADE_SECONDS = 2;
+/** Caps the fade at half the track's length so a very short loop doesn't ask for more fade-in/fade-out than it has room for. */
+const BACKGROUND_LOOP_FADE_MAX_DURATION_DIVISOR = 2;
 
 const TONE_GAIN = 0.18;
 const TONE_FADE_FLOOR_GAIN = 0.0001;
@@ -172,6 +176,7 @@ export class ThemeAudioPlayer implements AudioPlayer {
     const element = new Audio(url);
     element.loop = true;
     element.volume = BACKGROUND_MUSIC_VOLUME;
+    element.addEventListener("timeupdate", this.applyBackgroundLoopFade);
     this.backgroundElement = element;
     void element.play().catch(() => undefined);
   }
@@ -179,11 +184,48 @@ export class ThemeAudioPlayer implements AudioPlayer {
   public stopBackgroundLoop(): void {
     if (this.backgroundElement !== null) {
       this.backgroundElement.pause();
+      this.backgroundElement.removeEventListener("timeupdate", this.applyBackgroundLoopFade);
       this.backgroundElement = null;
     }
 
     this.stopSynthesizedBackgroundDrone();
   }
+
+  /**
+   * Ramps the background element's volume down as it nears the end of the
+   * file and back up right after it wraps to the start, so `loop = true`'s
+   * instantaneous jump back to time 0 isn't heard as an audible seam —
+   * bound as a class property (not a method) so the same reference can be
+   * passed to both addEventListener and removeEventListener.
+   */
+  private readonly applyBackgroundLoopFade = (): void => {
+    const element = this.backgroundElement;
+
+    if (element === null) {
+      return;
+    }
+
+    const duration = element.duration;
+
+    if (!Number.isFinite(duration) || duration <= 0) {
+      return;
+    }
+
+    const fadeSeconds = Math.min(
+      BACKGROUND_LOOP_FADE_SECONDS,
+      duration / BACKGROUND_LOOP_FADE_MAX_DURATION_DIVISOR,
+    );
+    const currentTime = element.currentTime;
+
+    let fadeFactor = 1;
+    if (currentTime < fadeSeconds) {
+      fadeFactor = currentTime / fadeSeconds;
+    } else if (currentTime > duration - fadeSeconds) {
+      fadeFactor = (duration - currentTime) / fadeSeconds;
+    }
+
+    element.volume = BACKGROUND_MUSIC_VOLUME * Math.max(0, Math.min(1, fadeFactor));
+  };
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
