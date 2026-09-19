@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { PrimaryButton } from "../../../../shared/ui/PrimaryButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
 import { PictureReveal } from "../../../../shared/ui/PictureReveal.js";
+import { RoundSwitcher } from "../../../../shared/ui/RoundSwitcher.js";
 import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { ManualScoreAward } from "../../../../shared/ui/ManualScoreAward.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
@@ -12,6 +13,7 @@ import {
   nextQuestion,
   resolveBuzz,
   revealMore,
+  setPictureFullscreen,
 } from "../../../../shared/realtime/realtime-client.js";
 import { useTranslation } from "../../../../i18n/i18n-context.js";
 import { useRevealPercent } from "./use-reveal-percent.js";
@@ -34,6 +36,7 @@ export function GuessThePictureHostView(): JSX.Element {
   const playerScores = useGameSessionStore((state) => state.playerScores);
   const teamScores = useGameSessionStore((state) => state.teamScores);
   const roundCompleted = useGameSessionStore((state) => state.roundCompleted);
+  const pictureFullscreen = useGameSessionStore((state) => state.pictureFullscreen);
   const socket = useRealtimeSocket();
   const { t } = useTranslation();
   const revealPercent = useRevealPercent();
@@ -79,6 +82,13 @@ export function GuessThePictureHostView(): JSX.Element {
     setIsBusy(false);
   }
 
+  async function handleToggleFullscreen(): Promise<void> {
+    if (socket === null) {
+      return;
+    }
+    await setPictureFullscreen(socket, { enabled: !pictureFullscreen });
+  }
+
   if (question === null) {
     return (
       <p className="text-muted" style={{ textAlign: "center", padding: "3rem" }}>
@@ -104,10 +114,17 @@ export function GuessThePictureHostView(): JSX.Element {
         margin: "0 auto",
       }}
     >
-      <p className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-        Question {question.questionNumber} / {question.totalQuestions} · {Math.round(revealPercent)}
-        %
-      </p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+        <p className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
+          Question {question.questionNumber} / {question.totalQuestions} ·{" "}
+          {Math.round(revealPercent)}%
+        </p>
+        <PrimaryButton onClick={() => void handleToggleFullscreen()}>
+          {t(pictureFullscreen ? "pictureHostView.fullscreenOff" : "pictureHostView.fullscreenOn")}
+        </PrimaryButton>
+      </div>
+
+      <RoundSwitcher />
 
       <PictureReveal
         imageUrl={question.imageUrl}

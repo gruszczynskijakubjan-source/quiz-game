@@ -13,7 +13,6 @@ import { QuestionStateMachine } from "../domain/question-state-machine.js";
 import { createDemoRound } from "../domain/demo-round.js";
 
 const FIRST_QUESTION_INDEX = 0;
-const FIRST_ROUND_INDEX = 0;
 
 export interface PresentedQuestionView {
   readonly roundId: string;
@@ -44,7 +43,7 @@ export class NoActiveRoundError extends Error {
 @Injectable()
 export class RoundOrchestratorService {
   public startRound(session: GameSession): PresentedQuestionView {
-    const round = session.customQuiz?.rounds[FIRST_ROUND_INDEX] ?? createDemoRound();
+    const round = session.customQuiz?.rounds[session.currentRoundIndex] ?? createDemoRound();
 
     session.activeRound =
       session.pendingModeConfig !== null

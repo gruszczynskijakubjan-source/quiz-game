@@ -10,7 +10,6 @@ import { BuzzerQueue } from "../domain/buzzer-queue.js";
 import { QuestionStateMachine } from "../domain/question-state-machine.js";
 
 const FIRST_QUESTION_INDEX = 0;
-const FIRST_ROUND_INDEX = 0;
 const INITIAL_REVEAL_PERCENT = 0;
 
 export interface PresentedPictureQuestionView {
@@ -40,7 +39,7 @@ export interface PresentedPictureQuestionView {
 @Injectable()
 export class PictureRevealOrchestratorService {
   public startRound(session: GameSession): PresentedPictureQuestionView {
-    const round = session.customQuiz?.rounds[FIRST_ROUND_INDEX];
+    const round = session.customQuiz?.rounds[session.currentRoundIndex];
 
     if (round === undefined) {
       throw new NoActiveRoundError();

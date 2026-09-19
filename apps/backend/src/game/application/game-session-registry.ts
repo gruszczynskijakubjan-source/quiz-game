@@ -30,6 +30,17 @@ export class GameSession {
   public activeQuestionIndex = NO_ACTIVE_QUESTION_INDEX;
 
   /**
+   * Which round of customQuiz.rounds is active — moderator.switchRound
+   * (docs/00-assumptions.md §3.7) moves this to jump between game modes
+   * mid-session while the roster (LobbyRoster) and scoreBoard below stay
+   * exactly as they are, since neither is round-scoped.
+   */
+  public currentRoundIndex = 0;
+
+  /** Whether the moderator has enlarged the current picture question to fill every player's screen (guess-the-picture only). Reset whenever the session switches rounds. */
+  public pictureFullscreenEnabled = false;
+
+  /**
    * A quiz uploaded at session-creation time (docs/00-assumptions.md §3.7 —
    * "start a session from a quiz file"), used instead of the built-in demo
    * round when present. Null means "play the demo round", same behavior as

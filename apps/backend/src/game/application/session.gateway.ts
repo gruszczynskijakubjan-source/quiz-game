@@ -22,6 +22,8 @@ import {
   overrideScorePayloadSchema,
   rejoinSessionPayloadSchema,
   resolveBuzzPayloadSchema,
+  setPictureFullscreenPayloadSchema,
+  switchRoundPayloadSchema,
   updateTimerSettingsPayloadSchema,
   type ActionResult,
   type AdvancePhasePayload,
@@ -44,6 +46,8 @@ import {
   type RejoinSessionPayload,
   type RejoinSessionResult,
   type ResolveBuzzPayload,
+  type SetPictureFullscreenPayload,
+  type SwitchRoundPayload,
   type UpdateTimerSettingsPayload,
 } from "@quiz-game/contracts";
 import { GameSessionRegistry, GameSession } from "./game-session-registry.js";
@@ -61,7 +65,6 @@ import type { PlayerScore } from "../domain/score-board.js";
 
 const BASE_POINT = 1;
 const FIRST_BUZZ_BONUS = 1;
-const FIRST_ROUND_INDEX = 0;
 
 class NotModeratorError extends Error {
   public readonly code: string = ERROR_CODES.UNAUTHORIZED_MODERATOR_ACTION;
@@ -84,6 +87,14 @@ class NoActiveQuestionError extends Error {
 
   public constructor() {
     super("There is no active question to act on.");
+  }
+}
+
+class InvalidRoundIndexError extends Error {
+  public readonly code: string = ERROR_CODES.ROUND_INDEX_OUT_OF_BOUNDS;
+
+  public constructor(roundIndex: number) {
+    super(`Round index ${roundIndex} is out of bounds for this session's quiz.`);
   }
 }
 
@@ -250,6 +261,8 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         roundCompleted: session.roundCompleted,
         playerScores: session.scoreBoard.snapshot(),
         teamScores,
+        currentRoundIndex: session.currentRoundIndex,
+        totalRounds: session.customQuiz?.rounds.length ?? 1,
       };
     });
   }
@@ -571,6 +584,69 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     });
   }
 
+  @SubscribeMessage("moderator.switchRound")
+  public handleSwitchRound(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: SwitchRoundPayload = switchRoundPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+      this.timeoutScheduler.cancel(session.sessionCode);
+
+      const targetRound = session.customQuiz?.rounds[payload.roundIndex];
+
+      if (session.customQuiz === null || targetRound === undefined) {
+        throw new InvalidRoundIndexError(payload.roundIndex);
+      }
+
+      session.currentRoundIndex = payload.roundIndex;
+      session.roundCompleted = false;
+      this.setPictureFullscreen(session, false);
+
+      this.broadcastGameEvent(session, {
+        type: "roundChanged",
+        sessionCode: session.sessionCode,
+        roundIndex: payload.roundIndex,
+        totalRounds: session.customQuiz.rounds.length,
+        gameModeId: targetRound.gameModeId,
+      });
+
+      if (this.isPictureRound(session)) {
+        const pictureView = this.pictureOrchestrator.startRound(session);
+        this.presentPictureQuestion(session, pictureView);
+      } else {
+        const view = this.roundOrchestrator.startRound(session);
+        this.broadcastQuestionPresented(session, view);
+        this.presentBuzzInPhase(session);
+      }
+
+      return {};
+    });
+  }
+
+  @SubscribeMessage("moderator.setPictureFullscreen")
+  public handleSetPictureFullscreen(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: SetPictureFullscreenPayload =
+        setPictureFullscreenPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      if (!this.isPictureRound(session)) {
+        throw new NoActiveQuestionError();
+      }
+
+      this.setPictureFullscreen(session, payload.enabled);
+
+      return {};
+    });
+  }
+
   // --- Phase transitions + auto-timeouts --------------------------------
 
   /**
@@ -730,13 +806,26 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       ...(session.pictureRevealStartEpochMs !== null
         ? { revealStartEpochMs: session.pictureRevealStartEpochMs }
         : {}),
+      fullscreen: session.pictureFullscreenEnabled,
     };
   }
 
-  /** Whether the session's active (or about-to-start) round is "guess-the-picture" rather than classic-quiz. */
+  /**
+   * Whether the session's active (or about-to-start) round is
+   * "guess-the-picture" rather than classic-quiz. Reads customQuiz by
+   * currentRoundIndex first, not activeRound, because moderator.switchRound
+   * updates currentRoundIndex before it calls startRound() — activeRound
+   * still holds the *previous* round for that brief window, which would
+   * make this return the wrong mode right when it matters most. The two
+   * agree everywhere else (activeRound is always customQuiz.rounds[currentRoundIndex]
+   * once a round has actually started), so this is a safe reordering, not
+   * a behavior change outside that window. Demo-round sessions have no
+   * customQuiz at all, hence the activeRound fallback.
+   */
   private isPictureRound(session: GameSession): boolean {
     const gameModeId =
-      session.activeRound?.gameModeId ?? session.customQuiz?.rounds[FIRST_ROUND_INDEX]?.gameModeId;
+      session.customQuiz?.rounds[session.currentRoundIndex]?.gameModeId ??
+      session.activeRound?.gameModeId;
 
     return gameModeId === GUESS_THE_PICTURE_GAME_MODE_ID;
   }
@@ -768,6 +857,20 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     });
 
     this.broadcastQuestionState(session);
+  }
+
+  /** Single write path for pictureFullscreenEnabled so every caller (the moderator's toggle, and switchRound resetting it) broadcasts the same way. */
+  private setPictureFullscreen(session: GameSession, enabled: boolean): void {
+    if (session.pictureFullscreenEnabled === enabled) {
+      return;
+    }
+
+    session.pictureFullscreenEnabled = enabled;
+    this.broadcastGameEvent(session, {
+      type: "pictureFullscreenChanged",
+      sessionCode: session.sessionCode,
+      enabled,
+    });
   }
 
   private broadcastPictureRevealChanged(session: GameSession, revealPercent: number): void {

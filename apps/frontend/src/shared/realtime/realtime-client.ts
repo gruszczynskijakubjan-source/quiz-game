@@ -16,6 +16,8 @@ import type {
   RejoinSessionPayload,
   RejoinSessionResult,
   ResolveBuzzPayload,
+  SetPictureFullscreenPayload,
+  SwitchRoundPayload,
   UpdateTimerSettingsPayload,
 } from "@quiz-game/contracts";
 import { useGameSessionStore } from "../stores/game-session-store.js";
@@ -84,6 +86,12 @@ function applyGameEvent(event: GameEvent): void {
     case "pictureRevealChanged":
       store.setPictureRevealPercent(event.revealPercent);
       return;
+    case "roundChanged":
+      store.setRoundChanged(event.roundIndex, event.totalRounds);
+      return;
+    case "pictureFullscreenChanged":
+      store.setPictureFullscreen(event.enabled);
+      return;
   }
 }
 
@@ -101,6 +109,8 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("timerSettingsChanged", applyGameEvent);
   socket.on("pictureQuestionPresented", applyGameEvent);
   socket.on("pictureRevealChanged", applyGameEvent);
+  socket.on("roundChanged", applyGameEvent);
+  socket.on("pictureFullscreenChanged", applyGameEvent);
 
   return socket;
 }
@@ -195,4 +205,15 @@ export function updateTimerSettings(
 
 export function revealMore(socket: Socket): Promise<ActionResult<{ revealPercent: number }>> {
   return emitAction(socket, "moderator.revealMore");
+}
+
+export function switchRound(socket: Socket, payload: SwitchRoundPayload): Promise<ActionResult> {
+  return emitAction(socket, "moderator.switchRound", payload);
+}
+
+export function setPictureFullscreen(
+  socket: Socket,
+  payload: SetPictureFullscreenPayload,
+): Promise<ActionResult> {
+  return emitAction(socket, "moderator.setPictureFullscreen", payload);
 }

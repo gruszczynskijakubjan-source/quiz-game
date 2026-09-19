@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { BuzzerButton } from "../../../../shared/ui/BuzzerButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
+import { FullscreenPictureOverlay } from "../../../../shared/ui/FullscreenPictureOverlay.js";
 import { PictureReveal } from "../../../../shared/ui/PictureReveal.js";
 import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
@@ -25,6 +26,7 @@ export function GuessThePicturePlayerView(): JSX.Element {
   const teams = useGameSessionStore((state) => state.teams);
   const playerScores = useGameSessionStore((state) => state.playerScores);
   const teamScores = useGameSessionStore((state) => state.teamScores);
+  const pictureFullscreen = useGameSessionStore((state) => state.pictureFullscreen);
   const socket = useRealtimeSocket();
   const { t } = useTranslation();
   const revealPercent = useRevealPercent();
@@ -46,12 +48,10 @@ export function GuessThePicturePlayerView(): JSX.Element {
     );
   }
 
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      style={{ display: "grid", gap: "1.5rem", justifyItems: "center", padding: "2rem" }}
-    >
+  const isFullscreen = pictureFullscreen && phase !== "closed";
+
+  const gameplay = (
+    <>
       <p className="text-mono text-muted" style={{ fontSize: "0.75rem", margin: 0 }}>
         Question {question.questionNumber} / {question.totalQuestions}
       </p>
@@ -61,6 +61,7 @@ export function GuessThePicturePlayerView(): JSX.Element {
         revealPercent={revealPercent}
         revealStyle={question.revealStyle}
         revealSeed={question.questionId}
+        fullscreen={isFullscreen}
       />
 
       <CurrentResponderBanner buzzerQueue={buzzerQueue} />
@@ -78,6 +79,24 @@ export function GuessThePicturePlayerView(): JSX.Element {
           {t("playerView.checkingBuzz")}
         </p>
       )}
+    </>
+  );
+
+  if (isFullscreen) {
+    return (
+      <FullscreenPictureOverlay>
+        <div style={{ display: "grid", gap: "1.5rem", justifyItems: "center" }}>{gameplay}</div>
+      </FullscreenPictureOverlay>
+    );
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      style={{ display: "grid", gap: "1.5rem", justifyItems: "center", padding: "2rem" }}
+    >
+      {gameplay}
 
       {phase === "closed" && (
         <div style={{ display: "grid", gap: "1rem", width: "100%", maxWidth: "22rem" }}>

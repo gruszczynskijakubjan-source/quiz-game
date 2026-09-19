@@ -52,3 +52,20 @@ export const updateTimerSettingsPayloadSchema = timerSettingsPatchSchema.extend(
   scope: updateTimerSettingsScopeSchema.default("allQuestions"),
 });
 export type UpdateTimerSettingsPayload = z.infer<typeof updateTimerSettingsPayloadSchema>;
+
+/**
+ * Lets the moderator jump the whole session to a different round of the
+ * uploaded quiz mid-game (docs/00-assumptions.md §3.7's rounds already
+ * support a different gameModeId each) — the roster and ScoreBoard are
+ * session-scoped, not round-scoped, so switching preserves both for free.
+ */
+export const switchRoundPayloadSchema = z.object({
+  roundIndex: z.number().int().nonnegative(),
+});
+export type SwitchRoundPayload = z.infer<typeof switchRoundPayloadSchema>;
+
+/** Broadcasts whether the moderator has enlarged the current picture question to fill every player's screen (guess-the-picture only). */
+export const setPictureFullscreenPayloadSchema = z.object({
+  enabled: z.boolean(),
+});
+export type SetPictureFullscreenPayload = z.infer<typeof setPictureFullscreenPayloadSchema>;

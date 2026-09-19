@@ -19,6 +19,10 @@ const MAGIC_HAZE_PULSE_DURATION_SECONDS = 2.2;
 const MAGIC_TILE_POP_SCALE = 1.18;
 const MAGIC_TILE_GLOW_DURATION_SECONDS = 0.55;
 
+const DEFAULT_MAX_WIDTH = "26rem";
+const FULLSCREEN_MAX_WIDTH = "48rem";
+const FULLSCREEN_MAX_HEIGHT = "75vh";
+
 /**
  * Renders the "guess-the-picture" image at its current reveal progress
  * (docs/04-game-modes-catalog.md), in either configured style:
@@ -37,12 +41,15 @@ export function PictureReveal({
   revealPercent,
   revealStyle = "blur",
   revealSeed,
+  fullscreen = false,
 }: {
   readonly imageUrl: string;
   readonly revealPercent: number;
   readonly revealStyle?: RevealStyle;
   /** Keeps the "mosaic" tile order stable across re-renders and identical for every client watching the same question — pass the questionId. */
   readonly revealSeed?: string;
+  /** Renders larger, for the moderator's "fullscreen for players" toggle (FullscreenPictureOverlay.tsx) — same reveal mechanics, just more screen real estate. */
+  readonly fullscreen?: boolean;
 }): JSX.Element {
   const clampedPercent = Math.min(MAX_PERCENT, Math.max(0, revealPercent));
   const theme = useActiveTheme();
@@ -53,7 +60,8 @@ export function PictureReveal({
       style={{
         position: "relative",
         width: "100%",
-        maxWidth: "26rem",
+        maxWidth: fullscreen ? FULLSCREEN_MAX_WIDTH : DEFAULT_MAX_WIDTH,
+        maxHeight: fullscreen ? FULLSCREEN_MAX_HEIGHT : undefined,
         aspectRatio: "4 / 3",
         borderRadius: "12px",
         overflow: "hidden",

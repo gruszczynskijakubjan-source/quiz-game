@@ -8,6 +8,7 @@ import type {
   PlayerRole,
   QuestionPhase,
   QuestionPresentedEvent,
+  Quiz,
   RejoinSessionResult,
   RevealMode,
   RevealStyle,
@@ -103,6 +104,19 @@ interface GameSessionState {
   readonly pictureQuestion: PictureQuestion | null;
   /** The moderator-driven reveal's current progress (0-100); "timer" mode ignores this and interpolates from pictureQuestion.revealStartEpochMs instead. */
   readonly pictureRevealPercent: number;
+  /** Whether the moderator has enlarged the current picture question to fill every player's screen. */
+  readonly pictureFullscreen: boolean;
+  /**
+   * The moderator's own uploaded quiz, kept client-side only for the round
+   * switcher (RoundSwitcher.tsx) to read round labels/modes from — the
+   * server never needs to resend it, since currentRoundIndex/totalRounds
+   * already say which round is active. Null for a player (who never
+   * uploads it) or a session started from the built-in demo round.
+   */
+  readonly customQuiz: Quiz | null;
+  /** Which round of customQuiz is active — moderator.switchRound moves this while the roster/scores stay exactly as they are. */
+  readonly currentRoundIndex: number;
+  readonly totalRounds: number;
 
   setLocalIdentity: (sessionCode: string, identity: LocalIdentity) => void;
   applyLobbyState: (lobby: LobbyState) => void;
@@ -119,6 +133,9 @@ interface GameSessionState {
   setActiveTheme: (theme: Theme) => void;
   setPictureQuestionPresented: (event: PictureQuestionPresentedEvent) => void;
   setPictureRevealPercent: (percent: number) => void;
+  setPictureFullscreen: (enabled: boolean) => void;
+  setCustomQuiz: (quiz: Quiz | null) => void;
+  setRoundChanged: (roundIndex: number, totalRounds: number) => void;
   hydrateFromRejoin: (result: RejoinSessionResult) => void;
 }
 
@@ -140,6 +157,10 @@ const INITIAL_STATE = {
   activeTheme: astraSignalTheme,
   pictureQuestion: null,
   pictureRevealPercent: 0,
+  pictureFullscreen: false,
+  customQuiz: null,
+  currentRoundIndex: 0,
+  totalRounds: 1,
 } as const;
 
 export const useGameSessionStore = create<GameSessionState>((set) => ({
@@ -273,6 +294,18 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     set({ pictureRevealPercent: percent });
   },
 
+  setPictureFullscreen: (enabled): void => {
+    set({ pictureFullscreen: enabled });
+  },
+
+  setCustomQuiz: (quiz): void => {
+    set({ customQuiz: quiz, totalRounds: quiz?.rounds.length ?? 1 });
+  },
+
+  setRoundChanged: (roundIndex, totalRounds): void => {
+    set({ currentRoundIndex: roundIndex, totalRounds, pictureFullscreen: false });
+  },
+
   hydrateFromRejoin: (result): void => {
     const identity: StoredSessionIdentity = {
       sessionCode: result.lobby.sessionCode,
@@ -341,6 +374,9 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
       playerScores: result.playerScores,
       teamScores: result.teamScores,
       roundCompleted: result.roundCompleted,
+      pictureFullscreen: result.currentPictureQuestion?.fullscreen ?? false,
+      currentRoundIndex: result.currentRoundIndex,
+      totalRounds: result.totalRounds,
     });
   },
 }));

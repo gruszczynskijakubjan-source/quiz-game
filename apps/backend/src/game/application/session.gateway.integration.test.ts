@@ -3,9 +3,12 @@ import { Test } from "@nestjs/testing";
 import { NestFastifyApplication, FastifyAdapter } from "@nestjs/platform-fastify";
 import { io, type Socket } from "socket.io-client";
 import {
+  CLASSIC_QUIZ_GAME_MODE_ID,
   GUESS_THE_PICTURE_GAME_MODE_ID,
+  classicQuizModeConfigSchema,
   guessThePictureModeConfigSchema,
   type ActionResult,
+  type ClassicQuizAnswerKey,
   type CreateSessionResult,
   type GameEvent,
   type GuessThePictureAnswerKey,
@@ -93,6 +96,49 @@ function createPictureQuiz(revealMode: "timer" | "moderator"): Quiz {
           revealDurationMs: 20_000,
           revealStepPercent: 25,
         }),
+        questions: [
+          {
+            id: "pq1",
+            orderIndex: 0,
+            prompt: "Guess the picture",
+            answerKey: {
+              imageUrl: "https://example.com/picture.png",
+              answer: "A lighthouse",
+            } satisfies GuessThePictureAnswerKey,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function createMixedModeQuiz(): Quiz {
+  return {
+    id: "mixed-quiz-1",
+    title: "Mixed Modes",
+    rounds: [
+      {
+        id: "round-classic",
+        gameModeId: CLASSIC_QUIZ_GAME_MODE_ID,
+        orderIndex: 0,
+        modeConfig: classicQuizModeConfigSchema.parse({}),
+        questions: [
+          {
+            id: "cq1",
+            orderIndex: 0,
+            prompt: "2 + 2?",
+            answerKey: {
+              options: ["3", "4"],
+              correctOptionIndex: 1,
+            } satisfies ClassicQuizAnswerKey,
+          },
+        ],
+      },
+      {
+        id: "round-picture",
+        gameModeId: GUESS_THE_PICTURE_GAME_MODE_ID,
+        orderIndex: 1,
+        modeConfig: guessThePictureModeConfigSchema.parse({ revealMode: "moderator" }),
         questions: [
           {
             id: "pq1",
@@ -405,5 +451,168 @@ describe("SessionGateway (integration)", () => {
 
     const kuba = event.lobby.players.find((player) => player.playerId === joined.playerId);
     expect(kuba?.connectionState).toBe("disconnected");
+  });
+
+  it("switches from a classic-quiz round to a guess-the-picture round, keeping the score already earned", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createMixedModeQuiz(),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+    await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+    const scoredBeforeSwitch = waitForEvent(hostSocket, "playerScoreUpdated");
+    await emitWithAck(hostSocket, "moderator.resolveBuzz", {
+      playerId: joined.playerId,
+      outcome: "correct",
+    });
+    const scoreBeforeSwitch = await scoredBeforeSwitch;
+    expect(scoreBeforeSwitch).toMatchObject({ systemPoints: 2 });
+
+    const roundChanged = waitForEvent(hostSocket, "roundChanged");
+    const picturePresented = waitForEvent(hostSocket, "pictureQuestionPresented");
+    const switchResult = await emitWithAck(hostSocket, "moderator.switchRound", { roundIndex: 1 });
+    expect(switchResult.ok).toBe(true);
+
+    const roundChangedEvent = await roundChanged;
+    expect(roundChangedEvent).toMatchObject({
+      type: "roundChanged",
+      roundIndex: 1,
+      totalRounds: 2,
+      gameModeId: GUESS_THE_PICTURE_GAME_MODE_ID,
+    });
+    const picturePresentedEvent = await picturePresented;
+    expect(picturePresentedEvent).toMatchObject({
+      type: "pictureQuestionPresented",
+      imageUrl: "https://example.com/picture.png",
+    });
+
+    // The roster and score earned in round 1 must survive the switch —
+    // rejoining right after confirms the server still has it, not just
+    // that the score event happened to fire before the switch.
+    const rejoined = await emitWithAck<RejoinSessionResult>(hostSocket, "rejoinSession", {
+      sessionCode: created.sessionCode,
+      playerId: created.playerId,
+    });
+    if (!rejoined.ok) throw new Error("rejoinSession failed");
+    expect(rejoined.playerScores.find((score) => score.playerId === joined.playerId)).toMatchObject(
+      { systemPoints: 2 },
+    );
+    expect(rejoined.currentRoundIndex).toBe(1);
+    expect(rejoined.totalRounds).toBe(2);
+  });
+
+  it("rejects switching to a round index that does not exist in the quiz", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createMixedModeQuiz(),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+    const result = await emitWithAck(hostSocket, "moderator.switchRound", { roundIndex: 5 });
+
+    expect(result).toMatchObject({ ok: false, code: "ROUND_INDEX_OUT_OF_BOUNDS" });
+  });
+
+  it("rejects a non-moderator trying to switch rounds", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createMixedModeQuiz(),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    await emitWithAck(hostSocket, "startGame");
+    const result = await emitWithAck(playerSocket, "moderator.switchRound", { roundIndex: 1 });
+
+    expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
+  });
+
+  it("broadcasts a fullscreen toggle for the picture round to every connected client", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createPictureQuiz("moderator"),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    await emitWithAck(hostSocket, "startGame");
+
+    const playerSawFullscreenOn = waitForEvent(playerSocket, "pictureFullscreenChanged");
+    const toggleOn = await emitWithAck(hostSocket, "moderator.setPictureFullscreen", {
+      enabled: true,
+    });
+    expect(toggleOn.ok).toBe(true);
+    expect(await playerSawFullscreenOn).toMatchObject({
+      type: "pictureFullscreenChanged",
+      enabled: true,
+    });
+
+    const rejoined = await emitWithAck<RejoinSessionResult>(hostSocket, "rejoinSession", {
+      sessionCode: created.sessionCode,
+      playerId: created.playerId,
+    });
+    if (!rejoined.ok) throw new Error("rejoinSession failed");
+    expect(rejoined.currentPictureQuestion?.fullscreen).toBe(true);
+  });
+
+  it("rejects a non-moderator toggling picture fullscreen", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createPictureQuiz("moderator"),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    await emitWithAck(hostSocket, "startGame");
+    const result = await emitWithAck(playerSocket, "moderator.setPictureFullscreen", {
+      enabled: true,
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
+  });
+
+  it("rejects toggling picture fullscreen outside a guess-the-picture round", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+    const result = await emitWithAck(hostSocket, "moderator.setPictureFullscreen", {
+      enabled: true,
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "NO_ACTIVE_QUESTION" });
   });
 });

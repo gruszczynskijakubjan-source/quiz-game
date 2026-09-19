@@ -144,6 +144,31 @@ export const pictureRevealChangedEventSchema = z.object({
 });
 export type PictureRevealChangedEvent = z.infer<typeof pictureRevealChangedEventSchema>;
 
+/**
+ * Broadcast when the moderator switches the session to a different round
+ * (moderator.switchRound) — arrives just before the round's own
+ * questionPresented/pictureQuestionPresented event, which already carries
+ * the question content; this one exists purely so every client can update
+ * "round N of M" and which round is highlighted in a round switcher
+ * without waiting on that follow-up event.
+ */
+export const roundChangedEventSchema = z.object({
+  type: z.literal("roundChanged"),
+  sessionCode: z.string().min(1),
+  roundIndex: z.number().int().nonnegative(),
+  totalRounds: z.number().int().positive(),
+  gameModeId: z.string().min(1),
+});
+export type RoundChangedEvent = z.infer<typeof roundChangedEventSchema>;
+
+/** Broadcast when the moderator toggles a fullscreen picture view for every player at once (guess-the-picture only). */
+export const pictureFullscreenChangedEventSchema = z.object({
+  type: z.literal("pictureFullscreenChanged"),
+  sessionCode: z.string().min(1),
+  enabled: z.boolean(),
+});
+export type PictureFullscreenChangedEvent = z.infer<typeof pictureFullscreenChangedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -154,5 +179,7 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   timerSettingsChangedEventSchema,
   pictureQuestionPresentedEventSchema,
   pictureRevealChangedEventSchema,
+  roundChangedEventSchema,
+  pictureFullscreenChangedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

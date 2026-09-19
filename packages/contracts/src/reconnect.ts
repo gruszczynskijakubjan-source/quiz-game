@@ -49,6 +49,8 @@ export interface RejoinedPictureQuestion {
   /** The moderator-driven reveal's current progress (0-100); irrelevant in "timer" mode, where revealStartEpochMs is what a client interpolates from instead. */
   readonly revealPercent: number;
   readonly revealStartEpochMs?: number;
+  /** Whether the moderator has enlarged this question's image to fill every player's screen. */
+  readonly fullscreen: boolean;
 }
 
 export interface RejoinedPlayerScore {
@@ -77,4 +79,7 @@ export interface RejoinSessionResult {
   readonly roundCompleted: boolean;
   readonly playerScores: ReadonlyArray<RejoinedPlayerScore>;
   readonly teamScores: ReadonlyArray<RejoinedTeamScore>;
+  /** Which round of the session's quiz is active — lets a rejoining moderator's round switcher highlight the right one even without re-uploading the quiz file. */
+  readonly currentRoundIndex: number;
+  readonly totalRounds: number;
 }

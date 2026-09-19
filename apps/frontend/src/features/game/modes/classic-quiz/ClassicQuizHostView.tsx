@@ -7,6 +7,7 @@ import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { PhaseCountdown } from "../../../../shared/ui/PhaseCountdown.js";
 import { ManualScoreAward } from "../../../../shared/ui/ManualScoreAward.js";
 import { TimerSettingsPanel } from "../../../../shared/ui/TimerSettingsPanel.js";
+import { RoundSwitcher } from "../../../../shared/ui/RoundSwitcher.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
 import {
@@ -105,6 +106,7 @@ export function ClassicQuizHostView(): JSX.Element {
         </p>
         <PhaseCountdown />
       </div>
+      <RoundSwitcher />
       <h2 className="text-display" style={{ fontSize: "1.4rem", margin: 0 }}>
         {question.prompt}
       </h2>

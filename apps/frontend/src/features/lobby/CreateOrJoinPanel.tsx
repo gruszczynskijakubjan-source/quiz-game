@@ -49,6 +49,7 @@ export function CreateOrJoinPanel(): JSX.Element {
   const setLocalIdentity = useGameSessionStore((state) => state.setLocalIdentity);
   const applyLobbyState = useGameSessionStore((state) => state.applyLobbyState);
   const setActiveTheme = useGameSessionStore((state) => state.setActiveTheme);
+  const setCustomQuiz = useGameSessionStore((state) => state.setCustomQuiz);
   const { t } = useTranslation();
 
   async function handleQuizFileSelected(file: File): Promise<void> {
@@ -116,6 +117,7 @@ export function CreateOrJoinPanel(): JSX.Element {
     setActiveTheme(result.theme);
 
     if (mode === "create") {
+      setCustomQuiz(uploadedQuiz);
       void updateTimerSettings(socket, {
         abcdOpensAutomatically,
         buzzInTimeoutMs: buzzInTimeoutSeconds * MS_PER_SECOND,

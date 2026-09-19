@@ -82,6 +82,10 @@ const translations = {
     "playerView.questionClosed": "Question closed — waiting for the next one.",
 
     "pictureHostView.revealMore": "Reveal more",
+    "pictureHostView.fullscreenOn": "Fullscreen for players",
+    "pictureHostView.fullscreenOff": "Exit fullscreen for players",
+
+    "roundSwitcher.round": "Round",
 
     "language.label": "Language",
 
@@ -225,6 +229,10 @@ const translations = {
     "playerView.questionClosed": "Pytanie zamknięte — czekaj na kolejne.",
 
     "pictureHostView.revealMore": "Odsłoń więcej",
+    "pictureHostView.fullscreenOn": "Pełny ekran dla graczy",
+    "pictureHostView.fullscreenOff": "Wyłącz pełny ekran dla graczy",
+
+    "roundSwitcher.round": "Runda",
 
     "language.label": "Język",
 
