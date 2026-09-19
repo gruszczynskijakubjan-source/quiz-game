@@ -18,6 +18,7 @@ import type {
   RejoinSessionResult,
   ResolveBuzzPayload,
   SetPictureFullscreenPayload,
+  SetScoreboardVisiblePayload,
   SwitchRoundPayload,
   UpdatePictureModeConfigPayload,
   UpdateTimerSettingsPayload,
@@ -100,6 +101,9 @@ function applyGameEvent(event: GameEvent): void {
     case "pictureModeConfigChanged":
       store.setPictureModeConfig(event);
       return;
+    case "scoreboardVisibilityChanged":
+      store.setScoreboardBroadcastVisible(event.visible);
+      return;
   }
 }
 
@@ -121,6 +125,7 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("pictureFullscreenChanged", applyGameEvent);
   socket.on("themeChanged", applyGameEvent);
   socket.on("pictureModeConfigChanged", applyGameEvent);
+  socket.on("scoreboardVisibilityChanged", applyGameEvent);
 
   return socket;
 }
@@ -230,6 +235,13 @@ export function updatePictureModeConfig(
   payload: UpdatePictureModeConfigPayload,
 ): Promise<ActionResult> {
   return emitAction(socket, "moderator.updatePictureModeConfig", payload);
+}
+
+export function setScoreboardVisible(
+  socket: Socket,
+  payload: SetScoreboardVisiblePayload,
+): Promise<ActionResult> {
+  return emitAction(socket, "moderator.setScoreboardVisible", payload);
 }
 
 export function setPictureFullscreen(

@@ -119,6 +119,8 @@ interface GameSessionState {
   /** Which round of customQuiz is active — moderator.switchRound moves this while the roster/scores stay exactly as they are. */
   readonly currentRoundIndex: number;
   readonly totalRounds: number;
+  /** Whether the moderator currently has the scoreboard broadcast to every player's screen — mode-agnostic, unlike pictureFullscreen. */
+  readonly scoreboardBroadcastVisible: boolean;
 
   setLocalIdentity: (sessionCode: string, identity: LocalIdentity) => void;
   applyLobbyState: (lobby: LobbyState) => void;
@@ -139,6 +141,7 @@ interface GameSessionState {
   setPictureFullscreen: (enabled: boolean) => void;
   setCustomQuiz: (quiz: Quiz | null) => void;
   setRoundChanged: (roundIndex: number, totalRounds: number) => void;
+  setScoreboardBroadcastVisible: (visible: boolean) => void;
   hydrateFromRejoin: (result: RejoinSessionResult) => void;
 }
 
@@ -164,6 +167,7 @@ const INITIAL_STATE = {
   customQuiz: null,
   currentRoundIndex: 0,
   totalRounds: 1,
+  scoreboardBroadcastVisible: false,
 } as const;
 
 export const useGameSessionStore = create<GameSessionState>((set) => ({
@@ -336,6 +340,10 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     set({ currentRoundIndex: roundIndex, totalRounds, pictureFullscreen: false });
   },
 
+  setScoreboardBroadcastVisible: (visible): void => {
+    set({ scoreboardBroadcastVisible: visible });
+  },
+
   hydrateFromRejoin: (result): void => {
     const identity: StoredSessionIdentity = {
       sessionCode: result.lobby.sessionCode,
@@ -407,6 +415,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
       pictureFullscreen: result.currentPictureQuestion?.fullscreen ?? false,
       currentRoundIndex: result.currentRoundIndex,
       totalRounds: result.totalRounds,
+      scoreboardBroadcastVisible: result.scoreboardVisible,
     });
   },
 }));

@@ -24,6 +24,7 @@ import {
   rejoinSessionPayloadSchema,
   resolveBuzzPayloadSchema,
   setPictureFullscreenPayloadSchema,
+  setScoreboardVisiblePayloadSchema,
   switchRoundPayloadSchema,
   updatePictureModeConfigPayloadSchema,
   updateTimerSettingsPayloadSchema,
@@ -50,6 +51,7 @@ import {
   type RejoinSessionResult,
   type ResolveBuzzPayload,
   type SetPictureFullscreenPayload,
+  type SetScoreboardVisiblePayload,
   type SwitchRoundPayload,
   type UpdatePictureModeConfigPayload,
   type UpdateTimerSettingsPayload,
@@ -268,6 +270,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         teamScores,
         currentRoundIndex: session.currentRoundIndex,
         totalRounds: session.customQuiz?.rounds.length ?? 1,
+        scoreboardVisible: session.scoreboardBroadcastVisible,
       };
     });
   }
@@ -672,6 +675,32 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       }
 
       this.setPictureFullscreen(session, payload.enabled);
+
+      return {};
+    });
+  }
+
+  @SubscribeMessage("moderator.setScoreboardVisible")
+  public handleSetScoreboardVisible(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: SetScoreboardVisiblePayload =
+        setScoreboardVisiblePayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      if (session.scoreboardBroadcastVisible === payload.visible) {
+        return {};
+      }
+
+      session.scoreboardBroadcastVisible = payload.visible;
+      this.broadcastGameEvent(session, {
+        type: "scoreboardVisibilityChanged",
+        sessionCode: session.sessionCode,
+        visible: payload.visible,
+      });
 
       return {};
     });

@@ -826,4 +826,58 @@ describe("SessionGateway (integration)", () => {
 
     expect(result).toMatchObject({ ok: false, code: "NO_ACTIVE_QUESTION" });
   });
+
+  it("broadcasts the scoreboard to every connected client when the moderator shows it", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    await emitWithAck(hostSocket, "startGame");
+
+    const playerSawScoreboard = waitForEvent(playerSocket, "scoreboardVisibilityChanged");
+    const showResult = await emitWithAck(hostSocket, "moderator.setScoreboardVisible", {
+      visible: true,
+    });
+    expect(showResult.ok).toBe(true);
+    expect(await playerSawScoreboard).toMatchObject({
+      type: "scoreboardVisibilityChanged",
+      visible: true,
+    });
+
+    const rejoined = await emitWithAck<RejoinSessionResult>(hostSocket, "rejoinSession", {
+      sessionCode: created.sessionCode,
+      playerId: created.playerId,
+    });
+    if (!rejoined.ok) throw new Error("rejoinSession failed");
+    expect(rejoined.scoreboardVisible).toBe(true);
+  });
+
+  it("rejects a non-moderator trying to show the scoreboard to everyone", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    await emitWithAck(hostSocket, "startGame");
+    const result = await emitWithAck(playerSocket, "moderator.setScoreboardVisible", {
+      visible: true,
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
+  });
 });

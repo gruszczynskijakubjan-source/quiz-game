@@ -16,7 +16,11 @@ const translations = {
     "nav.lobby": "Lobby",
     "nav.game": "Game",
     "nav.creator": "Creator",
+    "nav.scores": "Scores",
     "app.title": "QuizGame",
+
+    "scoresScreen.showToEveryone": "Show scores to everyone",
+    "scoresScreen.hideFromEveryone": "Hide scores from everyone",
 
     "createJoin.hostTab": "Host a game",
     "createJoin.joinTab": "Join a game",
@@ -177,6 +181,10 @@ const translations = {
     "nav.lobby": "Lobby",
     "nav.game": "Gra",
     "nav.creator": "Kreator",
+    "nav.scores": "Wyniki",
+
+    "scoresScreen.showToEveryone": "Pokaż wyniki wszystkim",
+    "scoresScreen.hideFromEveryone": "Ukryj wyniki przed wszystkimi",
     "app.title": "QuizGame",
 
     "createJoin.hostTab": "Stwórz grę",

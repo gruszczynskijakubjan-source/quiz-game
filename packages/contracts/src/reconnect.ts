@@ -82,4 +82,6 @@ export interface RejoinSessionResult {
   /** Which round of the session's quiz is active — lets a rejoining moderator's round switcher highlight the right one even without re-uploading the quiz file. */
   readonly currentRoundIndex: number;
   readonly totalRounds: number;
+  /** Whether the moderator currently has the scoreboard broadcast to every player's screen. */
+  readonly scoreboardVisible: boolean;
 }

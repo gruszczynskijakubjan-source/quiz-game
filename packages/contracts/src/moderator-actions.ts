@@ -98,3 +98,9 @@ export type LoadQuizPayload = z.infer<typeof loadQuizPayloadSchema>;
  */
 export const updatePictureModeConfigPayloadSchema = guessThePictureModeConfigSchema.partial();
 export type UpdatePictureModeConfigPayload = z.infer<typeof updatePictureModeConfigPayloadSchema>;
+
+/** Lets the moderator put the current scores up on every player's screen at once (mirrors setPictureFullscreenPayloadSchema's broadcast-a-flag pattern) — works in any game mode, at any point in the game. */
+export const setScoreboardVisiblePayloadSchema = z.object({
+  visible: z.boolean(),
+});
+export type SetScoreboardVisiblePayload = z.infer<typeof setScoreboardVisiblePayloadSchema>;

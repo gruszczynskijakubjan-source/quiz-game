@@ -206,6 +206,16 @@ export const pictureModeConfigChangedEventSchema = z.object({
 });
 export type PictureModeConfigChangedEvent = z.infer<typeof pictureModeConfigChangedEventSchema>;
 
+/** Broadcast when the moderator puts the current scores up on every player's screen at once, or takes them back down. */
+export const scoreboardVisibilityChangedEventSchema = z.object({
+  type: z.literal("scoreboardVisibilityChanged"),
+  sessionCode: z.string().min(1),
+  visible: z.boolean(),
+});
+export type ScoreboardVisibilityChangedEvent = z.infer<
+  typeof scoreboardVisibilityChangedEventSchema
+>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -220,5 +230,6 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   pictureFullscreenChangedEventSchema,
   themeChangedEventSchema,
   pictureModeConfigChangedEventSchema,
+  scoreboardVisibilityChangedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

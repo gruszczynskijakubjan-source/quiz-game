@@ -40,6 +40,9 @@ export class GameSession {
   /** Whether the moderator has enlarged the current picture question to fill every player's screen (guess-the-picture only). Reset whenever the session switches rounds. */
   public pictureFullscreenEnabled = false;
 
+  /** Whether the moderator has put the scoreboard up on every player's screen at once — mode-agnostic, unlike pictureFullscreenEnabled. */
+  public scoreboardBroadcastVisible = false;
+
   /**
    * A quiz uploaded at session-creation time (docs/00-assumptions.md §3.7 —
    * "start a session from a quiz file"), used instead of the built-in demo
