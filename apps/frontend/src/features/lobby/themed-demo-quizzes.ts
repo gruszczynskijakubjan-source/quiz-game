@@ -12,11 +12,12 @@ export interface ThemedDemoQuiz {
  * One ready-to-play demo quiz per built-in theme (packages/contracts/src/themes) —
  * lets the moderator try every theme's full look/sound without hand-writing
  * a quiz file, from either CreateOrJoinPanel's "start with" buttons or
- * LoadQuizControl's mid-session quiz swap. Game modes are spread across the
- * six themes (two classic-quiz, two familiada, two guess-the-picture —one
- * per reveal style) purely for variety; nothing about a theme dictates a
- * mode, so any combination the Test Mode screen offers already covers the
- * rest.
+ * LoadQuizControl's mid-session quiz swap. Game modes are spread across
+ * the themes (classic-quiz, familiada, guess-the-picture in both reveal
+ * styles) purely for variety; nothing about a theme dictates a mode, so
+ * any combination the Test Mode screen offers already covers the rest.
+ * familiada-classic is the one exception worth calling out: it's modeled
+ * on the real TV show, so it's always paired with the familiada demo.
  */
 export function createThemedDemoQuizzes(): ReadonlyArray<ThemedDemoQuiz> {
   const themesById = new Map(BUILT_IN_THEMES.map((theme) => [theme.id, theme]));
@@ -38,5 +39,6 @@ export function createThemedDemoQuizzes(): ReadonlyArray<ThemedDemoQuiz> {
     { theme: themeFor("champions-league"), quiz: createDemoClassicQuiz() },
     { theme: themeFor("cold-case-files"), quiz: createDemoPictureQuiz("blur") },
     { theme: themeFor("wizarding-academy"), quiz: createDemoFamiliadaQuiz() },
+    { theme: themeFor("familiada-classic"), quiz: createDemoFamiliadaQuiz() },
   ];
 }
