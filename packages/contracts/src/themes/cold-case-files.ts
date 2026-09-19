@@ -1,9 +1,16 @@
 import type { Theme } from "../theme.js";
 
-/** Detective/noir styled theme — sepia, typewriter mono, italic serif for questions. Matches the "Akta Zaginionych" mockup variant. */
+/**
+ * Detective/noir styled theme — sepia, typewriter mono, italic serif for
+ * questions. Matches the "Akta Zaginionych" mockup variant. Paired with a
+ * detective's-office backdrop (ColdCaseBackground.tsx), special-cased by
+ * this theme's id at its mount site (theme-provider.tsx) the same way
+ * Neon Arcade's synthwave scene is.
+ */
+export const COLD_CASE_FILES_THEME_ID = "cold-case-files" as const;
 
 export const coldCaseFilesTheme: Theme = {
-  id: "cold-case-files",
+  id: COLD_CASE_FILES_THEME_ID,
   displayName: "Cold Case Files",
   colors: {
     background: "#1a1712",
