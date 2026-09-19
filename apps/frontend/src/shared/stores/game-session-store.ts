@@ -1,6 +1,9 @@
 import { create } from "zustand";
 import type {
   BuzzerEntry,
+  FamiliadaBoardChangedEvent,
+  FamiliadaBoardSlot,
+  FamiliadaQuestionPresentedEvent,
   LobbyPlayer,
   LobbyState,
   LobbyTeam,
@@ -21,6 +24,7 @@ import {
   astraSignalTheme,
   classicQuizModeConfigSchema,
   CLASSIC_QUIZ_GAME_MODE_ID,
+  FAMILIADA_GAME_MODE_ID,
   GUESS_THE_PICTURE_GAME_MODE_ID,
 } from "@quiz-game/contracts";
 import {
@@ -85,6 +89,19 @@ export interface PictureQuestion {
   readonly revealStartEpochMs?: number;
 }
 
+export interface FamiliadaQuestion {
+  readonly roundId: string;
+  readonly questionId: string;
+  readonly prompt: string;
+  readonly answerCount: number;
+  readonly questionNumber: number;
+  readonly totalQuestions: number;
+  readonly revealedAnswers: ReadonlyArray<FamiliadaBoardSlot>;
+  readonly strikes: number;
+  readonly controllingPlayerId: string | null;
+  readonly isStealPhase: boolean;
+}
+
 interface GameSessionState {
   readonly sessionCode: string | null;
   readonly sessionStatus: SessionStatus | null;
@@ -121,6 +138,7 @@ interface GameSessionState {
   readonly totalRounds: number;
   /** Whether the moderator currently has the scoreboard broadcast to every player's screen — mode-agnostic, unlike pictureFullscreen. */
   readonly scoreboardBroadcastVisible: boolean;
+  readonly familiadaQuestion: FamiliadaQuestion | null;
 
   setLocalIdentity: (sessionCode: string, identity: LocalIdentity) => void;
   applyLobbyState: (lobby: LobbyState) => void;
@@ -142,6 +160,8 @@ interface GameSessionState {
   setCustomQuiz: (quiz: Quiz | null) => void;
   setRoundChanged: (roundIndex: number, totalRounds: number) => void;
   setScoreboardBroadcastVisible: (visible: boolean) => void;
+  setFamiliadaQuestionPresented: (event: FamiliadaQuestionPresentedEvent) => void;
+  setFamiliadaBoardChanged: (event: FamiliadaBoardChangedEvent) => void;
   hydrateFromRejoin: (result: RejoinSessionResult) => void;
 }
 
@@ -168,6 +188,7 @@ const INITIAL_STATE = {
   currentRoundIndex: 0,
   totalRounds: 1,
   scoreboardBroadcastVisible: false,
+  familiadaQuestion: null,
 } as const;
 
 export const useGameSessionStore = create<GameSessionState>((set) => ({
@@ -344,6 +365,42 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     set({ scoreboardBroadcastVisible: visible });
   },
 
+  setFamiliadaQuestionPresented: (event): void => {
+    set({
+      familiadaQuestion: {
+        roundId: event.roundId,
+        questionId: event.questionId,
+        prompt: event.prompt,
+        answerCount: event.answerCount,
+        questionNumber: event.questionNumber,
+        totalQuestions: event.totalQuestions,
+        revealedAnswers: [],
+        strikes: 0,
+        controllingPlayerId: null,
+        isStealPhase: false,
+      },
+      currentQuestionPhase: "buzzInPhase",
+      phaseDeadlineEpochMs: null,
+      buzzerQueue: [],
+      roundCompleted: false,
+    });
+  },
+
+  setFamiliadaBoardChanged: (event): void => {
+    set((state) => ({
+      familiadaQuestion:
+        state.familiadaQuestion === null
+          ? null
+          : {
+              ...state.familiadaQuestion,
+              revealedAnswers: event.revealedAnswers,
+              strikes: event.strikes,
+              controllingPlayerId: event.controllingPlayerId,
+              isStealPhase: event.isStealPhase,
+            },
+    }));
+  },
+
   hydrateFromRejoin: (result): void => {
     const identity: StoredSessionIdentity = {
       sessionCode: result.lobby.sessionCode,
@@ -396,19 +453,43 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
                 ? { revealStartEpochMs: result.currentPictureQuestion.revealStartEpochMs }
                 : {}),
             },
+      familiadaQuestion:
+        result.currentFamiliadaQuestion === null
+          ? null
+          : {
+              roundId: result.currentFamiliadaQuestion.roundId,
+              questionId: result.currentFamiliadaQuestion.questionId,
+              prompt: result.currentFamiliadaQuestion.prompt,
+              answerCount: result.currentFamiliadaQuestion.answerCount,
+              questionNumber: result.currentFamiliadaQuestion.questionNumber,
+              totalQuestions: result.currentFamiliadaQuestion.totalQuestions,
+              revealedAnswers: result.currentFamiliadaQuestion.revealedAnswers,
+              strikes: result.currentFamiliadaQuestion.strikes,
+              controllingPlayerId: result.currentFamiliadaQuestion.controllingPlayerId,
+              isStealPhase: result.currentFamiliadaQuestion.isStealPhase,
+            },
       pictureRevealPercent: result.currentPictureQuestion?.revealPercent ?? 0,
       currentQuestionPhase:
-        result.currentQuestion?.phase ?? result.currentPictureQuestion?.phase ?? null,
+        result.currentQuestion?.phase ??
+        result.currentPictureQuestion?.phase ??
+        result.currentFamiliadaQuestion?.phase ??
+        null,
       phaseDeadlineEpochMs:
         result.currentQuestion?.phaseDeadlineEpochMs ??
         result.currentPictureQuestion?.phaseDeadlineEpochMs ??
+        result.currentFamiliadaQuestion?.phaseDeadlineEpochMs ??
         null,
       buzzerQueue:
-        result.currentQuestion?.buzzerQueue ?? result.currentPictureQuestion?.buzzerQueue ?? [],
+        result.currentQuestion?.buzzerQueue ??
+        result.currentPictureQuestion?.buzzerQueue ??
+        result.currentFamiliadaQuestion?.buzzerQueue ??
+        [],
       currentGameModeId:
         result.currentPictureQuestion !== null
           ? GUESS_THE_PICTURE_GAME_MODE_ID
-          : CLASSIC_QUIZ_GAME_MODE_ID,
+          : result.currentFamiliadaQuestion !== null
+            ? FAMILIADA_GAME_MODE_ID
+            : CLASSIC_QUIZ_GAME_MODE_ID,
       playerScores: result.playerScores,
       teamScores: result.teamScores,
       roundCompleted: result.roundCompleted,

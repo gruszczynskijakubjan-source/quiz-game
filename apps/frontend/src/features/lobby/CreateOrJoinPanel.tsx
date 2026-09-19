@@ -19,6 +19,7 @@ import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 import { importQuizFile } from "./import-quiz-file.js";
 import { createDemoPictureQuiz } from "./demo-picture-quiz.js";
+import { createDemoFamiliadaQuiz } from "./demo-familiada-quiz.js";
 import { consumeJoinCodeFromUrl } from "../../app/join-link.js";
 
 const JOIN_CODE_MAX_LENGTH = 4;
@@ -98,6 +99,12 @@ export function CreateOrJoinPanel(): JSX.Element {
         revealStepPercent: pictureRevealStepPercent,
       }),
     );
+    setUploadedTheme(null);
+  }
+
+  function handleUseDemoFamiliadaQuiz(): void {
+    setError(null);
+    setUploadedQuiz(createDemoFamiliadaQuiz());
     setUploadedTheme(null);
   }
 
@@ -239,6 +246,10 @@ export function CreateOrJoinPanel(): JSX.Element {
             <DemoQuizButton
               label={t("createJoin.tryPictureDemoMosaic")}
               onClick={() => handleUseDemoPictureQuiz("mosaic")}
+            />
+            <DemoQuizButton
+              label={t("createJoin.tryFamiliadaDemo")}
+              onClick={handleUseDemoFamiliadaQuiz}
             />
           </div>
         </Field>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { revealModeSchema, revealStyleSchema } from "./game-modes/guess-the-picture.js";
+import { MAX_FAMILIADA_STRIKES } from "./game-modes/familiada.js";
 import { themeSchema } from "./theme.js";
 
 const MAX_REVEAL_PERCENT = 100;
@@ -216,6 +217,51 @@ export type ScoreboardVisibilityChangedEvent = z.infer<
   typeof scoreboardVisibilityChangedEventSchema
 >;
 
+/**
+ * Broadcast once per question for "familiada" — the sibling of
+ * questionPresentedEvent/pictureQuestionPresentedEvent, kept separate for
+ * the same reason those two are: the question content (a ranked board of
+ * hidden answers) doesn't overlap with either. `answerCount` alone (not the
+ * answers themselves) is enough for a client to render the right number of
+ * hidden slots before anything is revealed — familiadaBoardChangedEvent
+ * below is what actually fills them in.
+ */
+export const familiadaQuestionPresentedEventSchema = z.object({
+  type: z.literal("familiadaQuestionPresented"),
+  sessionCode: z.string().min(1),
+  roundId: z.string().min(1),
+  questionId: z.string().min(1),
+  prompt: z.string().min(1),
+  answerCount: z.number().int().positive(),
+  questionNumber: z.number().int().positive(),
+  totalQuestions: z.number().int().positive(),
+  buzzInTimeoutMs: z.number().int().positive(),
+});
+export type FamiliadaQuestionPresentedEvent = z.infer<typeof familiadaQuestionPresentedEventSchema>;
+
+export const familiadaBoardSlotSchema = z.object({
+  index: z.number().int().nonnegative(),
+  text: z.string().min(1),
+  points: z.number().int().positive(),
+});
+export type FamiliadaBoardSlot = z.infer<typeof familiadaBoardSlotSchema>;
+
+/**
+ * Broadcast whenever the board changes — a reveal, a strike, control
+ * passing to whoever buzzed in first, or a steal attempt opening. One event
+ * for all four instead of one each, since a client always needs to
+ * re-render the whole board state together anyway (docs/04-game-modes-catalog.md).
+ */
+export const familiadaBoardChangedEventSchema = z.object({
+  type: z.literal("familiadaBoardChanged"),
+  sessionCode: z.string().min(1),
+  revealedAnswers: z.array(familiadaBoardSlotSchema),
+  strikes: z.number().int().min(0).max(MAX_FAMILIADA_STRIKES),
+  controllingPlayerId: z.string().min(1).nullable(),
+  isStealPhase: z.boolean(),
+});
+export type FamiliadaBoardChangedEvent = z.infer<typeof familiadaBoardChangedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -231,5 +277,7 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   themeChangedEventSchema,
   pictureModeConfigChangedEventSchema,
   scoreboardVisibilityChangedEventSchema,
+  familiadaQuestionPresentedEventSchema,
+  familiadaBoardChangedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

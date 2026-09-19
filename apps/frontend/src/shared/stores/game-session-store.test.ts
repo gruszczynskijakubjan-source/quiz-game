@@ -248,6 +248,60 @@ describe("useGameSessionStore", () => {
     expect(useGameSessionStore.getState().pictureQuestion?.revealStartEpochMs).toBe(5_000);
   });
 
+  it("setFamiliadaQuestionPresented starts a fresh empty board", () => {
+    useGameSessionStore.getState().setFamiliadaQuestionPresented({
+      type: "familiadaQuestionPresented",
+      sessionCode: "R78Z",
+      roundId: "round-1",
+      questionId: "q1",
+      prompt: "Name something in a kitchen",
+      answerCount: 4,
+      questionNumber: 1,
+      totalQuestions: 1,
+      buzzInTimeoutMs: 15_000,
+    });
+
+    const state = useGameSessionStore.getState();
+    expect(state.familiadaQuestion).toMatchObject({
+      prompt: "Name something in a kitchen",
+      answerCount: 4,
+      revealedAnswers: [],
+      strikes: 0,
+      controllingPlayerId: null,
+      isStealPhase: false,
+    });
+    expect(state.currentQuestionPhase).toBe("buzzInPhase");
+  });
+
+  it("setFamiliadaBoardChanged merges the latest board state into the active question", () => {
+    useGameSessionStore.getState().setFamiliadaQuestionPresented({
+      type: "familiadaQuestionPresented",
+      sessionCode: "R78Z",
+      roundId: "round-1",
+      questionId: "q1",
+      prompt: "Name something in a kitchen",
+      answerCount: 4,
+      questionNumber: 1,
+      totalQuestions: 1,
+      buzzInTimeoutMs: 15_000,
+    });
+
+    useGameSessionStore.getState().setFamiliadaBoardChanged({
+      type: "familiadaBoardChanged",
+      sessionCode: "R78Z",
+      revealedAnswers: [{ index: 0, text: "Stove", points: 40 }],
+      strikes: 1,
+      controllingPlayerId: "p1",
+      isStealPhase: false,
+    });
+
+    expect(useGameSessionStore.getState().familiadaQuestion).toMatchObject({
+      revealedAnswers: [{ index: 0, text: "Stove", points: 40 }],
+      strikes: 1,
+      controllingPlayerId: "p1",
+    });
+  });
+
   it("leaveSession resets every field back to its initial value", () => {
     useGameSessionStore
       .getState()

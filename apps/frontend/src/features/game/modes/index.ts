@@ -4,3 +4,4 @@
 // branch anywhere else.
 import "./classic-quiz/index.js";
 import "./guess-the-picture/index.js";
+import "./familiada/index.js";

@@ -31,6 +31,7 @@ const translations = {
     "createJoin.quizFileLoaded": 'Loaded "{title}" — leave blank to play the demo round instead.',
     "createJoin.tryPictureDemoBlur": "Try guess-the-picture (blur)",
     "createJoin.tryPictureDemoMosaic": "Try guess-the-picture (mosaic)",
+    "createJoin.tryFamiliadaDemo": "Try familiada",
     "createJoin.pictureRevealSettingsHint":
       "Picture round reveal (applies to the demo buttons above)",
     "createJoin.errorNoName": "Enter your name first.",
@@ -88,6 +89,13 @@ const translations = {
     "playerView.correct": "Correct!",
     "playerView.notQuite": "Not quite.",
     "playerView.questionClosed": "Question closed — waiting for the next one.",
+
+    "familiada.whichAnswer": "Which answer did they name?",
+    "familiada.wrongGuess": "Wrong guess",
+    "familiada.revealOrStrike": "Reveal the answer they gave, or record a strike",
+    "familiada.strike": "Strike",
+    "familiada.stealOpen": "Steal! One guess wins the whole pot.",
+    "familiada.inControl": "{name}'s team is in control of the board",
 
     "pictureHostView.revealMore": "Reveal more",
     "pictureHostView.fullscreenOn": "Fullscreen for players",
@@ -197,6 +205,7 @@ const translations = {
       'Wczytano "{title}" — zostaw puste, aby zagrać rundę demonstracyjną.',
     "createJoin.tryPictureDemoBlur": "Wypróbuj zgadywanie obrazka (rozmycie)",
     "createJoin.tryPictureDemoMosaic": "Wypróbuj zgadywanie obrazka (mozaika)",
+    "createJoin.tryFamiliadaDemo": "Wypróbuj familiadę",
     "createJoin.pictureRevealSettingsHint":
       "Odsłanianie w rundzie z obrazkiem (dotyczy przycisków demo powyżej)",
     "createJoin.errorNoName": "Najpierw wpisz swoje imię.",
@@ -254,6 +263,13 @@ const translations = {
     "playerView.correct": "Poprawnie!",
     "playerView.notQuite": "Niestety, źle.",
     "playerView.questionClosed": "Pytanie zamknięte — czekaj na kolejne.",
+
+    "familiada.whichAnswer": "Jakiej odpowiedzi udzielili?",
+    "familiada.wrongGuess": "Zła odpowiedź",
+    "familiada.revealOrStrike": "Odsłoń podaną odpowiedź albo zapisz błąd",
+    "familiada.strike": "Błąd",
+    "familiada.stealOpen": "Przejęcie! Jedna odpowiedź wygrywa całą pulę.",
+    "familiada.inControl": "Drużyna gracza {name} kontroluje tablicę",
 
     "pictureHostView.revealMore": "Odsłoń więcej",
     "pictureHostView.fullscreenOn": "Pełny ekran dla graczy",

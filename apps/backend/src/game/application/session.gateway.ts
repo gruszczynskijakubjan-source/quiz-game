@@ -12,12 +12,16 @@ import type { Server, Socket } from "socket.io";
 import {
   classicQuizModeConfigSchema,
   ERROR_CODES,
+  FAMILIADA_GAME_MODE_ID,
   GUESS_THE_PICTURE_GAME_MODE_ID,
   assignTeamPayloadSchema,
   advancePhasePayloadSchema,
   answerAbcdPayloadSchema,
   createSessionPayloadSchema,
   createTeamPayloadSchema,
+  familiadaResolveBuzzPayloadSchema,
+  familiadaRevealPayloadSchema,
+  familiadaStealPayloadSchema,
   joinSessionPayloadSchema,
   loadQuizPayloadSchema,
   overrideScorePayloadSchema,
@@ -38,12 +42,16 @@ import {
   type CreateSessionPayload,
   type CreateSessionResult,
   type CreateTeamPayload,
+  type FamiliadaResolveBuzzPayload,
+  type FamiliadaRevealPayload,
+  type FamiliadaStealPayload,
   type GameEvent,
   type JoinSessionPayload,
   type JoinSessionResult,
   type LobbyEvent,
   type OverrideScorePayload,
   type QuestionPhase,
+  type RejoinedFamiliadaQuestion,
   type RejoinedPictureQuestion,
   type RejoinedQuestion,
   type LoadQuizPayload,
@@ -66,7 +74,13 @@ import {
   PictureRevealOrchestratorService,
   type PresentedPictureQuestionView,
 } from "./picture-reveal-orchestrator.service.js";
+import {
+  FamiliadaOrchestratorService,
+  type PresentedFamiliadaQuestionView,
+} from "./familiada-orchestrator.service.js";
 import { TimeoutSchedulerService } from "./timeout-scheduler.service.js";
+import { BuzzerQueue } from "../domain/buzzer-queue.js";
+import { QuestionStateMachine } from "../domain/question-state-machine.js";
 import type { PlayerScore } from "../domain/score-board.js";
 
 const BASE_POINT = 1;
@@ -142,6 +156,8 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     @Inject(RoundOrchestratorService) private readonly roundOrchestrator: RoundOrchestratorService,
     @Inject(PictureRevealOrchestratorService)
     private readonly pictureOrchestrator: PictureRevealOrchestratorService,
+    @Inject(FamiliadaOrchestratorService)
+    private readonly familiadaOrchestrator: FamiliadaOrchestratorService,
     @Inject(TimeoutSchedulerService) private readonly timeoutScheduler: TimeoutSchedulerService,
   ) {}
 
@@ -236,12 +252,15 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       this.broadcastLobbyUpdated(session);
 
       const isPicture = this.isPictureRound(session);
+      const isFamiliada = this.isFamiliadaRound(session);
       const buzzerQueueSnapshot = this.buzzerQueueSnapshot(session);
-      const currentQuestion = isPicture
-        ? null
-        : this.buildRejoinedQuestion(session, buzzerQueueSnapshot);
+      const currentQuestion =
+        isPicture || isFamiliada ? null : this.buildRejoinedQuestion(session, buzzerQueueSnapshot);
       const currentPictureQuestion = isPicture
         ? this.buildRejoinedPictureQuestion(session, buzzerQueueSnapshot)
+        : null;
+      const currentFamiliadaQuestion = isFamiliada
+        ? this.buildRejoinedFamiliadaQuestion(session, buzzerQueueSnapshot)
         : null;
 
       const lobby = session.lobby.toLobbyState(session.sessionCode);
@@ -260,11 +279,13 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         role: player.role,
         lobby,
         theme: session.theme,
-        timerSettings: isPicture
-          ? classicQuizModeConfigSchema.parse({})
-          : this.roundOrchestrator.currentTimerSettings(session),
+        timerSettings:
+          isPicture || isFamiliada
+            ? classicQuizModeConfigSchema.parse({})
+            : this.roundOrchestrator.currentTimerSettings(session),
         currentQuestion,
         currentPictureQuestion,
+        currentFamiliadaQuestion,
         roundCompleted: session.roundCompleted,
         playerScores: session.scoreBoard.snapshot(),
         teamScores,
@@ -361,6 +382,9 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       if (this.isPictureRound(session)) {
         const pictureView = this.pictureOrchestrator.startRound(session);
         this.presentPictureQuestion(session, pictureView);
+      } else if (this.isFamiliadaRound(session)) {
+        const familiadaView = this.familiadaOrchestrator.startRound(session);
+        this.presentFamiliadaQuestion(session, familiadaView);
       } else {
         const view = this.roundOrchestrator.startRound(session);
         this.broadcastQuestionPresented(session, view);
@@ -515,9 +539,12 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       this.timeoutScheduler.cancel(session.sessionCode);
 
       const isPicture = this.isPictureRound(session);
+      const isFamiliada = this.isFamiliadaRound(session);
       const hasNextQuestion = isPicture
         ? this.pictureOrchestrator.hasNextQuestion(session)
-        : this.roundOrchestrator.hasNextQuestion(session);
+        : isFamiliada
+          ? this.familiadaOrchestrator.hasNextQuestion(session)
+          : this.roundOrchestrator.hasNextQuestion(session);
 
       if (!hasNextQuestion) {
         session.roundCompleted = true;
@@ -531,6 +558,9 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       if (isPicture) {
         const pictureView = this.pictureOrchestrator.advanceToNextQuestion(session);
         this.presentPictureQuestion(session, pictureView);
+      } else if (isFamiliada) {
+        const familiadaView = this.familiadaOrchestrator.advanceToNextQuestion(session);
+        this.presentFamiliadaQuestion(session, familiadaView);
       } else {
         const view = this.roundOrchestrator.advanceToNextQuestion(session);
         this.broadcastQuestionPresented(session, view);
@@ -740,6 +770,148 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     });
   }
 
+  // --- Familiada (docs/04-game-modes-catalog.md) -----------------------
+
+  @SubscribeMessage("moderator.familiadaResolveBuzz")
+  public handleFamiliadaResolveBuzz(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult<{ correct: boolean }> {
+    return this.runAction(() => {
+      const payload: FamiliadaResolveBuzzPayload =
+        familiadaResolveBuzzPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+      this.timeoutScheduler.cancel(session.sessionCode);
+
+      if (!this.isFamiliadaRound(session)) {
+        throw new NoActiveQuestionError();
+      }
+
+      const phase = session.currentQuestion.phase;
+
+      if (phase !== "buzzInPhase" && phase !== "moderatorResolution") {
+        throw new AbcdNotOpenError();
+      }
+
+      if (phase === "buzzInPhase") {
+        session.currentQuestion.transitionTo("moderatorResolution");
+      }
+
+      const { correct } = this.familiadaOrchestrator.resolveInitialBuzz(
+        session,
+        payload.playerId,
+        payload.answerIndex,
+      );
+
+      if (!correct) {
+        // A wrong face-off guess charges no strike (strikes only count
+        // against a team already in control) — just reopen the buzzer for
+        // everyone else, the same trick beginActiveQuestion uses to reset
+        // to buzzInPhase (a fresh QuestionStateMachine, since the machine
+        // itself has no transition back from moderatorResolution).
+        session.buzzerQueue = new BuzzerQueue();
+        session.currentQuestion = new QuestionStateMachine();
+        session.currentQuestion.transitionTo("buzzInPhase");
+        this.broadcastBuzzerQueue(session);
+        this.presentFamiliadaBuzzInPhase(session);
+        return { correct };
+      }
+
+      this.broadcastQuestionState(session);
+      this.broadcastFamiliadaBoardChanged(session);
+      return { correct };
+    });
+  }
+
+  @SubscribeMessage("moderator.familiadaReveal")
+  public handleFamiliadaReveal(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult<{ allRevealed: boolean }> {
+    return this.runAction(() => {
+      const payload: FamiliadaRevealPayload = familiadaRevealPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      if (!this.isFamiliadaRound(session) || session.familiadaControllingPlayerId === null) {
+        throw new NoActiveQuestionError();
+      }
+
+      const { allRevealed } = this.familiadaOrchestrator.revealAnswerAt(
+        session,
+        payload.answerIndex,
+      );
+      this.broadcastFamiliadaBoardChanged(session);
+
+      if (allRevealed) {
+        this.awardFamiliadaPot(session, session.familiadaControllingPlayerId);
+      }
+
+      return { allRevealed };
+    });
+  }
+
+  @SubscribeMessage("moderator.familiadaStrike")
+  public handleFamiliadaStrike(
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult<{ strikes: number; stealOpened: boolean }> {
+    return this.runAction(() => {
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      if (!this.isFamiliadaRound(session) || session.familiadaControllingPlayerId === null) {
+        throw new NoActiveQuestionError();
+      }
+
+      const { strikes, stealOpened } = this.familiadaOrchestrator.strike(session);
+      this.broadcastFamiliadaBoardChanged(session);
+
+      return { strikes, stealOpened };
+    });
+  }
+
+  @SubscribeMessage("moderator.familiadaSteal")
+  public handleFamiliadaSteal(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult<{ correct: boolean }> {
+    return this.runAction(() => {
+      const payload: FamiliadaStealPayload = familiadaStealPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      if (!this.isFamiliadaRound(session) || !session.familiadaIsStealPhase) {
+        throw new NoActiveQuestionError();
+      }
+
+      const { correct } = this.familiadaOrchestrator.resolveSteal(session, payload.answerIndex);
+      session.familiadaIsStealPhase = false;
+
+      const awardedPlayerId = correct ? payload.playerId : session.familiadaControllingPlayerId;
+      this.awardFamiliadaPot(session, awardedPlayerId);
+      this.broadcastFamiliadaBoardChanged(session);
+
+      return { correct };
+    });
+  }
+
+  /** Awards the question's current running pot (the sum of every revealed slot's points) to whoever won it — the controlling team when the board fills up, or whichever side the steal favored. A no-op if there's nothing to award. */
+  private awardFamiliadaPot(session: GameSession, playerId: string | null): void {
+    if (playerId === null) {
+      return;
+    }
+
+    const potPoints = this.familiadaOrchestrator.potPoints(session);
+
+    if (potPoints <= 0) {
+      return;
+    }
+
+    const score = session.scoreBoard.addSystemPoints(playerId, potPoints);
+    this.broadcastPlayerAndTeamScore(session, playerId, score);
+  }
+
   // --- Phase transitions + auto-timeouts --------------------------------
 
   /**
@@ -925,6 +1097,92 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     return gameModeId === GUESS_THE_PICTURE_GAME_MODE_ID;
   }
 
+  /** Same currentRoundIndex-first reasoning as isPictureRound above — see its doc comment. */
+  private isFamiliadaRound(session: GameSession): boolean {
+    const gameModeId =
+      session.customQuiz?.rounds[session.currentRoundIndex]?.gameModeId ??
+      session.activeRound?.gameModeId;
+
+    return gameModeId === FAMILIADA_GAME_MODE_ID;
+  }
+
+  /**
+   * Broadcasts a freshly-presented familiada question (the empty board)
+   * and opens the buzzer for the face-off — unlike classic-quiz/picture,
+   * there's no auto-open/auto-close timeout to schedule here: the deadline
+   * is shown for reference only, and the moderator drives every transition
+   * by hand (docs/04-game-modes-catalog.md's familiada entry).
+   */
+  private presentFamiliadaQuestion(
+    session: GameSession,
+    view: PresentedFamiliadaQuestionView,
+  ): void {
+    this.broadcastGameEvent(session, {
+      type: "familiadaQuestionPresented",
+      sessionCode: session.sessionCode,
+      roundId: view.roundId,
+      questionId: view.questionId,
+      prompt: view.prompt,
+      answerCount: view.answerCount,
+      questionNumber: view.questionNumber,
+      totalQuestions: view.totalQuestions,
+      buzzInTimeoutMs: view.modeConfig.buzzInTimeoutMs,
+    });
+
+    this.presentFamiliadaBuzzInPhase(session);
+    this.broadcastFamiliadaBoardChanged(session);
+  }
+
+  private presentFamiliadaBuzzInPhase(session: GameSession): void {
+    const view = this.familiadaOrchestrator.currentQuestionView(session);
+    const deadline = view !== null ? Date.now() + view.modeConfig.buzzInTimeoutMs : undefined;
+    this.broadcastQuestionState(session, deadline);
+  }
+
+  private broadcastFamiliadaBoardChanged(session: GameSession): void {
+    const board = this.familiadaOrchestrator.boardState(session);
+
+    this.broadcastGameEvent(session, {
+      type: "familiadaBoardChanged",
+      sessionCode: session.sessionCode,
+      revealedAnswers: [...board.revealedAnswers],
+      strikes: board.strikes,
+      controllingPlayerId: board.controllingPlayerId,
+      isStealPhase: board.isStealPhase,
+    });
+  }
+
+  private buildRejoinedFamiliadaQuestion(
+    session: GameSession,
+    buzzerQueueSnapshot: ReturnType<SessionGateway["buzzerQueueSnapshot"]>,
+  ): RejoinedFamiliadaQuestion | null {
+    const view = this.familiadaOrchestrator.currentQuestionView(session);
+
+    if (view === null) {
+      return null;
+    }
+
+    const board = this.familiadaOrchestrator.boardState(session);
+
+    return {
+      roundId: view.roundId,
+      questionId: view.questionId,
+      prompt: view.prompt,
+      answerCount: view.answerCount,
+      questionNumber: view.questionNumber,
+      totalQuestions: view.totalQuestions,
+      phase: session.currentQuestion.phase,
+      ...(session.phaseDeadlineEpochMs !== null
+        ? { phaseDeadlineEpochMs: session.phaseDeadlineEpochMs }
+        : {}),
+      buzzerQueue: buzzerQueueSnapshot,
+      revealedAnswers: board.revealedAnswers,
+      strikes: board.strikes,
+      controllingPlayerId: board.controllingPlayerId,
+      isStealPhase: board.isStealPhase,
+    };
+  }
+
   /**
    * Broadcasts a freshly-presented picture question and, for "timer"
    * reveal mode, records the reveal's start time so clients (including
@@ -983,6 +1241,9 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     if (this.isPictureRound(session)) {
       const pictureView = this.pictureOrchestrator.startRound(session);
       this.presentPictureQuestion(session, pictureView);
+    } else if (this.isFamiliadaRound(session)) {
+      const familiadaView = this.familiadaOrchestrator.startRound(session);
+      this.presentFamiliadaQuestion(session, familiadaView);
     } else {
       const view = this.roundOrchestrator.startRound(session);
       this.broadcastQuestionPresented(session, view);

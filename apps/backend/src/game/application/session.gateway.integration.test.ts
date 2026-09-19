@@ -4,12 +4,15 @@ import { NestFastifyApplication, FastifyAdapter } from "@nestjs/platform-fastify
 import { io, type Socket } from "socket.io-client";
 import {
   CLASSIC_QUIZ_GAME_MODE_ID,
+  FAMILIADA_GAME_MODE_ID,
   GUESS_THE_PICTURE_GAME_MODE_ID,
   classicQuizModeConfigSchema,
+  familiadaModeConfigSchema,
   guessThePictureModeConfigSchema,
   type ActionResult,
   type ClassicQuizAnswerKey,
   type CreateSessionResult,
+  type FamiliadaAnswerKey,
   type GameEvent,
   type GuessThePictureAnswerKey,
   type JoinSessionResult,
@@ -105,6 +108,36 @@ function createPictureQuiz(revealMode: "timer" | "moderator"): Quiz {
               imageUrl: "https://example.com/picture.png",
               answer: "A lighthouse",
             } satisfies GuessThePictureAnswerKey,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function createFamiliadaQuiz(): Quiz {
+  return {
+    id: "familiada-quiz-1",
+    title: "Familiada Round",
+    rounds: [
+      {
+        id: "familiada-round-1",
+        gameModeId: FAMILIADA_GAME_MODE_ID,
+        orderIndex: 0,
+        modeConfig: familiadaModeConfigSchema.parse({ buzzInTimeoutMs: 15_000 }),
+        questions: [
+          {
+            id: "fq1",
+            orderIndex: 0,
+            prompt: "Name something you find in a kitchen",
+            answerKey: {
+              answers: [
+                { text: "Stove", points: 40 },
+                { text: "Fridge", points: 30 },
+                { text: "Sink", points: 20 },
+                { text: "Table", points: 10 },
+              ],
+            } satisfies FamiliadaAnswerKey,
           },
         ],
       },
@@ -879,5 +912,281 @@ describe("SessionGateway (integration)", () => {
     });
 
     expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
+  });
+
+  describe("familiada", () => {
+    it("runs a full board through to a controlling team winning the pot", async () => {
+      const hostSocket = connectClient();
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+        quiz: createFamiliadaQuiz(),
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      const playerSocket = connectClient();
+      const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Kuba",
+      });
+      if (!joined.ok) throw new Error("joinSession failed");
+
+      const questionPresented = waitForEvent(hostSocket, "familiadaQuestionPresented");
+      await emitWithAck(hostSocket, "startGame");
+      const presented = await questionPresented;
+      expect(presented).toMatchObject({ type: "familiadaQuestionPresented", answerCount: 4 });
+
+      await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+
+      const boardAfterFaceoff = waitForEvent(hostSocket, "familiadaBoardChanged");
+      const resolveResult = await emitWithAck<{ correct: boolean }>(
+        hostSocket,
+        "moderator.familiadaResolveBuzz",
+        { playerId: joined.playerId, answerIndex: 0 },
+      );
+      expect(resolveResult).toEqual({ ok: true, correct: true });
+      expect(await boardAfterFaceoff).toMatchObject({
+        type: "familiadaBoardChanged",
+        revealedAnswers: [{ index: 0, text: "Stove", points: 40 }],
+        controllingPlayerId: joined.playerId,
+      });
+
+      await emitWithAck(hostSocket, "moderator.familiadaReveal", { answerIndex: 1 });
+      await emitWithAck(hostSocket, "moderator.familiadaReveal", { answerIndex: 2 });
+
+      const finalScore = waitForEvent(hostSocket, "playerScoreUpdated");
+      const lastReveal = await emitWithAck<{ allRevealed: boolean }>(
+        hostSocket,
+        "moderator.familiadaReveal",
+        { answerIndex: 3 },
+      );
+      expect(lastReveal).toEqual({ ok: true, allRevealed: true });
+
+      // 40 + 30 + 20 + 10 = 100, awarded only once the board fills up.
+      expect(await finalScore).toMatchObject({
+        type: "playerScoreUpdated",
+        playerId: joined.playerId,
+        systemPoints: 100,
+      });
+    });
+
+    it("reopens the buzzer without a strike when the face-off guess is wrong", async () => {
+      const hostSocket = connectClient();
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+        quiz: createFamiliadaQuiz(),
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      const playerSocket = connectClient();
+      const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Kuba",
+      });
+      if (!joined.ok) throw new Error("joinSession failed");
+
+      await emitWithAck(hostSocket, "startGame");
+      await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+
+      const phaseReopened = waitForEvent(hostSocket, "questionStateChanged");
+      const resolveResult = await emitWithAck<{ correct: boolean }>(
+        hostSocket,
+        "moderator.familiadaResolveBuzz",
+        { playerId: joined.playerId, answerIndex: null },
+      );
+      expect(resolveResult).toEqual({ ok: true, correct: false });
+      expect(await phaseReopened).toMatchObject({
+        type: "questionStateChanged",
+        phase: "buzzInPhase",
+      });
+
+      // Buzzing again must work — proof the buzzer queue was actually reset.
+      const secondBuzz = await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+      expect(secondBuzz).toEqual({ ok: true, arrivalRank: 1 });
+    });
+
+    it("opens a steal after three strikes and awards the pot to a correct steal", async () => {
+      const hostSocket = connectClient();
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+        quiz: createFamiliadaQuiz(),
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      const playerSocket = connectClient();
+      const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Kuba",
+      });
+      if (!joined.ok) throw new Error("joinSession failed");
+
+      const stealerSocket = connectClient();
+      const stealerJoined = await emitWithAck<JoinSessionResult>(stealerSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Ola",
+      });
+      if (!stealerJoined.ok) throw new Error("joinSession failed");
+
+      await emitWithAck(hostSocket, "startGame");
+      await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: joined.playerId,
+        answerIndex: 0,
+      });
+
+      await emitWithAck(hostSocket, "moderator.familiadaStrike");
+      await emitWithAck(hostSocket, "moderator.familiadaStrike");
+
+      const boardAtThirdStrike = waitForEvent(hostSocket, "familiadaBoardChanged");
+      const thirdStrike = await emitWithAck<{ strikes: number; stealOpened: boolean }>(
+        hostSocket,
+        "moderator.familiadaStrike",
+      );
+      expect(thirdStrike).toEqual({ ok: true, strikes: 3, stealOpened: true });
+      expect(await boardAtThirdStrike).toMatchObject({
+        type: "familiadaBoardChanged",
+        strikes: 3,
+        isStealPhase: true,
+      });
+
+      const stealerScore = waitForEvent(hostSocket, "playerScoreUpdated");
+      const stealResult = await emitWithAck<{ correct: boolean }>(
+        hostSocket,
+        "moderator.familiadaSteal",
+        { playerId: stealerJoined.playerId, answerIndex: 1 },
+      );
+      expect(stealResult).toEqual({ ok: true, correct: true });
+
+      // 40 (already revealed by the controller) + 30 (the steal) = 70, all to the stealer.
+      expect(await stealerScore).toMatchObject({
+        type: "playerScoreUpdated",
+        playerId: stealerJoined.playerId,
+        systemPoints: 70,
+      });
+    });
+
+    it("awards the pot back to the controller when the steal attempt misses", async () => {
+      const hostSocket = connectClient();
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+        quiz: createFamiliadaQuiz(),
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      const playerSocket = connectClient();
+      const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Kuba",
+      });
+      if (!joined.ok) throw new Error("joinSession failed");
+
+      await emitWithAck(hostSocket, "startGame");
+      await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: joined.playerId,
+        answerIndex: 0,
+      });
+      await emitWithAck(hostSocket, "moderator.familiadaStrike");
+      await emitWithAck(hostSocket, "moderator.familiadaStrike");
+      await emitWithAck(hostSocket, "moderator.familiadaStrike");
+
+      const controllerScore = waitForEvent(hostSocket, "playerScoreUpdated");
+      const stealResult = await emitWithAck<{ correct: boolean }>(
+        hostSocket,
+        "moderator.familiadaSteal",
+        { playerId: "some-other-player-id", answerIndex: null },
+      );
+      expect(stealResult).toEqual({ ok: true, correct: false });
+
+      expect(await controllerScore).toMatchObject({
+        type: "playerScoreUpdated",
+        playerId: joined.playerId,
+        systemPoints: 40,
+      });
+    });
+
+    it("rejects a non-moderator trying to resolve the familiada face-off", async () => {
+      const hostSocket = connectClient();
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+        quiz: createFamiliadaQuiz(),
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      const playerSocket = connectClient();
+      const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Kuba",
+      });
+      if (!joined.ok) throw new Error("joinSession failed");
+
+      await emitWithAck(hostSocket, "startGame");
+      const result = await emitWithAck(playerSocket, "moderator.familiadaResolveBuzz", {
+        playerId: joined.playerId,
+        answerIndex: 0,
+      });
+
+      expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
+    });
+
+    it("rejects revealing an answer outside a familiada round", async () => {
+      const hostSocket = connectClient();
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      await emitWithAck(hostSocket, "startGame");
+      const result = await emitWithAck(hostSocket, "moderator.familiadaReveal", {
+        answerIndex: 0,
+      });
+
+      expect(result).toMatchObject({ ok: false, code: "NO_ACTIVE_QUESTION" });
+    });
+
+    it("keeps the roster and scores when switching from familiada to a classic-quiz round", async () => {
+      const hostSocket = connectClient();
+      const mixedQuiz = createFamiliadaQuiz();
+      const classicQuiz = createMixedModeQuiz();
+      mixedQuiz.rounds = [...mixedQuiz.rounds, ...classicQuiz.rounds];
+
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+        quiz: mixedQuiz,
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      const playerSocket = connectClient();
+      const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Kuba",
+      });
+      if (!joined.ok) throw new Error("joinSession failed");
+
+      await emitWithAck(hostSocket, "startGame");
+      await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: joined.playerId,
+        answerIndex: 0,
+      });
+      await emitWithAck(hostSocket, "moderator.familiadaReveal", { answerIndex: 1 });
+      await emitWithAck(hostSocket, "moderator.familiadaReveal", { answerIndex: 2 });
+      await emitWithAck(hostSocket, "moderator.familiadaReveal", { answerIndex: 3 });
+
+      const questionPresented = waitForEvent(hostSocket, "questionPresented");
+      const switchResult = await emitWithAck(hostSocket, "moderator.switchRound", {
+        roundIndex: 1,
+      });
+      expect(switchResult.ok).toBe(true);
+      expect(await questionPresented).toMatchObject({ type: "questionPresented" });
+
+      const rejoined = await emitWithAck<RejoinSessionResult>(hostSocket, "rejoinSession", {
+        sessionCode: created.sessionCode,
+        playerId: created.playerId,
+      });
+      if (!rejoined.ok) throw new Error("rejoinSession failed");
+      expect(
+        rejoined.playerScores.find((score) => score.playerId === joined.playerId),
+      ).toMatchObject({ systemPoints: 100 });
+    });
   });
 });

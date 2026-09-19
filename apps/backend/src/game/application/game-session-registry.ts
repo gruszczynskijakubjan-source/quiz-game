@@ -86,6 +86,12 @@ export class GameSession {
   /** The "guess-the-picture" mode's "timer" reveal start time, so a rejoining client can compute how far the reveal has progressed. Null outside that mode/reveal style. */
   public pictureRevealStartEpochMs: number | null = null;
 
+  /** The "familiada" mode's board state — which slots are revealed, how many strikes the controlling team has taken, who has control, and whether the other team is on their one steal attempt. Reset every time a new question begins. */
+  public familiadaRevealedAnswerIndices: number[] = [];
+  public familiadaStrikes = 0;
+  public familiadaControllingPlayerId: string | null = null;
+  public familiadaIsStealPhase = false;
+
   private lastActivityAtEpochMs: number;
 
   public constructor(

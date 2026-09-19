@@ -1,5 +1,9 @@
 import { io, type Socket } from "socket.io-client";
-import { CLASSIC_QUIZ_GAME_MODE_ID, GUESS_THE_PICTURE_GAME_MODE_ID } from "@quiz-game/contracts";
+import {
+  CLASSIC_QUIZ_GAME_MODE_ID,
+  FAMILIADA_GAME_MODE_ID,
+  GUESS_THE_PICTURE_GAME_MODE_ID,
+} from "@quiz-game/contracts";
 import type {
   ActionResult,
   AdvancePhasePayload,
@@ -8,6 +12,9 @@ import type {
   CreateSessionPayload,
   CreateSessionResult,
   CreateTeamPayload,
+  FamiliadaResolveBuzzPayload,
+  FamiliadaRevealPayload,
+  FamiliadaStealPayload,
   GameEvent,
   JoinSessionPayload,
   JoinSessionResult,
@@ -104,6 +111,13 @@ function applyGameEvent(event: GameEvent): void {
     case "scoreboardVisibilityChanged":
       store.setScoreboardBroadcastVisible(event.visible);
       return;
+    case "familiadaQuestionPresented":
+      store.setActiveGameMode(FAMILIADA_GAME_MODE_ID);
+      store.setFamiliadaQuestionPresented(event);
+      return;
+    case "familiadaBoardChanged":
+      store.setFamiliadaBoardChanged(event);
+      return;
   }
 }
 
@@ -126,6 +140,8 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("themeChanged", applyGameEvent);
   socket.on("pictureModeConfigChanged", applyGameEvent);
   socket.on("scoreboardVisibilityChanged", applyGameEvent);
+  socket.on("familiadaQuestionPresented", applyGameEvent);
+  socket.on("familiadaBoardChanged", applyGameEvent);
 
   return socket;
 }
@@ -249,4 +265,33 @@ export function setPictureFullscreen(
   payload: SetPictureFullscreenPayload,
 ): Promise<ActionResult> {
   return emitAction(socket, "moderator.setPictureFullscreen", payload);
+}
+
+// --- Familiada -----------------------------------------------------------
+
+export function familiadaResolveBuzz(
+  socket: Socket,
+  payload: FamiliadaResolveBuzzPayload,
+): Promise<ActionResult<{ correct: boolean }>> {
+  return emitAction(socket, "moderator.familiadaResolveBuzz", payload);
+}
+
+export function familiadaReveal(
+  socket: Socket,
+  payload: FamiliadaRevealPayload,
+): Promise<ActionResult<{ allRevealed: boolean }>> {
+  return emitAction(socket, "moderator.familiadaReveal", payload);
+}
+
+export function familiadaStrike(
+  socket: Socket,
+): Promise<ActionResult<{ strikes: number; stealOpened: boolean }>> {
+  return emitAction(socket, "moderator.familiadaStrike");
+}
+
+export function familiadaSteal(
+  socket: Socket,
+  payload: FamiliadaStealPayload,
+): Promise<ActionResult<{ correct: boolean }>> {
+  return emitAction(socket, "moderator.familiadaSteal", payload);
 }

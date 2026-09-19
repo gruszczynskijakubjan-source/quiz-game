@@ -104,3 +104,35 @@ export const setScoreboardVisiblePayloadSchema = z.object({
   visible: z.boolean(),
 });
 export type SetScoreboardVisiblePayload = z.infer<typeof setScoreboardVisiblePayloadSchema>;
+
+// --- Familiada (docs/04-game-modes-catalog.md) --------------------------
+
+/**
+ * Judges the player who won the initial buzz-in: `answerIndex` set means
+ * they named that board slot correctly (it's revealed, they're awarded its
+ * points, and their team takes control of the board); `null` means they
+ * guessed wrong (a strike, board stays fully hidden, buzzing reopens for
+ * everyone else).
+ */
+export const familiadaResolveBuzzPayloadSchema = z.object({
+  playerId: z.string().min(1),
+  answerIndex: z.number().int().nonnegative().nullable(),
+});
+export type FamiliadaResolveBuzzPayload = z.infer<typeof familiadaResolveBuzzPayloadSchema>;
+
+/** Reveals another slot for the team already in control, without requiring a fresh buzz-in. */
+export const familiadaRevealPayloadSchema = z.object({
+  answerIndex: z.number().int().nonnegative(),
+});
+export type FamiliadaRevealPayload = z.infer<typeof familiadaRevealPayloadSchema>;
+
+/** Records a wrong guess from the controlling team — the third one opens the steal phase for everyone else. */
+export const familiadaStrikePayloadSchema = z.object({});
+export type FamiliadaStrikePayload = z.infer<typeof familiadaStrikePayloadSchema>;
+
+/** Judges the other team's single steal attempt: `answerIndex` set (and correct) wins them the whole pot; `null`/wrong leaves it with the team that already controlled the board. */
+export const familiadaStealPayloadSchema = z.object({
+  playerId: z.string().min(1),
+  answerIndex: z.number().int().nonnegative().nullable(),
+});
+export type FamiliadaStealPayload = z.infer<typeof familiadaStealPayloadSchema>;

@@ -5,6 +5,7 @@ import { GameSessionRegistry } from "./game-session-registry.js";
 import { SessionLifecycleService } from "./session-lifecycle.service.js";
 import { RoundOrchestratorService } from "./round-orchestrator.service.js";
 import { PictureRevealOrchestratorService } from "./picture-reveal-orchestrator.service.js";
+import { FamiliadaOrchestratorService } from "./familiada-orchestrator.service.js";
 import { TimeoutSchedulerService } from "./timeout-scheduler.service.js";
 import { SessionGateway } from "./session.gateway.js";
 
@@ -45,6 +46,7 @@ function createGatewayHarness(): {
   const lifecycle = new SessionLifecycleService(registry, { maxPlayersPerSession: 40 });
   const orchestrator = new RoundOrchestratorService();
   const pictureOrchestrator = new PictureRevealOrchestratorService();
+  const familiadaOrchestrator = new FamiliadaOrchestratorService();
   const scheduler = new TimeoutSchedulerService();
 
   const gateway = new SessionGateway(
@@ -52,6 +54,7 @@ function createGatewayHarness(): {
     lifecycle,
     orchestrator,
     pictureOrchestrator,
+    familiadaOrchestrator,
     scheduler,
   );
   (gateway as unknown as { server: Server }).server = fakeServer;

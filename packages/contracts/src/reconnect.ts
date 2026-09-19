@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type BuzzerEntry, type QuestionPhase } from "./game-events.js";
+import { type BuzzerEntry, type FamiliadaBoardSlot, type QuestionPhase } from "./game-events.js";
 import type { LobbyState, PlayerRole } from "./lobby.js";
 import type { Theme } from "./theme.js";
 import type { ClassicQuizModeConfig } from "./game-modes/classic-quiz.js";
@@ -53,6 +53,22 @@ export interface RejoinedPictureQuestion {
   readonly fullscreen: boolean;
 }
 
+export interface RejoinedFamiliadaQuestion {
+  readonly roundId: string;
+  readonly questionId: string;
+  readonly prompt: string;
+  readonly answerCount: number;
+  readonly questionNumber: number;
+  readonly totalQuestions: number;
+  readonly phase: QuestionPhase;
+  readonly phaseDeadlineEpochMs?: number;
+  readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
+  readonly revealedAnswers: ReadonlyArray<FamiliadaBoardSlot>;
+  readonly strikes: number;
+  readonly controllingPlayerId: string | null;
+  readonly isStealPhase: boolean;
+}
+
 export interface RejoinedPlayerScore {
   readonly playerId: string;
   readonly systemPoints: number;
@@ -76,6 +92,8 @@ export interface RejoinSessionResult {
   readonly currentQuestion: RejoinedQuestion | null;
   /** Null unless the active round is guess-the-picture and a question is presenting. */
   readonly currentPictureQuestion: RejoinedPictureQuestion | null;
+  /** Null unless the active round is familiada and a question is presenting. */
+  readonly currentFamiliadaQuestion: RejoinedFamiliadaQuestion | null;
   readonly roundCompleted: boolean;
   readonly playerScores: ReadonlyArray<RejoinedPlayerScore>;
   readonly teamScores: ReadonlyArray<RejoinedTeamScore>;
