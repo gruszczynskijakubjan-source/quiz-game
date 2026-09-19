@@ -34,7 +34,7 @@ export const revealStyleSchema = z.enum(["blur", "mosaic"]);
 export type RevealStyle = z.infer<typeof revealStyleSchema>;
 
 export const guessThePictureModeConfigSchema = z.object({
-  revealMode: revealModeSchema.default("timer"),
+  revealMode: revealModeSchema.default("moderator"),
   revealStyle: revealStyleSchema.default("blur"),
   /** How long a "timer" reveal takes to go from 0% to 100%, in ms. */
   revealDurationMs: z.number().int().positive().default(DEFAULT_REVEAL_DURATION_MS),

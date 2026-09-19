@@ -17,8 +17,8 @@ export const classicQuizModeConfigSchema = z.object({
   buzzInTimeoutMs: z.number().int().positive().default(DEFAULT_BUZZ_IN_TIMEOUT_MS),
   /** How long the ABCD phase stays open before auto-closing. */
   abcdTimeoutMs: z.number().int().positive().default(DEFAULT_ABCD_TIMEOUT_MS),
-  /** Whether ABCD opens on its own after buzzInTimeoutMs, or only when the moderator triggers it (docs/00-assumptions.md §3.5). */
-  abcdOpensAutomatically: z.boolean().default(true),
+  /** Whether ABCD opens on its own after buzzInTimeoutMs, or only when the moderator triggers it (docs/00-assumptions.md §3.5). Defaults to manual — a moderator can still opt into the timer per-round. */
+  abcdOpensAutomatically: z.boolean().default(false),
   /**
    * Whether the ABCD phase closes on its own after abcdTimeoutMs, or stays
    * open until the moderator closes it — independent of abcdOpensAutomatically,

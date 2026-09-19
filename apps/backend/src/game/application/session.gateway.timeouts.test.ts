@@ -292,7 +292,10 @@ describe("SessionGateway auto-timeout behavior", () => {
     const created = gateway.handleCreateSession({ displayName: "Marta" }, hostSocket as never);
     if (!created.ok) throw new Error("createSession failed");
 
-    gateway.handleUpdateTimerSettings({ buzzInTimeoutMs: 3_000 }, hostSocket as never);
+    gateway.handleUpdateTimerSettings(
+      { buzzInTimeoutMs: 3_000, abcdOpensAutomatically: true },
+      hostSocket as never,
+    );
     gateway.handleStartGame(hostSocket as never);
     emitted.length = 0;
 
