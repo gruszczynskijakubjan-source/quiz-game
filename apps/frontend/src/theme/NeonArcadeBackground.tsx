@@ -1,58 +1,63 @@
 import { useMemo } from "react";
 
 /**
- * An animated 80s-synthwave backdrop for the Neon Arcade theme — a
- * twinkling starfield across the whole viewport over a scrolling
- * perspective grid along the bottom, the classic retro-arcade look —
- * rendered behind the whole page, independent of whatever screen is
- * showing. The same "custom in-code theme" escape hatch
+ * An animated 80s-synthwave backdrop for the Neon Arcade theme — hard-
+ * edged pixel dots strobing across the whole viewport (8-bit sprite dust,
+ * not soft glowing stars) over a scrolling perspective grid along the
+ * bottom, rendered behind the whole page independent of whatever screen
+ * is showing. The same "custom in-code theme" escape hatch
  * MagicalEffectsOverlay.tsx uses for Wizarding Academy: a flat Theme
  * (colors/fonts/one animation id) can't express a scrolling grid or a
- * starfield, so this theme gets one bolted on by id (theme-provider.tsx)
- * rather than widening the schema for every theme's sake. The grid scroll
- * is a plain CSS @keyframes loop (looping a background-position offset
- * forever needs no JS-driven re-renders); the stars vary their own
- * per-star timing via inline style so the twinkle doesn't read as a
- * single uniform pulse.
+ * pixel field, so this theme gets one bolted on by id (theme-provider.tsx)
+ * rather than widening the schema for every theme's sake. Every animation
+ * here uses a `steps()` timing function rather than easing, so motion
+ * snaps between frames like a low-res sprite instead of smoothly
+ * interpolating — the actual "pixel art" part of the brief.
  */
 
 const GRID_CELL_PX = 48;
 const GRID_ROWS = 16;
 
-const STAR_COUNT = 60;
-const STAR_MIN_SIZE_PX = 1;
-const STAR_SIZE_JITTER_PX = 2;
-const STAR_MIN_DURATION_SECONDS = 1.5;
-const STAR_DURATION_JITTER_SECONDS = 2.5;
-const STAR_MAX_DELAY_SECONDS = 4;
+const PIXEL_COUNT = 70;
+const PIXEL_MIN_SIZE_PX = 2;
+const PIXEL_SIZE_STEPS = 3;
+const PIXEL_MIN_DURATION_SECONDS = 0.6;
+const PIXEL_DURATION_STEPS = 5;
+const PIXEL_DURATION_STEP_SECONDS = 0.3;
+const PIXEL_MAX_DELAY_SECONDS = 3;
 const FULL_PERCENT = 100;
+const PIXEL_COLOR_CHOICES = ["var(--theme-accent)", "var(--theme-ink)"] as const;
 
-interface Star {
+interface Pixel {
   readonly id: number;
   readonly leftPercent: number;
   readonly topPercent: number;
   readonly sizePx: number;
   readonly durationSeconds: number;
   readonly delaySeconds: number;
+  readonly color: string;
 }
 
-function useStars(): Star[] {
+function usePixels(): Pixel[] {
   return useMemo(
     () =>
-      Array.from({ length: STAR_COUNT }, (_unused, id) => ({
+      Array.from({ length: PIXEL_COUNT }, (_unused, id) => ({
         id,
         leftPercent: Math.random() * FULL_PERCENT,
         topPercent: Math.random() * FULL_PERCENT,
-        sizePx: STAR_MIN_SIZE_PX + Math.random() * STAR_SIZE_JITTER_PX,
-        durationSeconds: STAR_MIN_DURATION_SECONDS + Math.random() * STAR_DURATION_JITTER_SECONDS,
-        delaySeconds: Math.random() * STAR_MAX_DELAY_SECONDS,
+        sizePx: PIXEL_MIN_SIZE_PX + Math.floor(Math.random() * PIXEL_SIZE_STEPS),
+        durationSeconds:
+          PIXEL_MIN_DURATION_SECONDS +
+          Math.floor(Math.random() * PIXEL_DURATION_STEPS) * PIXEL_DURATION_STEP_SECONDS,
+        delaySeconds: Math.random() * PIXEL_MAX_DELAY_SECONDS,
+        color: PIXEL_COLOR_CHOICES[id % PIXEL_COLOR_CHOICES.length] ?? "var(--theme-accent)",
       })),
     [],
   );
 }
 
 export function NeonArcadeBackground(): JSX.Element {
-  const stars = useStars();
+  const pixels = usePixels();
 
   return (
     <div
@@ -72,26 +77,24 @@ export function NeonArcadeBackground(): JSX.Element {
           from { background-position-y: 0; }
           to { background-position-y: ${GRID_CELL_PX}px; }
         }
-        @keyframes neonArcadeStarTwinkle {
-          0%, 100% { opacity: 0.15; transform: scale(0.8); }
-          50% { opacity: 1; transform: scale(1.3); }
+        @keyframes neonArcadePixelBlink {
+          0%, 49% { opacity: 1; }
+          50%, 100% { opacity: 0; }
         }
       `}</style>
 
-      {stars.map((star) => (
+      {pixels.map((pixel) => (
         <div
-          key={star.id}
+          key={pixel.id}
           style={{
             position: "absolute",
-            left: `${star.leftPercent}%`,
-            top: `${star.topPercent}%`,
-            width: star.sizePx,
-            height: star.sizePx,
-            borderRadius: "50%",
-            background: "var(--theme-ink)",
-            boxShadow: "0 0 4px 1px var(--theme-accent)",
-            animation: `neonArcadeStarTwinkle ${star.durationSeconds}s ease-in-out infinite`,
-            animationDelay: `${star.delaySeconds}s`,
+            left: `${pixel.leftPercent}%`,
+            top: `${pixel.topPercent}%`,
+            width: pixel.sizePx,
+            height: pixel.sizePx,
+            background: pixel.color,
+            animation: `neonArcadePixelBlink ${pixel.durationSeconds}s steps(1, jump-none) infinite`,
+            animationDelay: `${pixel.delaySeconds}s`,
           }}
         />
       ))}
