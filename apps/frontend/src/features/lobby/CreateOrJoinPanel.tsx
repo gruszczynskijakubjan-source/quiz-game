@@ -17,11 +17,14 @@ import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context
 import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
+import { DemoQuizButton } from "../../shared/ui/DemoQuizButton.js";
 import { importQuizFile } from "./import-quiz-file.js";
 import { createDemoPictureQuiz } from "./demo-picture-quiz.js";
 import { createDemoFamiliadaQuiz } from "./demo-familiada-quiz.js";
+import { createThemedDemoQuizzes, type ThemedDemoQuiz } from "./themed-demo-quizzes.js";
 import { consumeJoinCodeFromUrl } from "../../app/join-link.js";
 
+const THEMED_DEMO_QUIZZES = createThemedDemoQuizzes();
 const JOIN_CODE_MAX_LENGTH = 4;
 const MS_PER_SECOND = 1000;
 const DEFAULT_MODE_CONFIG = classicQuizModeConfigSchema.parse({});
@@ -106,6 +109,12 @@ export function CreateOrJoinPanel(): JSX.Element {
     setError(null);
     setUploadedQuiz(createDemoFamiliadaQuiz());
     setUploadedTheme(null);
+  }
+
+  function handleUseThemedDemo(entry: ThemedDemoQuiz): void {
+    setError(null);
+    setUploadedQuiz(entry.quiz);
+    setUploadedTheme(entry.theme);
   }
 
   async function handleSubmit(): Promise<void> {
@@ -252,6 +261,18 @@ export function CreateOrJoinPanel(): JSX.Element {
               onClick={handleUseDemoFamiliadaQuiz}
             />
           </div>
+          <span className="text-mono" style={{ fontSize: "0.7rem", opacity: 0.6 }}>
+            {t("createJoin.tryThemedDemosHint")}
+          </span>
+          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+            {THEMED_DEMO_QUIZZES.map((entry) => (
+              <DemoQuizButton
+                key={entry.theme.id}
+                label={t("createJoin.tryThemedDemo", { theme: entry.theme.displayName })}
+                onClick={() => handleUseThemedDemo(entry)}
+              />
+            ))}
+          </div>
         </Field>
       )}
 
@@ -368,33 +389,6 @@ export function CreateOrJoinPanel(): JSX.Element {
         {mode === "create" ? t("createJoin.createButton") : t("createJoin.joinButton")}
       </PrimaryButton>
     </motion.div>
-  );
-}
-
-function DemoQuizButton({
-  label,
-  onClick,
-}: {
-  readonly label: string;
-  readonly onClick: () => void;
-}): JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="text-mono"
-      style={{
-        padding: "0.3rem 0.7rem",
-        borderRadius: "999px",
-        border: "1px solid var(--theme-ink-muted)",
-        background: "transparent",
-        color: "var(--theme-ink-muted)",
-        fontSize: "0.7rem",
-        cursor: "pointer",
-      }}
-    >
-      {label}
-    </button>
   );
 }
 

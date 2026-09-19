@@ -3,7 +3,14 @@ import { useGameSessionStore } from "../stores/game-session-store.js";
 import { useRealtimeSocket } from "../realtime/realtime-socket-context.js";
 import { loadQuiz } from "../realtime/realtime-client.js";
 import { importQuizFile } from "../../features/lobby/import-quiz-file.js";
+import {
+  createThemedDemoQuizzes,
+  type ThemedDemoQuiz,
+} from "../../features/lobby/themed-demo-quizzes.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
+import { DemoQuizButton } from "./DemoQuizButton.js";
+
+const THEMED_DEMO_QUIZZES = createThemedDemoQuizzes();
 
 /**
  * Lets the moderator swap the session to an entirely different quiz —
@@ -47,6 +54,22 @@ export function LoadQuizControl(): JSX.Element | null {
     setCustomQuiz(result.quiz);
   }
 
+  async function handleThemedDemoSelected(entry: ThemedDemoQuiz): Promise<void> {
+    if (socket === null) {
+      return;
+    }
+
+    setError(null);
+    const loadResult = await loadQuiz(socket, { quiz: entry.quiz, theme: entry.theme });
+
+    if (!loadResult.ok) {
+      setError(loadResult.message);
+      return;
+    }
+
+    setCustomQuiz(entry.quiz);
+  }
+
   return (
     <div style={{ display: "grid", gap: "0.35rem" }}>
       <label
@@ -68,6 +91,15 @@ export function LoadQuizControl(): JSX.Element | null {
           }}
         />
       </label>
+      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+        {THEMED_DEMO_QUIZZES.map((entry) => (
+          <DemoQuizButton
+            key={entry.theme.id}
+            label={t("createJoin.tryThemedDemo", { theme: entry.theme.displayName })}
+            onClick={() => void handleThemedDemoSelected(entry)}
+          />
+        ))}
+      </div>
       {error !== null && (
         <p role="alert" style={{ fontSize: "0.75rem", color: "#e2504f", margin: 0 }}>
           {error}

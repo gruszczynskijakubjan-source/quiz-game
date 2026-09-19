@@ -32,6 +32,8 @@ const translations = {
     "createJoin.tryPictureDemoBlur": "Try guess-the-picture (blur)",
     "createJoin.tryPictureDemoMosaic": "Try guess-the-picture (mosaic)",
     "createJoin.tryFamiliadaDemo": "Try familiada",
+    "createJoin.tryThemedDemosHint": "Or try a theme with a matching demo quiz:",
+    "createJoin.tryThemedDemo": "Try {theme}",
     "createJoin.pictureRevealSettingsHint":
       "Picture round reveal (applies to the demo buttons above)",
     "createJoin.errorNoName": "Enter your name first.",
@@ -222,6 +224,8 @@ const translations = {
     "createJoin.tryPictureDemoBlur": "Wypróbuj zgadywanie obrazka (rozmycie)",
     "createJoin.tryPictureDemoMosaic": "Wypróbuj zgadywanie obrazka (mozaika)",
     "createJoin.tryFamiliadaDemo": "Wypróbuj familiadę",
+    "createJoin.tryThemedDemosHint": "Albo wypróbuj motyw z dopasowanym quizem demo:",
+    "createJoin.tryThemedDemo": "Wypróbuj {theme}",
     "createJoin.pictureRevealSettingsHint":
       "Odsłanianie w rundzie z obrazkiem (dotyczy przycisków demo powyżej)",
     "createJoin.errorNoName": "Najpierw wpisz swoje imię.",
