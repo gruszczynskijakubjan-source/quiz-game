@@ -13,27 +13,21 @@ const AudioPlayerContext = createContext<AudioPlayer | null>(null);
  */
 export function AudioProvider({
   sounds,
-  themeId,
   children,
 }: {
   readonly sounds: ThemeSoundTokens;
-  readonly themeId: string;
   readonly children: ReactNode;
 }): JSX.Element {
   const playerRef = useRef<ThemeAudioPlayer | null>(null);
 
   if (playerRef.current === null) {
-    playerRef.current = new ThemeAudioPlayer(sounds, themeId);
+    playerRef.current = new ThemeAudioPlayer(sounds);
     playerRef.current.setMuted(loadMutePreference());
   }
 
   useEffect(() => {
     playerRef.current?.updateSounds(sounds);
   }, [sounds]);
-
-  useEffect(() => {
-    playerRef.current?.setThemeId(themeId);
-  }, [themeId]);
 
   useEffect(() => {
     const player = playerRef.current;

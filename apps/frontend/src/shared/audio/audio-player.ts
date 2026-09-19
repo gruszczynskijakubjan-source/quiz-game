@@ -1,4 +1,4 @@
-import { WIZARDING_ACADEMY_THEME_ID, type ThemeSoundTokens } from "@quiz-game/contracts";
+import type { ThemeSoundTokens } from "@quiz-game/contracts";
 
 export type SoundEventName = keyof ThemeSoundTokens;
 
@@ -7,42 +7,6 @@ const BACKGROUND_MUSIC_VOLUME = 0.35;
 const BACKGROUND_LOOP_FADE_SECONDS = 2;
 /** Caps the fade at half the track's length so a very short loop doesn't ask for more fade-in/fade-out than it has room for. */
 const BACKGROUND_LOOP_FADE_MAX_DURATION_DIVISOR = 2;
-
-const TONE_GAIN = 0.18;
-const TONE_FADE_FLOOR_GAIN = 0.0001;
-
-const CLICK_DURATION_SECONDS = 0.09;
-const CLICK_FREQUENCY_HZ = 720;
-const MAGIC_CLICK_FIRST_NOTE_HZ = 880;
-const MAGIC_CLICK_SECOND_NOTE_HZ = 1320;
-const MAGIC_CLICK_NOTE_FREQUENCIES_HZ = [MAGIC_CLICK_FIRST_NOTE_HZ, MAGIC_CLICK_SECOND_NOTE_HZ];
-const MAGIC_CLICK_NOTE_GAP_SECONDS = 0.09;
-
-const BUZZ_IN_FREQUENCY_HZ = 440;
-const BUZZ_IN_DURATION_SECONDS = 0.12;
-
-const CORRECT_ANSWER_FIRST_NOTE_HZ = 523.25;
-const CORRECT_ANSWER_SECOND_NOTE_HZ = 659.25;
-const CORRECT_ANSWER_THIRD_NOTE_HZ = 783.99;
-const CORRECT_ANSWER_NOTE_FREQUENCIES_HZ = [
-  CORRECT_ANSWER_FIRST_NOTE_HZ,
-  CORRECT_ANSWER_SECOND_NOTE_HZ,
-  CORRECT_ANSWER_THIRD_NOTE_HZ,
-];
-const CORRECT_ANSWER_NOTE_DURATION_SECONDS = 0.16;
-const CORRECT_ANSWER_NOTE_GAP_SECONDS = 0.11;
-
-const WRONG_ANSWER_FIRST_NOTE_HZ = 220;
-const WRONG_ANSWER_SECOND_NOTE_HZ = 164.81;
-const WRONG_ANSWER_NOTE_FREQUENCIES_HZ = [WRONG_ANSWER_FIRST_NOTE_HZ, WRONG_ANSWER_SECOND_NOTE_HZ];
-const WRONG_ANSWER_NOTE_DURATION_SECONDS = 0.22;
-const WRONG_ANSWER_NOTE_GAP_SECONDS = 0.14;
-
-const BACKGROUND_DRONE_LOW_HZ = 220;
-const BACKGROUND_DRONE_HIGH_HZ = 329.63;
-const BACKGROUND_DRONE_FREQUENCIES_HZ = [BACKGROUND_DRONE_LOW_HZ, BACKGROUND_DRONE_HIGH_HZ];
-const BACKGROUND_DRONE_GAIN = 0.05;
-const BACKGROUND_DRONE_FADE_IN_SECONDS = 1.5;
 
 /**
  * The audio strategy for "in case someone turns something on": browsers
@@ -76,29 +40,19 @@ export interface AudioPlayer {
  * site — this class needs no changes, since it already plays whatever key
  * of ThemeSoundTokens it's asked for.
  *
- * No built-in theme ships real audio files (copyright — see
- * wizarding-academy.ts's doc comment), so every event a theme hasn't
- * supplied a URL for gets a small synthesized tone via the Web Audio API
- * instead of staying silent, including a soft ambient drone standing in
- * for background music. This keeps every session audible out of the box
- * while a creator can still override any one of these with a real upload.
+ * An event a theme hasn't supplied a URL for simply stays silent — no
+ * synthesized placeholder tone. Every built-in theme (packages/contracts/src/themes)
+ * ships real background/buttonPress audio; a theme that doesn't cover an
+ * event (or a custom quiz's own theme with no audio at all) just has no
+ * sound for it.
  */
 export class ThemeAudioPlayer implements AudioPlayer {
   private readonly audioElementsByUrl = new Map<string, HTMLAudioElement>();
   private backgroundElement: HTMLAudioElement | null = null;
-  private audioContext: AudioContext | null = null;
-  private synthesizedBackgroundOscillators: OscillatorNode[] = [];
-  private synthesizedBackgroundGain: GainNode | null = null;
   private hasUnlocked = false;
   private muted = false;
-  private isMagicClickStyle: boolean;
 
-  public constructor(
-    private sounds: ThemeSoundTokens,
-    themeId?: string,
-  ) {
-    this.isMagicClickStyle = themeId === WIZARDING_ACADEMY_THEME_ID;
-  }
+  public constructor(private sounds: ThemeSoundTokens) {}
 
   public updateSounds(sounds: ThemeSoundTokens): void {
     const backgroundChanged = sounds.background !== this.sounds.background;
@@ -113,10 +67,6 @@ export class ThemeAudioPlayer implements AudioPlayer {
     if (this.hasUnlocked) {
       this.playBackgroundLoop();
     }
-  }
-
-  public setThemeId(themeId: string): void {
-    this.isMagicClickStyle = themeId === WIZARDING_ACADEMY_THEME_ID;
   }
 
   public unlock(): void {
@@ -148,7 +98,6 @@ export class ThemeAudioPlayer implements AudioPlayer {
     const url = this.sounds[eventName];
 
     if (url === undefined) {
-      this.playSynthesizedFallback(eventName);
       return;
     }
 
@@ -165,7 +114,6 @@ export class ThemeAudioPlayer implements AudioPlayer {
     const url = this.sounds.background;
 
     if (url === undefined) {
-      this.playSynthesizedBackgroundDrone();
       return;
     }
 
@@ -187,8 +135,6 @@ export class ThemeAudioPlayer implements AudioPlayer {
       this.backgroundElement.removeEventListener("timeupdate", this.applyBackgroundLoopFade);
       this.backgroundElement = null;
     }
-
-    this.stopSynthesizedBackgroundDrone();
   }
 
   /**
@@ -232,150 +178,13 @@ export class ThemeAudioPlayer implements AudioPlayer {
 
     if (muted) {
       this.backgroundElement?.pause();
-      this.stopSynthesizedBackgroundDrone();
     } else {
       this.backgroundElement?.play().catch(() => undefined);
-      this.playSynthesizedBackgroundDrone();
     }
   }
 
   public isMuted(): boolean {
     return this.muted;
-  }
-
-  /**
-   * Every event a theme hasn't supplied a URL for falls back to a small,
-   * distinct synthesized tone — a rising blip for buzzing in, an ascending
-   * major triad for a correct answer, a descending pair for a wrong one,
-   * and the button-press click/chime from before. "background" is excluded
-   * since it's a loop, handled by playSynthesizedBackgroundDrone instead.
-   */
-  private playSynthesizedFallback(eventName: SoundEventName): void {
-    switch (eventName) {
-      case "buttonPress":
-        this.playTone(
-          this.isMagicClickStyle ? MAGIC_CLICK_NOTE_FREQUENCIES_HZ : [CLICK_FREQUENCY_HZ],
-          this.isMagicClickStyle ? "triangle" : "square",
-          CLICK_DURATION_SECONDS,
-          MAGIC_CLICK_NOTE_GAP_SECONDS,
-        );
-        return;
-      case "buzzIn":
-        this.playTone([BUZZ_IN_FREQUENCY_HZ], "sine", BUZZ_IN_DURATION_SECONDS, 0);
-        return;
-      case "correctAnswer":
-        this.playTone(
-          CORRECT_ANSWER_NOTE_FREQUENCIES_HZ,
-          "triangle",
-          CORRECT_ANSWER_NOTE_DURATION_SECONDS,
-          CORRECT_ANSWER_NOTE_GAP_SECONDS,
-        );
-        return;
-      case "wrongAnswer":
-        this.playTone(
-          WRONG_ANSWER_NOTE_FREQUENCIES_HZ,
-          "sawtooth",
-          WRONG_ANSWER_NOTE_DURATION_SECONDS,
-          WRONG_ANSWER_NOTE_GAP_SECONDS,
-        );
-        return;
-      case "background":
-        return;
-    }
-  }
-
-  /** Plays a short sequence of notes via the Web Audio API — the shared mechanics behind every synthesized one-shot cue. */
-  private playTone(
-    frequenciesHz: ReadonlyArray<number>,
-    waveform: OscillatorType,
-    noteDurationSeconds: number,
-    noteGapSeconds: number,
-  ): void {
-    const context = this.ensureAudioContext();
-
-    if (context === null) {
-      return;
-    }
-
-    frequenciesHz.forEach((frequencyHz, noteIndex) => {
-      const startTime = context.currentTime + noteIndex * noteGapSeconds;
-      const oscillator = context.createOscillator();
-      const gainNode = context.createGain();
-
-      oscillator.type = waveform;
-      oscillator.frequency.value = frequencyHz;
-      gainNode.gain.setValueAtTime(TONE_GAIN, startTime);
-      gainNode.gain.exponentialRampToValueAtTime(
-        TONE_FADE_FLOOR_GAIN,
-        startTime + noteDurationSeconds,
-      );
-
-      oscillator.connect(gainNode);
-      gainNode.connect(context.destination);
-      oscillator.start(startTime);
-      oscillator.stop(startTime + noteDurationSeconds);
-    });
-  }
-
-  /**
-   * The out-of-the-box "background music": a soft two-note drone that fades
-   * in and runs continuously (oscillators don't need explicit looping —
-   * they just keep generating signal until stopped), standing in for a
-   * real ambient track no theme bundles.
-   */
-  private playSynthesizedBackgroundDrone(): void {
-    if (this.synthesizedBackgroundOscillators.length > 0) {
-      return;
-    }
-
-    const context = this.ensureAudioContext();
-
-    if (context === null) {
-      return;
-    }
-
-    const gainNode = context.createGain();
-    gainNode.gain.setValueAtTime(0, context.currentTime);
-    gainNode.gain.linearRampToValueAtTime(
-      BACKGROUND_DRONE_GAIN,
-      context.currentTime + BACKGROUND_DRONE_FADE_IN_SECONDS,
-    );
-    gainNode.connect(context.destination);
-
-    this.synthesizedBackgroundGain = gainNode;
-    this.synthesizedBackgroundOscillators = BACKGROUND_DRONE_FREQUENCIES_HZ.map((frequencyHz) => {
-      const oscillator = context.createOscillator();
-      oscillator.type = "sine";
-      oscillator.frequency.value = frequencyHz;
-      oscillator.connect(gainNode);
-      oscillator.start();
-      return oscillator;
-    });
-  }
-
-  private stopSynthesizedBackgroundDrone(): void {
-    if (this.synthesizedBackgroundOscillators.length === 0) {
-      return;
-    }
-
-    for (const oscillator of this.synthesizedBackgroundOscillators) {
-      oscillator.stop();
-    }
-
-    this.synthesizedBackgroundOscillators = [];
-    this.synthesizedBackgroundGain = null;
-  }
-
-  private ensureAudioContext(): AudioContext | null {
-    if (typeof AudioContext === "undefined") {
-      return null;
-    }
-
-    if (this.audioContext === null) {
-      this.audioContext = new AudioContext();
-    }
-
-    return this.audioContext;
   }
 
   private elementFor(url: string): HTMLAudioElement {

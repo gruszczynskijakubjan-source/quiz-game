@@ -4,12 +4,11 @@ import { saveMutePreference } from "../audio/mute-preference.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 
 /**
- * Lets anyone silence every sound QuizGame plays — the synthesized
- * button/buzz/answer tones and background drone (audio-player.ts) as well
- * as any real audio a theme uploaded — without leaving the page. Mirrors
- * AudioPlayer's own isMuted()/setMuted() rather than adding mute state to
- * the Game Session Store, since muting is a per-browser preference, not
- * something that needs to sync across clients.
+ * Lets anyone silence every sound QuizGame plays — the active theme's
+ * background loop and event cues (audio-player.ts) — without leaving the
+ * page. Mirrors AudioPlayer's own isMuted()/setMuted() rather than adding
+ * mute state to the Game Session Store, since muting is a per-browser
+ * preference, not something that needs to sync across clients.
  */
 export function MuteToggle(): JSX.Element {
   const audioPlayer = useAudioPlayer();
