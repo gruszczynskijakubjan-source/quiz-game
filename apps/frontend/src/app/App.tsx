@@ -8,6 +8,7 @@ import { clearSessionIdentity, loadSessionIdentity } from "../shared/stores/sess
 import { AudioProvider } from "../shared/audio/audio-context.js";
 import { BuzzSoundEffect } from "../shared/audio/BuzzSoundEffect.js";
 import { MuteToggle } from "../shared/ui/MuteToggle.js";
+import { ThemeSwitcher } from "../shared/ui/ThemeSwitcher.js";
 import { LobbyScreen } from "../features/lobby/LobbyScreen.js";
 import { GameScreen } from "../features/game/GameScreen.js";
 import { QuizCreatorScreen } from "../features/creator/QuizCreatorScreen.js";
@@ -86,7 +87,7 @@ function AppShell(): JSX.Element {
 
   return (
     <ThemeProvider theme={activeTheme}>
-      <AudioProvider sounds={activeTheme.sounds} themeId={activeTheme.id}>
+      <AudioProvider sounds={activeTheme.sounds}>
         <RealtimeSocketProvider socket={socket}>
           <BuzzSoundEffect />
           <nav
@@ -121,6 +122,7 @@ function AppShell(): JSX.Element {
               disabled={localIdentity === null}
             />
             {sessionCode !== null && <SessionCodeBadge sessionCode={sessionCode} />}
+            <ThemeSwitcher />
             <MuteToggle />
             <LanguageSwitcher />
           </nav>

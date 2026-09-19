@@ -105,6 +105,21 @@ export const setScoreboardVisiblePayloadSchema = z.object({
 });
 export type SetScoreboardVisiblePayload = z.infer<typeof setScoreboardVisiblePayloadSchema>;
 
+/**
+ * Lets the moderator switch the whole session to a different built-in theme
+ * live, mid-game — a corner control rather than something scoped to
+ * loadQuiz's quiz-swap flow, since a moderator may just want a different
+ * look/soundtrack without touching the quiz itself. `themeId` (not a full
+ * Theme) keeps this payload small even though built-in themes now embed
+ * base64 audio — the server resolves it from the built-in registry
+ * (packages/contracts/src/themes/index.ts) rather than trusting whatever
+ * the client sends.
+ */
+export const setThemePayloadSchema = z.object({
+  themeId: z.string().min(1),
+});
+export type SetThemePayload = z.infer<typeof setThemePayloadSchema>;
+
 // --- Familiada (docs/04-game-modes-catalog.md) --------------------------
 
 /**

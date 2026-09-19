@@ -114,6 +114,8 @@ const translations = {
     "audio.mute": "Mute",
     "audio.unmute": "Unmute",
 
+    "theme.switcherLabel": "Theme",
+
     "language.label": "Language",
 
     "creator.title": "Quiz creator",
@@ -287,6 +289,8 @@ const translations = {
 
     "audio.mute": "Wycisz",
     "audio.unmute": "Włącz dźwięk",
+
+    "theme.switcherLabel": "Motyw",
 
     "language.label": "Język",
 

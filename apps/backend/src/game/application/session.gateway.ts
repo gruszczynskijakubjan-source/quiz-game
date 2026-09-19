@@ -22,6 +22,7 @@ import {
   familiadaResolveBuzzPayloadSchema,
   familiadaRevealPayloadSchema,
   familiadaStealPayloadSchema,
+  findBuiltInTheme,
   joinSessionPayloadSchema,
   loadQuizPayloadSchema,
   overrideScorePayloadSchema,
@@ -29,6 +30,7 @@ import {
   resolveBuzzPayloadSchema,
   setPictureFullscreenPayloadSchema,
   setScoreboardVisiblePayloadSchema,
+  setThemePayloadSchema,
   switchRoundPayloadSchema,
   updatePictureModeConfigPayloadSchema,
   updateTimerSettingsPayloadSchema,
@@ -60,6 +62,7 @@ import {
   type ResolveBuzzPayload,
   type SetPictureFullscreenPayload,
   type SetScoreboardVisiblePayload,
+  type SetThemePayload,
   type SwitchRoundPayload,
   type UpdatePictureModeConfigPayload,
   type UpdateTimerSettingsPayload,
@@ -116,6 +119,14 @@ class InvalidRoundIndexError extends Error {
 
   public constructor(roundIndex: number) {
     super(`Round index ${roundIndex} is out of bounds for this session's quiz.`);
+  }
+}
+
+class UnknownThemeError extends Error {
+  public readonly code: string = ERROR_CODES.UNKNOWN_THEME;
+
+  public constructor(themeId: string) {
+    super(`"${themeId}" is not one of the built-in themes.`);
   }
 }
 
@@ -734,6 +745,33 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         type: "scoreboardVisibilityChanged",
         sessionCode: session.sessionCode,
         visible: payload.visible,
+      });
+
+      return {};
+    });
+  }
+
+  @SubscribeMessage("moderator.setTheme")
+  public handleSetTheme(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: SetThemePayload = setThemePayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      const theme = findBuiltInTheme(payload.themeId);
+
+      if (theme === undefined) {
+        throw new UnknownThemeError(payload.themeId);
+      }
+
+      session.theme = theme;
+      this.broadcastGameEvent(session, {
+        type: "themeChanged",
+        sessionCode: session.sessionCode,
+        theme,
       });
 
       return {};

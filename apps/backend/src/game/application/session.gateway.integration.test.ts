@@ -914,6 +914,71 @@ describe("SessionGateway (integration)", () => {
     expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
   });
 
+  it("broadcasts themeChanged to every connected client when the moderator switches themes", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    const playerSawTheme = waitForEvent(playerSocket, "themeChanged");
+    const result = await emitWithAck(hostSocket, "moderator.setTheme", {
+      themeId: "neon-arcade",
+    });
+    expect(result.ok).toBe(true);
+    expect(await playerSawTheme).toMatchObject({
+      type: "themeChanged",
+      theme: { id: "neon-arcade" },
+    });
+
+    const rejoined = await emitWithAck<RejoinSessionResult>(hostSocket, "rejoinSession", {
+      sessionCode: created.sessionCode,
+      playerId: created.playerId,
+    });
+    if (!rejoined.ok) throw new Error("rejoinSession failed");
+    expect(rejoined.theme.id).toBe("neon-arcade");
+  });
+
+  it("rejects a non-moderator trying to switch themes", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    const result = await emitWithAck(playerSocket, "moderator.setTheme", {
+      themeId: "neon-arcade",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
+  });
+
+  it("rejects an unknown theme id", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const result = await emitWithAck(hostSocket, "moderator.setTheme", {
+      themeId: "not-a-real-theme",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "UNKNOWN_THEME" });
+  });
+
   describe("familiada", () => {
     it("runs a full board through to a controlling team winning the pot", async () => {
       const hostSocket = connectClient();

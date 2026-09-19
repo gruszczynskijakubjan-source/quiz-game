@@ -26,6 +26,7 @@ import type {
   ResolveBuzzPayload,
   SetPictureFullscreenPayload,
   SetScoreboardVisiblePayload,
+  SetThemePayload,
   SwitchRoundPayload,
   UpdatePictureModeConfigPayload,
   UpdateTimerSettingsPayload,
@@ -262,6 +263,10 @@ export function setScoreboardVisible(
   payload: SetScoreboardVisiblePayload,
 ): Promise<ActionResult> {
   return emitAction(socket, "moderator.setScoreboardVisible", payload);
+}
+
+export function setTheme(socket: Socket, payload: SetThemePayload): Promise<ActionResult> {
+  return emitAction(socket, "moderator.setTheme", payload);
 }
 
 export function setPictureFullscreen(
