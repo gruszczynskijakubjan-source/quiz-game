@@ -118,6 +118,20 @@ const translations = {
 
     "language.label": "Language",
 
+    "nav.testMode": "Test",
+    "testMode.title": "Test mode",
+    "testMode.description":
+      "Start a real session pre-loaded with a demo quiz for any theme + game mode, then click through it as moderator and open a second tab as a player — no real game required.",
+    "testMode.gameMode": "Game mode",
+    "testMode.modeClassicQuiz": "Classic quiz",
+    "testMode.modeGuessThePicture": "Guess the picture",
+    "testMode.modeFamiliada": "Familiada",
+    "testMode.theme": "Theme",
+    "testMode.start": "Start test session",
+    "testMode.moderatorName": "Test Moderator",
+    "testMode.sessionReady": "Session {code} ready",
+    "testMode.openAsPlayer": "Open as player (new tab)",
+
     "creator.title": "Quiz creator",
     "creator.titlePlaceholder": "Quiz title",
     "creator.titleError": "Give the quiz a title first.",
@@ -293,6 +307,20 @@ const translations = {
     "theme.switcherLabel": "Motyw",
 
     "language.label": "Język",
+
+    "nav.testMode": "Test",
+    "testMode.title": "Tryb testowy",
+    "testMode.description":
+      "Uruchom prawdziwą sesję od razu z quizem demo dla wybranego motywu + trybu gry, a następnie przeklikaj ją jako moderator i otwórz drugą kartę jako gracz — bez potrzeby prawdziwej gry.",
+    "testMode.gameMode": "Tryb gry",
+    "testMode.modeClassicQuiz": "Klasyczny quiz",
+    "testMode.modeGuessThePicture": "Zgadnij obrazek",
+    "testMode.modeFamiliada": "Familiada",
+    "testMode.theme": "Motyw",
+    "testMode.start": "Uruchom sesję testową",
+    "testMode.moderatorName": "Tester (moderator)",
+    "testMode.sessionReady": "Sesja {code} gotowa",
+    "testMode.openAsPlayer": "Otwórz jako gracz (nowa karta)",
 
     "creator.title": "Kreator quizu",
     "creator.titlePlaceholder": "Tytuł quizu",

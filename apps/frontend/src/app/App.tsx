@@ -13,12 +13,13 @@ import { LobbyScreen } from "../features/lobby/LobbyScreen.js";
 import { GameScreen } from "../features/game/GameScreen.js";
 import { QuizCreatorScreen } from "../features/creator/QuizCreatorScreen.js";
 import { ScoresScreen } from "../features/scores/ScoresScreen.js";
+import { TestModeScreen } from "../features/test-mode/TestModeScreen.js";
 import { ScoreboardOverlay } from "../shared/ui/ScoreboardOverlay.js";
 import { LocaleProvider, useTranslation } from "../i18n/i18n-context.js";
 import { SUPPORTED_LOCALES, type Locale } from "../i18n/translations.js";
 import "../theme/theme-tokens.css";
 
-type Screen = "lobby" | "game" | "creator" | "scores";
+type Screen = "lobby" | "game" | "creator" | "scores" | "test-mode";
 
 const BACKEND_URL = import.meta.env["VITE_BACKEND_URL"] ?? "http://localhost:3000";
 const DISABLED_NAV_LINK_OPACITY = 0.4;
@@ -121,6 +122,11 @@ function AppShell(): JSX.Element {
               onClick={() => setScreen("scores")}
               disabled={localIdentity === null}
             />
+            <NavLink
+              label={t("nav.testMode")}
+              active={screen === "test-mode"}
+              onClick={() => setScreen("test-mode")}
+            />
             {sessionCode !== null && <SessionCodeBadge sessionCode={sessionCode} />}
             <ThemeSwitcher />
             <MuteToggle />
@@ -131,6 +137,7 @@ function AppShell(): JSX.Element {
           {screen === "game" && <GameScreen />}
           {screen === "creator" && <QuizCreatorScreen />}
           {screen === "scores" && <ScoresScreen />}
+          {screen === "test-mode" && <TestModeScreen />}
           <ScoreboardOverlay />
         </RealtimeSocketProvider>
       </AudioProvider>
