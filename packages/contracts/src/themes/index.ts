@@ -9,7 +9,7 @@ import { familiadaClassicTheme } from "./familiada-classic.js";
 
 export { astraSignalTheme } from "./astra-signal.js";
 export { chronicleTheme } from "./chronicle.js";
-export { neonArcadeTheme } from "./neon-arcade.js";
+export { neonArcadeTheme, NEON_ARCADE_THEME_ID } from "./neon-arcade.js";
 export { championsLeagueTheme } from "./champions-league.js";
 export { coldCaseFilesTheme } from "./cold-case-files.js";
 export { wizardingAcademyTheme, WIZARDING_ACADEMY_THEME_ID } from "./wizarding-academy.js";

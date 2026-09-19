@@ -1,9 +1,16 @@
 import type { Theme } from "../theme.js";
 
-/** Retro-gaming styled theme — near-black background, neon pink accent. Matches the "Neonowa Arkada" mockup variant. */
+/**
+ * Retro-gaming styled theme — near-black background, neon pink accent.
+ * Matches the "Neonowa Arkada" mockup variant. Paired with an animated
+ * 80s-synthwave page background (NeonArcadeBackground.tsx), special-cased
+ * by this theme's id at its mount site (theme-provider.tsx) the same way
+ * Wizarding Academy's MagicalEffectsOverlay is.
+ */
+export const NEON_ARCADE_THEME_ID = "neon-arcade" as const;
 
 export const neonArcadeTheme: Theme = {
-  id: "neon-arcade",
+  id: NEON_ARCADE_THEME_ID,
   displayName: "Neon Arcade",
   colors: {
     background: "#0e0716",

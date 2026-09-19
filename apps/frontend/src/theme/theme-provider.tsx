@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
-import { WIZARDING_ACADEMY_THEME_ID, type Theme } from "@quiz-game/contracts";
+import { NEON_ARCADE_THEME_ID, WIZARDING_ACADEMY_THEME_ID, type Theme } from "@quiz-game/contracts";
 import { MagicalEffectsOverlay } from "./MagicalEffectsOverlay.js";
+import { NeonArcadeBackground } from "./NeonArcadeBackground.js";
 
 /**
  * The runtime half of the Theme Rendering Engine
@@ -43,6 +44,7 @@ export function ThemeProvider({
   return (
     <ThemeContext.Provider value={contextValue}>
       {theme.id === WIZARDING_ACADEMY_THEME_ID && <MagicalEffectsOverlay />}
+      {theme.id === NEON_ARCADE_THEME_ID && <NeonArcadeBackground />}
       {children}
     </ThemeContext.Provider>
   );
