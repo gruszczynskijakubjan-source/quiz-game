@@ -74,6 +74,15 @@ export const DEFAULT_BUZZ_IN_ANIMATION_ID = "pulse" as const;
  */
 export const DEFAULT_BUTTON_PRESS_ANIMATION_ID = "pulse" as const;
 
+/**
+ * Same registry/fallback contract again — this one names the one-shot
+ * celebration a client plays whenever any player's score increases
+ * (apps/frontend/src/shared/ui/ScoreCelebrationEffect.tsx watches the
+ * whole session's playerScores for that, so it fires for every connected
+ * client — moderator and players alike — not just whoever answered).
+ */
+export const DEFAULT_CORRECT_ANSWER_ANIMATION_ID = "confettiBurst" as const;
+
 export const themeSchema = z.object({
   id: z.string().min(1),
   displayName: z.string().min(1),
@@ -83,6 +92,7 @@ export const themeSchema = z.object({
   backgroundImageUrl: z.string().url().optional(),
   buzzInAnimationId: z.string().min(1).default(DEFAULT_BUZZ_IN_ANIMATION_ID),
   buttonPressAnimationId: z.string().min(1).default(DEFAULT_BUTTON_PRESS_ANIMATION_ID),
+  correctAnswerAnimationId: z.string().min(1).default(DEFAULT_CORRECT_ANSWER_ANIMATION_ID),
 });
 export type Theme = z.infer<typeof themeSchema>;
 

@@ -47,4 +47,5 @@ export const wizardingAcademyTheme: Theme = {
   },
   buzzInAnimationId: "sparkle",
   buttonPressAnimationId: "magicBurst",
+  correctAnswerAnimationId: "arcaneCelebration",
 };

@@ -26,6 +26,7 @@ export const championsLeagueTheme: Theme = {
     background: BACKGROUND_MUSIC_DATA_URI,
     buttonPress: BUTTON_PRESS_SOUND_DATA_URI,
   },
-  buzzInAnimationId: "pulse",
-  buttonPressAnimationId: "pulse",
+  buzzInAnimationId: "scoreboardPulse",
+  buttonPressAnimationId: "scoreboardPulse",
+  correctAnswerAnimationId: "confettiBurst",
 };

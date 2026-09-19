@@ -1,6 +1,10 @@
+import { motion } from "framer-motion";
 import type { LobbyPlayer, LobbyTeam } from "@quiz-game/contracts";
 import type { PlayerScore, TeamScore } from "../stores/game-session-store.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
+
+const SCORE_POP_START_SCALE = 1.5;
+const SCORE_POP_DURATION_SECONDS = 0.4;
 
 /**
  * Shows both breakdowns at once — per docs/00-assumptions.md §3.3, a
@@ -37,7 +41,7 @@ export function Scoreboard({
           <div key={team.teamId} style={{ display: "grid", gap: "0.25rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
               <span>{team.teamName}</span>
-              <span className="text-mono">{teamTotal}</span>
+              <ScorePop total={teamTotal} />
             </div>
             {members.map((member) => (
               <PlayerScoreRow
@@ -97,7 +101,7 @@ function PlayerScoreRow({
     >
       <span>{player.displayName}</span>
       <span className="text-mono">
-        {systemPoints + manualPoints}
+        <ScorePop total={systemPoints + manualPoints} endColor="var(--theme-ink-muted)" />
         {manualPoints !== 0 && (
           <span style={{ opacity: 0.6 }}>
             {" "}
@@ -107,5 +111,27 @@ function PlayerScoreRow({
         )}
       </span>
     </div>
+  );
+}
+
+/** Pops and briefly flashes the theme accent color whenever `total` changes — the "more dynamic" scoring feedback every mode's Scoreboard gets for free. */
+function ScorePop({
+  total,
+  endColor = "var(--theme-ink)",
+}: {
+  readonly total: number;
+  readonly endColor?: string;
+}): JSX.Element {
+  return (
+    <motion.span
+      key={total}
+      className="text-mono"
+      initial={{ scale: SCORE_POP_START_SCALE, color: "var(--theme-accent)" }}
+      animate={{ scale: 1, color: endColor }}
+      transition={{ duration: SCORE_POP_DURATION_SECONDS }}
+      style={{ display: "inline-block" }}
+    >
+      {total}
+    </motion.span>
   );
 }

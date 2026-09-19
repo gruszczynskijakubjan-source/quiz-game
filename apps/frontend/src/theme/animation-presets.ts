@@ -163,3 +163,318 @@ registerAnimationPreset({
     exit: { opacity: 0 },
   },
 });
+
+// --- Per-theme buzz-in/button-press presets ------------------------------
+// One bespoke pair per theme (packages/contracts/src/themes) beyond the
+// generic built-ins above, so each theme reads as its own thing rather
+// than several themes sharing the same shape recolored by --theme-accent.
+
+const SIGNAL_PING_PEAK_SCALE = 1.12;
+const SIGNAL_PING_LOOP_DURATION_SECONDS = 1;
+const SIGNAL_PING_DIM_OPACITY = 0.4;
+
+/** An expanding, fading ring — a radar/HUD ping — for Astra Signal. */
+registerAnimationPreset({
+  id: "signalPing",
+  displayName: "Signal Ping",
+  variants: {
+    initial: { opacity: 0, scale: PULSE_RESTING_SCALE },
+    animate: {
+      opacity: [SIGNAL_PING_DIM_OPACITY, 1, SIGNAL_PING_DIM_OPACITY],
+      scale: [1, SIGNAL_PING_PEAK_SCALE, 1],
+      boxShadow: ["0 0 0 0 var(--theme-accent)", "0 0 0 8px transparent", "0 0 0 0 transparent"],
+      transition: {
+        repeat: Infinity,
+        duration: SIGNAL_PING_LOOP_DURATION_SECONDS,
+        ease: "easeOut",
+      },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+const NEON_FLICKER_LOOP_DURATION_SECONDS = 1.4;
+const NEON_FLICKER_DIM_BRIGHTNESS = "brightness(0.8) saturate(1)";
+const NEON_FLICKER_PEAK_BRIGHTNESS = "brightness(1.8) saturate(1.6)";
+const NEON_FLICKER_STEP1_OPACITY = 0.3;
+const NEON_FLICKER_STEP2_OPACITY = 0.5;
+const NEON_FLICKER_STEP3_OPACITY = 0.7;
+
+/** An erratic, buzzing-sign flicker for Neon Arcade — brightness stutters rather than a smooth loop. */
+registerAnimationPreset({
+  id: "neonFlicker",
+  displayName: "Neon Flicker",
+  variants: {
+    initial: { opacity: 0 },
+    animate: {
+      opacity: [
+        NEON_FLICKER_STEP1_OPACITY,
+        1,
+        NEON_FLICKER_STEP2_OPACITY,
+        1,
+        NEON_FLICKER_STEP3_OPACITY,
+        1,
+      ],
+      filter: [
+        NEON_FLICKER_DIM_BRIGHTNESS,
+        NEON_FLICKER_PEAK_BRIGHTNESS,
+        NEON_FLICKER_DIM_BRIGHTNESS,
+        NEON_FLICKER_PEAK_BRIGHTNESS,
+        NEON_FLICKER_DIM_BRIGHTNESS,
+        NEON_FLICKER_PEAK_BRIGHTNESS,
+      ],
+      transition: {
+        repeat: Infinity,
+        duration: NEON_FLICKER_LOOP_DURATION_SECONDS,
+        ease: "linear",
+      },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+const TORCH_FLICKER_LOOP_DURATION_SECONDS = 1.8;
+
+/** A warm, uneven candlelight flicker for Chronicle. */
+registerAnimationPreset({
+  id: "torchFlicker",
+  displayName: "Torch Flicker",
+  variants: {
+    initial: { opacity: 0, filter: GLOW_RESTING_BRIGHTNESS },
+    animate: {
+      opacity: 1,
+      filter: [
+        GLOW_RESTING_BRIGHTNESS,
+        "brightness(1.3)",
+        "brightness(0.95)",
+        "brightness(1.4)",
+        GLOW_RESTING_BRIGHTNESS,
+      ],
+      transition: {
+        repeat: Infinity,
+        duration: TORCH_FLICKER_LOOP_DURATION_SECONDS,
+        ease: "easeInOut",
+      },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+const SCOREBOARD_PULSE_PEAK_SCALE = 1.1;
+const SCOREBOARD_PULSE_LOOP_DURATION_SECONDS = 0.7;
+
+/** A crisp double-pulse — a scoreboard number flipping — for Champions League. */
+registerAnimationPreset({
+  id: "scoreboardPulse",
+  displayName: "Scoreboard Pulse",
+  variants: {
+    initial: { opacity: 0, scale: PULSE_RESTING_SCALE },
+    animate: {
+      opacity: 1,
+      scale: [1, SCOREBOARD_PULSE_PEAK_SCALE, 1, SCOREBOARD_PULSE_PEAK_SCALE, 1],
+      transition: {
+        repeat: Infinity,
+        duration: SCOREBOARD_PULSE_LOOP_DURATION_SECONDS,
+        ease: "easeOut",
+      },
+    },
+    exit: { opacity: 0, scale: PULSE_RESTING_SCALE },
+  },
+});
+
+const LED_FLICKER_LOOP_DURATION_SECONDS = 0.5;
+const LED_FLICKER_STEP1_OPACITY = 0.2;
+const LED_FLICKER_STEP2_OPACITY = 0.4;
+
+/** A bulb stuttering on/off — hard opacity steps, no easing — for the Familiada LED board. */
+registerAnimationPreset({
+  id: "ledFlicker",
+  displayName: "LED Flicker",
+  variants: {
+    initial: { opacity: 0 },
+    animate: {
+      opacity: [0, 1, LED_FLICKER_STEP1_OPACITY, 1, LED_FLICKER_STEP2_OPACITY, 1],
+      transition: { repeat: Infinity, duration: LED_FLICKER_LOOP_DURATION_SECONDS, ease: "linear" },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+// --- Per-theme correct-answer celebrations -------------------------------
+// One-shot bursts (theme.correctAnswerAnimationId), played by
+// ScoreCelebrationEffect.tsx for every connected client whenever any
+// player's score increases — the "someone just scored" moment every theme
+// gets its own version of, the same way buzzIn/buttonPress already do.
+
+const CONFETTI_BURST_START_SCALE = 0.4;
+const CONFETTI_BURST_PEAK_SCALE = 1.4;
+const CONFETTI_BURST_END_SCALE = 1.8;
+const CONFETTI_BURST_PEAK_OPACITY = 0.9;
+const CONFETTI_BURST_ROTATE_DEGREES = 25;
+const CONFETTI_BURST_DURATION_SECONDS = 0.9;
+
+/** The default celebration (and Champions League's) — an outward, tumbling burst. */
+registerAnimationPreset({
+  id: "confettiBurst",
+  displayName: "Confetti Burst",
+  variants: {
+    initial: { opacity: 0, scale: CONFETTI_BURST_START_SCALE, rotate: 0 },
+    animate: {
+      opacity: [0, CONFETTI_BURST_PEAK_OPACITY, 0],
+      scale: [CONFETTI_BURST_START_SCALE, CONFETTI_BURST_PEAK_SCALE, CONFETTI_BURST_END_SCALE],
+      rotate: [0, CONFETTI_BURST_ROTATE_DEGREES, -CONFETTI_BURST_ROTATE_DEGREES],
+      transition: { duration: CONFETTI_BURST_DURATION_SECONDS, ease: "easeOut" },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+const SIGNAL_SURGE_START_SCALE = 0.6;
+const SIGNAL_SURGE_PEAK_SCALE = 1.3;
+const SIGNAL_SURGE_END_SCALE = 2.2;
+const SIGNAL_SURGE_PEAK_OPACITY = 0.75;
+const SIGNAL_SURGE_DURATION_SECONDS = 0.8;
+
+/** A shockwave ring surging outward — Astra Signal's correct-answer cue. */
+registerAnimationPreset({
+  id: "signalSurge",
+  displayName: "Signal Surge",
+  variants: {
+    initial: { opacity: 0, scale: SIGNAL_SURGE_START_SCALE },
+    animate: {
+      opacity: [0, SIGNAL_SURGE_PEAK_OPACITY, 0],
+      scale: [SIGNAL_SURGE_START_SCALE, SIGNAL_SURGE_PEAK_SCALE, SIGNAL_SURGE_END_SCALE],
+      transition: { duration: SIGNAL_SURGE_DURATION_SECONDS, ease: "easeOut" },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+const NEON_FLASH_PEAK_OPACITY = 1;
+const NEON_FLASH_START_SCALE = 0.8;
+const NEON_FLASH_PEAK_SCALE = 1.15;
+const NEON_FLASH_DURATION_SECONDS = 0.5;
+
+/** A rapid strobe — "YOU WIN" arcade-screen energy — for Neon Arcade. */
+registerAnimationPreset({
+  id: "neonFlash",
+  displayName: "Neon Flash",
+  variants: {
+    initial: { opacity: 0, scale: NEON_FLASH_START_SCALE },
+    animate: {
+      opacity: [0, NEON_FLASH_PEAK_OPACITY, 0, NEON_FLASH_PEAK_OPACITY, 0],
+      scale: [
+        NEON_FLASH_START_SCALE,
+        NEON_FLASH_PEAK_SCALE,
+        NEON_FLASH_PEAK_SCALE,
+        NEON_FLASH_PEAK_SCALE,
+        NEON_FLASH_PEAK_SCALE,
+      ],
+      transition: { duration: NEON_FLASH_DURATION_SECONDS, ease: "linear" },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+const FLASHBULB_POP_PEAK_OPACITY = 1;
+const FLASHBULB_POP_START_SCALE = 0.9;
+const FLASHBULB_POP_PEAK_SCALE = 1.5;
+const FLASHBULB_POP_DURATION_SECONDS = 0.45;
+
+/** A bright, brief camera-flash pop — case cracked — for Cold Case Files. */
+registerAnimationPreset({
+  id: "flashbulbPop",
+  displayName: "Flashbulb Pop",
+  variants: {
+    initial: { opacity: 0, scale: FLASHBULB_POP_START_SCALE },
+    animate: {
+      opacity: [0, FLASHBULB_POP_PEAK_OPACITY, 0],
+      scale: [FLASHBULB_POP_START_SCALE, FLASHBULB_POP_PEAK_SCALE, FLASHBULB_POP_PEAK_SCALE],
+      transition: { duration: FLASHBULB_POP_DURATION_SECONDS, ease: "easeOut" },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+const GOLDEN_TRIUMPH_START_SCALE = 0.5;
+const GOLDEN_TRIUMPH_PEAK_SCALE = 1.25;
+const GOLDEN_TRIUMPH_END_SCALE = 1.6;
+const GOLDEN_TRIUMPH_PEAK_OPACITY = 0.85;
+const GOLDEN_TRIUMPH_ROTATE_DEGREES = 8;
+const GOLDEN_TRIUMPH_DURATION_SECONDS = 1.1;
+
+/** A slow, regal golden radiance — Chronicle's correct-answer cue. */
+registerAnimationPreset({
+  id: "goldenTriumph",
+  displayName: "Golden Triumph",
+  variants: {
+    initial: { opacity: 0, scale: GOLDEN_TRIUMPH_START_SCALE, rotate: 0 },
+    animate: {
+      opacity: [0, GOLDEN_TRIUMPH_PEAK_OPACITY, 0],
+      scale: [GOLDEN_TRIUMPH_START_SCALE, GOLDEN_TRIUMPH_PEAK_SCALE, GOLDEN_TRIUMPH_END_SCALE],
+      rotate: [0, GOLDEN_TRIUMPH_ROTATE_DEGREES, 0],
+      transition: { duration: GOLDEN_TRIUMPH_DURATION_SECONDS, ease: "easeOut" },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+const ARCANE_CELEBRATION_START_SCALE = 0.4;
+const ARCANE_CELEBRATION_PEAK_SCALE = 1.5;
+const ARCANE_CELEBRATION_END_SCALE = 2.4;
+const ARCANE_CELEBRATION_PEAK_OPACITY = 0.9;
+const ARCANE_CELEBRATION_ROTATE_DEGREES = 40;
+const ARCANE_CELEBRATION_DURATION_SECONDS = 1;
+
+/** A bigger, spinning burst than buttonPress's magicBurst — Wizarding Academy's correct-answer cue. */
+registerAnimationPreset({
+  id: "arcaneCelebration",
+  displayName: "Arcane Celebration",
+  variants: {
+    initial: { opacity: 0, scale: ARCANE_CELEBRATION_START_SCALE, rotate: 0 },
+    animate: {
+      opacity: [0, ARCANE_CELEBRATION_PEAK_OPACITY, 0],
+      scale: [
+        ARCANE_CELEBRATION_START_SCALE,
+        ARCANE_CELEBRATION_PEAK_SCALE,
+        ARCANE_CELEBRATION_END_SCALE,
+      ],
+      rotate: [0, ARCANE_CELEBRATION_ROTATE_DEGREES, -ARCANE_CELEBRATION_ROTATE_DEGREES],
+      transition: { duration: ARCANE_CELEBRATION_DURATION_SECONDS, ease: "easeOut" },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+const BOARD_LIGHT_UP_PEAK_OPACITY = 1;
+const BOARD_LIGHT_UP_DIM_OPACITY = 0.3;
+const BOARD_LIGHT_UP_START_SCALE = 0.85;
+const BOARD_LIGHT_UP_PEAK_SCALE = 1.2;
+const BOARD_LIGHT_UP_DURATION_SECONDS = 0.7;
+
+/** Every bulb on the board lighting up at once, flickering before it holds — Familiada's correct-answer cue. */
+registerAnimationPreset({
+  id: "boardLightUp",
+  displayName: "Board Light Up",
+  variants: {
+    initial: { opacity: 0, scale: BOARD_LIGHT_UP_START_SCALE },
+    animate: {
+      opacity: [
+        0,
+        BOARD_LIGHT_UP_PEAK_OPACITY,
+        BOARD_LIGHT_UP_DIM_OPACITY,
+        BOARD_LIGHT_UP_PEAK_OPACITY,
+        0,
+      ],
+      scale: [
+        BOARD_LIGHT_UP_START_SCALE,
+        BOARD_LIGHT_UP_PEAK_SCALE,
+        BOARD_LIGHT_UP_PEAK_SCALE,
+        BOARD_LIGHT_UP_PEAK_SCALE,
+        BOARD_LIGHT_UP_PEAK_SCALE,
+      ],
+      transition: { duration: BOARD_LIGHT_UP_DURATION_SECONDS, ease: "linear" },
+    },
+    exit: { opacity: 0 },
+  },
+});

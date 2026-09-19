@@ -26,6 +26,7 @@ export const neonArcadeTheme: Theme = {
     background: BACKGROUND_MUSIC_DATA_URI,
     buttonPress: BUTTON_PRESS_SOUND_DATA_URI,
   },
-  buzzInAnimationId: "shake",
-  buttonPressAnimationId: "shake",
+  buzzInAnimationId: "neonFlicker",
+  buttonPressAnimationId: "neonFlicker",
+  correctAnswerAnimationId: "neonFlash",
 };

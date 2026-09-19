@@ -29,6 +29,7 @@ export const familiadaClassicTheme: Theme = {
     mono: "'VT323', monospace",
   },
   sounds: {},
-  buzzInAnimationId: "glow",
-  buttonPressAnimationId: "glow",
+  buzzInAnimationId: "ledFlicker",
+  buttonPressAnimationId: "ledFlicker",
+  correctAnswerAnimationId: "boardLightUp",
 };

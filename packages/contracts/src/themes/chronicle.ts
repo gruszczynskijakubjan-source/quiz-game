@@ -26,6 +26,7 @@ export const chronicleTheme: Theme = {
     background: BACKGROUND_MUSIC_DATA_URI,
     buttonPress: BUTTON_PRESS_SOUND_DATA_URI,
   },
-  buzzInAnimationId: "glow",
-  buttonPressAnimationId: "glow",
+  buzzInAnimationId: "torchFlicker",
+  buttonPressAnimationId: "torchFlicker",
+  correctAnswerAnimationId: "goldenTriumph",
 };

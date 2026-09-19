@@ -28,4 +28,5 @@ export const coldCaseFilesTheme: Theme = {
   },
   buzzInAnimationId: "glow",
   buttonPressAnimationId: "glow",
+  correctAnswerAnimationId: "flashbulbPop",
 };

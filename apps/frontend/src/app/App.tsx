@@ -7,6 +7,7 @@ import { useGameSessionStore } from "../shared/stores/game-session-store.js";
 import { clearSessionIdentity, loadSessionIdentity } from "../shared/stores/session-persistence.js";
 import { AudioProvider } from "../shared/audio/audio-context.js";
 import { BuzzSoundEffect } from "../shared/audio/BuzzSoundEffect.js";
+import { ScoreCelebrationEffect } from "../shared/ui/ScoreCelebrationEffect.js";
 import { MuteToggle } from "../shared/ui/MuteToggle.js";
 import { ThemeSwitcher } from "../shared/ui/ThemeSwitcher.js";
 import { LobbyScreen } from "../features/lobby/LobbyScreen.js";
@@ -91,6 +92,7 @@ function AppShell(): JSX.Element {
       <AudioProvider sounds={activeTheme.sounds}>
         <RealtimeSocketProvider socket={socket}>
           <BuzzSoundEffect />
+          <ScoreCelebrationEffect />
           <nav
             style={{
               display: "flex",
