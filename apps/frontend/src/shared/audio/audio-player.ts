@@ -2,6 +2,8 @@ import type { ThemeSoundTokens } from "@quiz-game/contracts";
 
 export type SoundEventName = keyof ThemeSoundTokens;
 
+const BACKGROUND_MUSIC_VOLUME = 0.35;
+
 /**
  * The audio strategy for "in case someone turns something on": browsers
  * block audio playback until the page has seen a real user gesture
@@ -12,10 +14,16 @@ export type SoundEventName = keyof ThemeSoundTokens;
  * what lets a future implementation (e.g. Web Audio API mixing, spatial
  * audio) swap in without touching any call site — Dependency Inversion,
  * per docs/00-assumptions.md §2.2's SOLID requirement.
+ *
+ * The background track is split out from `play()` since it's the one
+ * sound token that loops for the whole session rather than firing once
+ * per event.
  */
 export interface AudioPlayer {
   unlock(): void;
   play(eventName: SoundEventName): void;
+  playBackgroundLoop(): void;
+  stopBackgroundLoop(): void;
   setMuted(muted: boolean): void;
   isMuted(): boolean;
 }
@@ -30,13 +38,25 @@ export interface AudioPlayer {
  */
 export class ThemeAudioPlayer implements AudioPlayer {
   private readonly audioElementsByUrl = new Map<string, HTMLAudioElement>();
+  private backgroundElement: HTMLAudioElement | null = null;
   private hasUnlocked = false;
   private muted = false;
 
   public constructor(private sounds: ThemeSoundTokens) {}
 
   public updateSounds(sounds: ThemeSoundTokens): void {
+    const backgroundChanged = sounds.background !== this.sounds.background;
     this.sounds = sounds;
+
+    if (!backgroundChanged) {
+      return;
+    }
+
+    this.stopBackgroundLoop();
+
+    if (this.hasUnlocked) {
+      this.playBackgroundLoop();
+    }
   }
 
   public unlock(): void {
@@ -56,6 +76,8 @@ export class ThemeAudioPlayer implements AudioPlayer {
       .play()
       .catch(() => undefined)
       .finally(() => primer.pause());
+
+    this.playBackgroundLoop();
   }
 
   public play(eventName: SoundEventName): void {
@@ -74,8 +96,37 @@ export class ThemeAudioPlayer implements AudioPlayer {
     void element.play().catch(() => undefined);
   }
 
+  public playBackgroundLoop(): void {
+    const url = this.sounds.background;
+
+    if (url === undefined || this.muted || this.backgroundElement !== null) {
+      return;
+    }
+
+    const element = new Audio(url);
+    element.loop = true;
+    element.volume = BACKGROUND_MUSIC_VOLUME;
+    this.backgroundElement = element;
+    void element.play().catch(() => undefined);
+  }
+
+  public stopBackgroundLoop(): void {
+    if (this.backgroundElement === null) {
+      return;
+    }
+
+    this.backgroundElement.pause();
+    this.backgroundElement = null;
+  }
+
   public setMuted(muted: boolean): void {
     this.muted = muted;
+
+    if (muted) {
+      this.backgroundElement?.pause();
+    } else {
+      this.backgroundElement?.play().catch(() => undefined);
+    }
   }
 
   public isMuted(): boolean {

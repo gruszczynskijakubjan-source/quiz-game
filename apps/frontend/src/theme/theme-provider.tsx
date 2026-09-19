@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
-import type { Theme } from "@quiz-game/contracts";
+import { WIZARDING_ACADEMY_THEME_ID, type Theme } from "@quiz-game/contracts";
+import { MagicalEffectsOverlay } from "./MagicalEffectsOverlay.js";
 
 /**
  * The runtime half of the Theme Rendering Engine
@@ -39,7 +40,12 @@ export function ThemeProvider({
 
   const contextValue = useMemo(() => theme, [theme]);
 
-  return <ThemeContext.Provider value={contextValue}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={contextValue}>
+      {theme.id === WIZARDING_ACADEMY_THEME_ID && <MagicalEffectsOverlay />}
+      {children}
+    </ThemeContext.Provider>
+  );
 }
 
 export function useActiveTheme(): Theme {

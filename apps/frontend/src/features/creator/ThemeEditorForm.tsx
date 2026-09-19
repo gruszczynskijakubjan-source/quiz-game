@@ -1,8 +1,14 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { BUILT_IN_THEMES, findBuiltInTheme, type Theme } from "@quiz-game/contracts";
 import { listAnimationPresets } from "../../theme/animation-presets.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 import type { TranslationKey } from "../../i18n/translations.js";
+import { readFileAsDataUrl } from "./read-file-as-data-url.js";
+
+const BYTES_PER_KILOBYTE = 1024;
+const MAX_BACKGROUND_MUSIC_MEGABYTES = 8;
+const MAX_BACKGROUND_MUSIC_BYTES =
+  MAX_BACKGROUND_MUSIC_MEGABYTES * BYTES_PER_KILOBYTE * BYTES_PER_KILOBYTE;
 
 /**
  * The simplified, no-code theme authoring surface required by
@@ -45,6 +51,7 @@ export function ThemeEditorForm({
   readonly onChange: (nextTheme: Theme) => void;
 }): JSX.Element {
   const { t } = useTranslation();
+  const [backgroundMusicError, setBackgroundMusicError] = useState<string | null>(null);
 
   function updateDisplayName(displayName: string): void {
     onChange({ ...theme, displayName });
@@ -68,6 +75,28 @@ export function ThemeEditorForm({
     if (preset !== undefined) {
       onChange(preset);
     }
+  }
+
+  async function updateBackgroundMusic(file: File): Promise<void> {
+    if (file.size > MAX_BACKGROUND_MUSIC_BYTES) {
+      setBackgroundMusicError(t("themeEditor.backgroundMusicTooLarge"));
+      return;
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setBackgroundMusicError(null);
+      onChange({ ...theme, sounds: { ...theme.sounds, background: dataUrl } });
+    } catch {
+      setBackgroundMusicError(t("themeEditor.backgroundMusicReadError"));
+    }
+  }
+
+  function removeBackgroundMusic(): void {
+    setBackgroundMusicError(null);
+    const nextSounds = { ...theme.sounds };
+    delete nextSounds.background;
+    onChange({ ...theme, sounds: nextSounds });
   }
 
   return (
@@ -172,6 +201,46 @@ export function ThemeEditorForm({
             </option>
           ))}
         </select>
+      </fieldset>
+
+      <fieldset style={fieldsetStyle}>
+        <legend className="text-mono" style={{ fontSize: "0.75rem" }}>
+          {t("themeEditor.backgroundMusic")}
+        </legend>
+        <div style={{ display: "grid", gap: "0.6rem" }}>
+          <label style={{ display: "grid", gap: "0.35rem" }}>
+            <span style={{ fontSize: "0.8rem" }}>{t("themeEditor.backgroundMusicUpload")}</span>
+            <input
+              type="file"
+              accept="audio/mpeg,.mp3"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+
+                if (file !== undefined) {
+                  void updateBackgroundMusic(file);
+                }
+
+                event.target.value = "";
+              }}
+            />
+          </label>
+
+          {theme.sounds.background !== undefined && (
+            <div style={{ display: "grid", gap: "0.5rem" }}>
+              <span style={{ fontSize: "0.8rem" }}>{t("themeEditor.backgroundMusicLoaded")}</span>
+              <audio controls src={theme.sounds.background} style={{ width: "100%" }} />
+              <button type="button" onClick={removeBackgroundMusic} style={inputStyle}>
+                {t("themeEditor.backgroundMusicRemove")}
+              </button>
+            </div>
+          )}
+
+          {backgroundMusicError !== null && (
+            <p role="alert" style={{ fontSize: "0.8rem", color: "var(--theme-accent)" }}>
+              {backgroundMusicError}
+            </p>
+          )}
+        </div>
       </fieldset>
     </div>
   );

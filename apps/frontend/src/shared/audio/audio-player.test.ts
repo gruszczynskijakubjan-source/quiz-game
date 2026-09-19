@@ -114,4 +114,61 @@ describe("ThemeAudioPlayer", () => {
       true,
     );
   });
+
+  it("starts the background loop once unlocked", () => {
+    const player = new ThemeAudioPlayer({ background: "https://example.com/loop.mp3" });
+
+    player.unlock();
+
+    const looped = constructedAudios.find((audio) => audio.src === "https://example.com/loop.mp3");
+    expect(looped?.playCalls).toHaveLength(1);
+  });
+
+  it("does not start a second background element while one is already looping", () => {
+    const player = new ThemeAudioPlayer({ background: "https://example.com/loop.mp3" });
+
+    player.unlock();
+    player.playBackgroundLoop();
+
+    const matching = constructedAudios.filter(
+      (audio) => audio.src === "https://example.com/loop.mp3",
+    );
+    expect(matching).toHaveLength(1);
+  });
+
+  it("switches the background track when updateSounds changes it while unlocked", () => {
+    const player = new ThemeAudioPlayer({ background: "https://example.com/old-loop.mp3" });
+    player.unlock();
+
+    player.updateSounds({ background: "https://example.com/new-loop.mp3" });
+
+    expect(
+      constructedAudios.some((audio) => audio.src === "https://example.com/new-loop.mp3"),
+    ).toBe(true);
+  });
+
+  it("stops the background loop entirely when updateSounds removes it", () => {
+    const player = new ThemeAudioPlayer({ background: "https://example.com/loop.mp3" });
+    player.unlock();
+
+    player.updateSounds({});
+    player.setMuted(false);
+
+    // No new element should be constructed for a background that no longer exists.
+    const countAfterRemoval = constructedAudios.filter(
+      (audio) => audio.src === "https://example.com/loop.mp3",
+    ).length;
+    expect(countAfterRemoval).toBe(1);
+  });
+
+  it("does not start the background loop while muted", () => {
+    const player = new ThemeAudioPlayer({ background: "https://example.com/loop.mp3" });
+    player.setMuted(true);
+
+    player.unlock();
+
+    expect(constructedAudios.some((audio) => audio.src === "https://example.com/loop.mp3")).toBe(
+      false,
+    );
+  });
 });

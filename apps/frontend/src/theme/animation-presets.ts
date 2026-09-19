@@ -109,3 +109,31 @@ registerAnimationPreset({
     exit: { opacity: 0 },
   },
 });
+
+const SPARKLE_PEAK_SCALE = 1.08;
+const SPARKLE_RESTING_SCALE = 0.85;
+const SPARKLE_LOOP_DURATION_SECONDS = 1.3;
+const SPARKLE_ROTATE_DEGREES = 3;
+const SPARKLE_DIM_BRIGHTNESS = "brightness(1) saturate(1)";
+const SPARKLE_PEAK_BRIGHTNESS = "brightness(1.5) saturate(1.4)";
+
+/** A wand-flourish flicker — scale, a slight wobble, and a brightening glint — for magic-styled themes like Wizarding Academy. */
+registerAnimationPreset({
+  id: "sparkle",
+  displayName: "Sparkle",
+  variants: {
+    initial: { opacity: 0, scale: SPARKLE_RESTING_SCALE, rotate: 0 },
+    animate: {
+      opacity: 1,
+      scale: [1, SPARKLE_PEAK_SCALE, 1],
+      rotate: [0, -SPARKLE_ROTATE_DEGREES, SPARKLE_ROTATE_DEGREES, 0],
+      filter: [SPARKLE_DIM_BRIGHTNESS, SPARKLE_PEAK_BRIGHTNESS, SPARKLE_DIM_BRIGHTNESS],
+      transition: {
+        scale: { repeat: Infinity, duration: SPARKLE_LOOP_DURATION_SECONDS },
+        rotate: { repeat: Infinity, duration: SPARKLE_LOOP_DURATION_SECONDS },
+        filter: { repeat: Infinity, duration: SPARKLE_LOOP_DURATION_SECONDS },
+      },
+    },
+    exit: { opacity: 0, scale: SPARKLE_RESTING_SCALE },
+  },
+});

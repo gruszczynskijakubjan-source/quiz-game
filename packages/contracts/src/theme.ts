@@ -34,6 +34,15 @@ export const themeSoundTokensSchema = z.object({
   buzzIn: z.string().url().optional(),
   correctAnswer: z.string().url().optional(),
   wrongAnswer: z.string().url().optional(),
+  /**
+   * A looping background track for the whole session — the one sound
+   * token that isn't a one-shot event cue, so the Audio Player treats it
+   * differently (loop, lower volume, started once unlocked rather than
+   * played per-event). A data: URI here (the quiz creator's "upload an
+   * mp3" field embeds one) makes the exported quiz file fully
+   * self-contained, same as any other sound token.
+   */
+  background: z.string().url().optional(),
 });
 export type ThemeSoundTokens = z.infer<typeof themeSoundTokensSchema>;
 

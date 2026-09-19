@@ -136,6 +136,13 @@ const translations = {
     "themeEditor.fontBody": "Body font",
     "themeEditor.fontMono": "Monospace font (labels, timers)",
     "themeEditor.buzzInAnimation": "Buzz-in animation",
+    "themeEditor.backgroundMusic": "Background music",
+    "themeEditor.backgroundMusicUpload": "Upload an MP3",
+    "themeEditor.backgroundMusicLoaded": "Background track loaded",
+    "themeEditor.backgroundMusicRemove": "Remove",
+    "themeEditor.backgroundMusicTooLarge":
+      "That file is too large — please choose an MP3 under 8 MB.",
+    "themeEditor.backgroundMusicReadError": "Could not read that file. Please try again.",
   },
   pl: {
     "nav.lobby": "Lobby",
@@ -262,6 +269,12 @@ const translations = {
     "themeEditor.fontBody": "Czcionka tekstu",
     "themeEditor.fontMono": "Czcionka monospace (etykiety, timery)",
     "themeEditor.buzzInAnimation": "Animacja zgłoszenia",
+    "themeEditor.backgroundMusic": "Muzyka w tle",
+    "themeEditor.backgroundMusicUpload": "Wgraj plik MP3",
+    "themeEditor.backgroundMusicLoaded": "Wczytano utwór w tle",
+    "themeEditor.backgroundMusicRemove": "Usuń",
+    "themeEditor.backgroundMusicTooLarge": "Ten plik jest za duży — wybierz MP3 poniżej 8 MB.",
+    "themeEditor.backgroundMusicReadError": "Nie udało się odczytać pliku. Spróbuj ponownie.",
   },
 } as const satisfies Record<Locale, Record<string, string>>;
 
