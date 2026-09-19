@@ -1,87 +1,90 @@
-import { useMemo } from "react";
-
 /**
- * An animated 80s-synthwave backdrop for the Neon Arcade theme: a pseudo-3D
- * cockpit-flight effect in the style of early vector arcade games (Star
- * Wars, Elite) — a scrolling perspective grid "road" along the bottom
- * (unchanged from the original), a mirrored "ceiling" grid along the top
- * so it reads as flying through a tunnel, and pixel obstacles that rush
- * outward from the vanishing point at screen center as if flying toward
- * the viewer, occasionally answered by a muzzle-flash "shot" from the
- * bottom-center gun position. Rendered behind the whole page, independent
- * of whatever screen is showing. The same "custom in-code theme" escape
- * hatch MagicalEffectsOverlay.tsx uses for Wizarding Academy: a flat
- * Theme (colors/fonts/one animation id) can't express any of this, so
- * this theme gets one bolted on by id (theme-provider.tsx) rather than
- * widening the schema for every theme's sake.
+ * An animated 80s-synthwave backdrop for the Neon Arcade theme: the
+ * classic scene — a glowing gradient sun over a silhouetted city skyline,
+ * a pixel-art car viewed from behind parked on a scrolling perspective
+ * grid "road". Rendered behind the whole page, independent of whatever
+ * screen is showing. The same "custom in-code theme" escape hatch
+ * MagicalEffectsOverlay.tsx uses for Wizarding Academy: a flat Theme
+ * (colors/fonts/one animation id) can't express a skyline or a parked
+ * car, so this theme gets one bolted on by id (theme-provider.tsx)
+ * rather than widening the schema for every theme's sake.
  *
- * Every obstacle gets its own tiny generated @keyframes block (its
- * outward direction/distance is baked into the keyframes text itself,
- * since a single shared keyframes definition can't vary its end position
- * per element) — the same "generate CSS text in JS" approach the grid's
- * own scroll keyframes already uses for GRID_CELL_PX.
+ * The car's body is a static box-shadow "sprite grid" (the standard CSS
+ * pixel-art trick — one shadow per pixel); its taillights are two
+ * separate absolutely-positioned rects layered on top so they can blink
+ * independently of the (otherwise unanimated) body.
  */
 
 const GRID_CELL_PX = 48;
 const GRID_ROWS = 16;
 
-const OBSTACLE_COUNT = 16;
-const OBSTACLE_MIN_DISTANCE_PX = 260;
-const OBSTACLE_DISTANCE_JITTER_PX = 220;
-const OBSTACLE_MIN_DURATION_SECONDS = 2.2;
-const OBSTACLE_DURATION_JITTER_SECONDS = 1.8;
-const OBSTACLE_SIZE_PX = 10;
-const RADIANS_PER_TURN = 2;
-const FULL_TURN_RADIANS = Math.PI * RADIANS_PER_TURN;
-const OBSTACLE_COLOR_CHOICES = ["var(--theme-accent)", "var(--theme-ink)"] as const;
+// --- Skyline -------------------------------------------------------------
 
-interface Obstacle {
-  readonly id: number;
-  readonly dxPx: number;
-  readonly dyPx: number;
-  readonly durationSeconds: number;
-  readonly delaySeconds: number;
+interface Building {
+  readonly leftPercent: number;
+  readonly widthPx: number;
+  readonly heightPx: number;
+}
+
+const SKYLINE_BUILDINGS: ReadonlyArray<Building> = [
+  { leftPercent: 3, widthPx: 40, heightPx: 70 },
+  { leftPercent: 10, widthPx: 26, heightPx: 110 },
+  { leftPercent: 16, widthPx: 34, heightPx: 60 },
+  { leftPercent: 24, widthPx: 22, heightPx: 90 },
+  { leftPercent: 30, widthPx: 30, heightPx: 50 },
+  { leftPercent: 62, widthPx: 28, heightPx: 55 },
+  { leftPercent: 68, widthPx: 24, heightPx: 95 },
+  { leftPercent: 75, widthPx: 32, heightPx: 65 },
+  { leftPercent: 84, widthPx: 26, heightPx: 105 },
+  { leftPercent: 91, widthPx: 36, heightPx: 75 },
+];
+
+// --- Pixel-art car (rear view) --------------------------------------------
+
+const CAR_UNIT_PX = 9;
+const CAR_BODY_COLOR = "var(--theme-accent)";
+const CAR_GLASS_COLOR = "var(--theme-ink)";
+const CAR_WHEEL_COLOR = "#050505";
+
+interface SpritePixel {
+  readonly col: number;
+  readonly row: number;
   readonly color: string;
 }
 
-function useObstacles(): Obstacle[] {
-  return useMemo(
-    () =>
-      Array.from({ length: OBSTACLE_COUNT }, (_unused, id) => {
-        const angle = Math.random() * FULL_TURN_RADIANS;
-        const distance = OBSTACLE_MIN_DISTANCE_PX + Math.random() * OBSTACLE_DISTANCE_JITTER_PX;
-        const durationSeconds =
-          OBSTACLE_MIN_DURATION_SECONDS + Math.random() * OBSTACLE_DURATION_JITTER_SECONDS;
+const CAR_PALETTE: Record<string, string> = {
+  R: CAR_BODY_COLOR,
+  G: CAR_GLASS_COLOR,
+  K: CAR_WHEEL_COLOR,
+};
 
-        return {
-          id,
-          dxPx: Math.cos(angle) * distance,
-          dyPx: Math.sin(angle) * distance,
-          durationSeconds,
-          delaySeconds: -(Math.random() * durationSeconds),
-          color:
-            OBSTACLE_COLOR_CHOICES[id % OBSTACLE_COLOR_CHOICES.length] ?? "var(--theme-accent)",
-        };
-      }),
-    [],
-  );
-}
+const CAR_SPRITE_ROWS: ReadonlyArray<string> = [
+  "...RRRRRR...",
+  "..RGGGGGGR..",
+  ".RRRRRRRRRR.",
+  "..RRRRRRRR..",
+  "RRRRRRRRRRRR",
+  "RRRRRRRRRRRR",
+  "KK........KK",
+];
+
+const CAR_SPRITE: ReadonlyArray<SpritePixel> = CAR_SPRITE_ROWS.flatMap((rowText, row) =>
+  Array.from(rowText).flatMap((symbol, col) => {
+    const color = CAR_PALETTE[symbol];
+    return color === undefined ? [] : [{ col, row, color }];
+  }),
+);
+
+const CAR_BOX_SHADOW = CAR_SPRITE.map(
+  (pixel) => `${pixel.col * CAR_UNIT_PX}px ${pixel.row * CAR_UNIT_PX}px 0 0 ${pixel.color}`,
+).join(", ");
+
+const CAR_TAILLIGHT_ROW = 3;
+const CAR_TAILLIGHT_LEFT_COL = 0;
+const CAR_TAILLIGHT_RIGHT_COL = 10;
+const CAR_TAILLIGHT_WIDTH_COLS = 2;
 
 export function NeonArcadeBackground(): JSX.Element {
-  const obstacles = useObstacles();
-
-  const obstacleKeyframes = obstacles
-    .map(
-      (obstacle) => `
-        @keyframes neonArcadeObstacle${obstacle.id} {
-          0% { transform: translate(-50%, -50%) translate(0, 0) scale(0.15); opacity: 0; }
-          12% { opacity: 1; }
-          85% { opacity: 1; }
-          100% { transform: translate(-50%, -50%) translate(${obstacle.dxPx}px, ${obstacle.dyPx}px) scale(3); opacity: 0; }
-        }`,
-    )
-    .join("\n");
-
   return (
     <div
       aria-hidden="true"
@@ -92,7 +95,7 @@ export function NeonArcadeBackground(): JSX.Element {
         pointerEvents: "none",
         zIndex: -1,
         background:
-          "linear-gradient(180deg, var(--theme-background) 0%, var(--theme-background) 40%, var(--theme-surface) 100%)",
+          "linear-gradient(180deg, var(--theme-background) 0%, var(--theme-background) 55%, var(--theme-surface) 100%)",
       }}
     >
       <style>{`
@@ -100,65 +103,58 @@ export function NeonArcadeBackground(): JSX.Element {
           from { background-position-y: 0; }
           to { background-position-y: ${GRID_CELL_PX}px; }
         }
-        @keyframes neonArcadeGunFlash {
-          0%, 92% { opacity: 0; transform: translateX(-50%) scale(0.6); }
-          95% { opacity: 1; transform: translateX(-50%) scale(1.4); }
-          100% { opacity: 0; transform: translateX(-50%) scale(0.6); }
+        @keyframes neonArcadeTaillightBlink {
+          0%, 80% { opacity: 1; }
+          90% { opacity: 0.25; }
+          100% { opacity: 1; }
         }
-        ${obstacleKeyframes}
       `}</style>
 
-      {/* Ceiling grid — mirror of the road below, so the road reads as a tunnel flying past. */}
-      <div
-        style={{
-          position: "absolute",
-          left: "-50%",
-          right: "-50%",
-          top: 0,
-          height: "50%",
-          backgroundImage:
-            "linear-gradient(var(--theme-accent) 1px, transparent 1px), linear-gradient(90deg, var(--theme-accent) 1px, transparent 1px)",
-          backgroundSize: `${GRID_CELL_PX}px ${GRID_CELL_PX}px`,
-          backgroundRepeat: "repeat",
-          transform: `perspective(${GRID_ROWS * GRID_CELL_PX}px) rotateX(-72deg)`,
-          transformOrigin: "top center",
-          opacity: 0.35,
-          animation: "neonArcadeGridScroll 1.1s linear infinite reverse",
-        }}
-      />
-
-      {/* Obstacles rushing outward from the vanishing point — the "flying into the screen" effect. */}
-      {obstacles.map((obstacle) => (
-        <div
-          key={obstacle.id}
-          style={{
-            position: "absolute",
-            left: "50%",
-            top: "45%",
-            width: OBSTACLE_SIZE_PX,
-            height: OBSTACLE_SIZE_PX,
-            background: obstacle.color,
-            animation: `neonArcadeObstacle${obstacle.id} ${obstacle.durationSeconds}s linear infinite`,
-            animationDelay: `${obstacle.delaySeconds}s`,
-          }}
-        />
-      ))}
-
-      {/* Muzzle flash — the cockpit's gun firing at whatever's out there. */}
+      {/* The retro sun — a vertical gradient sphere, classic synthwave. */}
       <div
         style={{
           position: "absolute",
           left: "50%",
-          bottom: "8%",
-          width: 14,
-          height: 14,
+          top: "10%",
+          width: "34vmin",
+          height: "34vmin",
           borderRadius: "50%",
-          background: "var(--theme-ink)",
-          boxShadow: "0 0 12px 4px var(--theme-accent)",
-          animation: "neonArcadeGunFlash 2.6s linear infinite",
+          transform: "translateX(-50%)",
+          background: "linear-gradient(180deg, var(--theme-accent) 0%, var(--theme-surface) 100%)",
+        }}
+      />
+      {/* Horizontal bands cut across the sun's lower half, the other half of the classic look. */}
+      <div
+        style={{
+          position: "absolute",
+          left: "50%",
+          top: "20%",
+          width: "34vmin",
+          height: "18vmin",
+          transform: "translateX(-50%)",
+          background:
+            "repeating-linear-gradient(0deg, var(--theme-background) 0px, var(--theme-background) 3px, transparent 3px, transparent 9px)",
         }}
       />
 
+      {/* City skyline silhouette along the horizon. */}
+      <div style={{ position: "absolute", left: 0, right: 0, top: "38%", height: "12%" }}>
+        {SKYLINE_BUILDINGS.map((building) => (
+          <div
+            key={building.leftPercent}
+            style={{
+              position: "absolute",
+              left: `${building.leftPercent}%`,
+              bottom: 0,
+              width: building.widthPx,
+              height: building.heightPx,
+              background: "var(--theme-surface)",
+            }}
+          />
+        ))}
+      </div>
+
+      {/* The scrolling perspective grid "road". */}
       <div
         style={{
           position: "absolute",
@@ -176,6 +172,44 @@ export function NeonArcadeBackground(): JSX.Element {
           animation: "neonArcadeGridScroll 1.1s linear infinite",
         }}
       />
+
+      {/* The car, parked facing away from the viewer on the road. */}
+      <div
+        style={{
+          position: "absolute",
+          left: "50%",
+          bottom: "6%",
+          width: CAR_UNIT_PX,
+          height: CAR_UNIT_PX,
+          transform: "translateX(-50%)",
+        }}
+      >
+        <div style={{ width: CAR_UNIT_PX, height: CAR_UNIT_PX, boxShadow: CAR_BOX_SHADOW }} />
+        <div
+          style={{
+            position: "absolute",
+            left: CAR_TAILLIGHT_LEFT_COL * CAR_UNIT_PX,
+            top: CAR_TAILLIGHT_ROW * CAR_UNIT_PX,
+            width: CAR_TAILLIGHT_WIDTH_COLS * CAR_UNIT_PX,
+            height: CAR_UNIT_PX,
+            background: "var(--theme-accent)",
+            boxShadow: "0 0 6px 1px var(--theme-accent)",
+            animation: "neonArcadeTaillightBlink 2.4s ease-in-out infinite",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            left: CAR_TAILLIGHT_RIGHT_COL * CAR_UNIT_PX,
+            top: CAR_TAILLIGHT_ROW * CAR_UNIT_PX,
+            width: CAR_TAILLIGHT_WIDTH_COLS * CAR_UNIT_PX,
+            height: CAR_UNIT_PX,
+            background: "var(--theme-accent)",
+            boxShadow: "0 0 6px 1px var(--theme-accent)",
+            animation: "neonArcadeTaillightBlink 2.4s ease-in-out infinite",
+          }}
+        />
+      </div>
 
       <div
         style={{
