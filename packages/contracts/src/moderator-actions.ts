@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { questionPhaseSchema } from "./game-events.js";
 import { classicQuizModeConfigSchema } from "./game-modes/classic-quiz.js";
+import { guessThePictureModeConfigSchema } from "./game-modes/guess-the-picture.js";
 import { quizSchema } from "./quiz.js";
 import { themeSchema } from "./theme.js";
 
@@ -86,3 +87,14 @@ export const loadQuizPayloadSchema = z.object({
   theme: themeSchema.optional(),
 });
 export type LoadQuizPayload = z.infer<typeof loadQuizPayloadSchema>;
+
+/**
+ * Lets the moderator change how the current guess-the-picture round
+ * reveals — switch between the automatic timer and moderator-stepped
+ * modes, or retune the timer's duration/the step's percentage — live,
+ * mid-round, the same way moderator.updateTimerSettings does for
+ * classic-quiz's buzz-in/ABCD timers. `.partial()` for the same reason:
+ * changing just revealMode shouldn't require resending every other field.
+ */
+export const updatePictureModeConfigPayloadSchema = guessThePictureModeConfigSchema.partial();
+export type UpdatePictureModeConfigPayload = z.infer<typeof updatePictureModeConfigPayloadSchema>;

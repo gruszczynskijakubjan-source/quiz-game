@@ -71,6 +71,7 @@ describe("useGameSessionStore", () => {
       questionNumber: 1,
       totalQuestions: 2,
       abcdOpensAutomatically: false,
+      abcdClosesAutomatically: true,
       buzzInTimeoutMs: 15000,
       abcdTimeoutMs: 15000,
     });
@@ -155,6 +156,96 @@ describe("useGameSessionStore", () => {
     useGameSessionStore.getState().setRoundCompleted();
 
     expect(useGameSessionStore.getState().roundCompleted).toBe(true);
+  });
+
+  it("setPictureModeConfig updates the active picture question's reveal settings", () => {
+    useGameSessionStore.getState().setPictureQuestionPresented({
+      type: "pictureQuestionPresented",
+      sessionCode: "R78Z",
+      roundId: "round-1",
+      questionId: "q1",
+      imageUrl: "https://example.com/pic.png",
+      questionNumber: 1,
+      totalQuestions: 1,
+      revealMode: "timer",
+      revealStyle: "blur",
+      revealDurationMs: 20_000,
+      revealStepPercent: 10,
+      revealStartEpochMs: 1_000,
+    });
+
+    useGameSessionStore.getState().setPictureModeConfig({
+      type: "pictureModeConfigChanged",
+      sessionCode: "R78Z",
+      revealMode: "moderator",
+      revealStyle: "blur",
+      revealDurationMs: 20_000,
+      revealStepPercent: 25,
+      revealPercent: 40,
+    });
+
+    const state = useGameSessionStore.getState();
+    expect(state.pictureQuestion?.revealMode).toBe("moderator");
+    expect(state.pictureQuestion?.revealStepPercent).toBe(25);
+    expect(state.pictureRevealPercent).toBe(40);
+  });
+
+  it("setPictureModeConfig clears a stale revealStartEpochMs when switching away from timer mode", () => {
+    useGameSessionStore.getState().setPictureQuestionPresented({
+      type: "pictureQuestionPresented",
+      sessionCode: "R78Z",
+      roundId: "round-1",
+      questionId: "q1",
+      imageUrl: "https://example.com/pic.png",
+      questionNumber: 1,
+      totalQuestions: 1,
+      revealMode: "timer",
+      revealStyle: "blur",
+      revealDurationMs: 20_000,
+      revealStepPercent: 10,
+      revealStartEpochMs: 1_000,
+    });
+
+    useGameSessionStore.getState().setPictureModeConfig({
+      type: "pictureModeConfigChanged",
+      sessionCode: "R78Z",
+      revealMode: "moderator",
+      revealStyle: "blur",
+      revealDurationMs: 20_000,
+      revealStepPercent: 25,
+      revealPercent: 40,
+    });
+
+    expect(useGameSessionStore.getState().pictureQuestion?.revealStartEpochMs).toBeUndefined();
+  });
+
+  it("setPictureModeConfig sets a fresh revealStartEpochMs when switching back to timer mode", () => {
+    useGameSessionStore.getState().setPictureQuestionPresented({
+      type: "pictureQuestionPresented",
+      sessionCode: "R78Z",
+      roundId: "round-1",
+      questionId: "q1",
+      imageUrl: "https://example.com/pic.png",
+      questionNumber: 1,
+      totalQuestions: 1,
+      revealMode: "moderator",
+      revealStyle: "blur",
+      revealDurationMs: 20_000,
+      revealStepPercent: 10,
+    });
+
+    useGameSessionStore.getState().setPictureModeConfig({
+      type: "pictureModeConfigChanged",
+      sessionCode: "R78Z",
+      revealMode: "timer",
+      revealStyle: "blur",
+      revealDurationMs: 30_000,
+      revealStepPercent: 10,
+      revealStartEpochMs: 5_000,
+      revealPercent: 0,
+    });
+
+    expect(useGameSessionStore.getState().pictureQuestion?.revealStartEpochMs).toBe(5_000);
   });
 
   it("leaveSession resets every field back to its initial value", () => {

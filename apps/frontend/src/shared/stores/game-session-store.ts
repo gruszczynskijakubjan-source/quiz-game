@@ -4,6 +4,7 @@ import type {
   LobbyPlayer,
   LobbyState,
   LobbyTeam,
+  PictureModeConfigChangedEvent,
   PictureQuestionPresentedEvent,
   PlayerRole,
   QuestionPhase,
@@ -65,6 +66,7 @@ export interface PresentedQuestion {
 
 export interface TimerSettings {
   readonly abcdOpensAutomatically: boolean;
+  readonly abcdClosesAutomatically: boolean;
   readonly buzzInTimeoutMs: number;
   readonly abcdTimeoutMs: number;
 }
@@ -133,6 +135,7 @@ interface GameSessionState {
   setActiveTheme: (theme: Theme) => void;
   setPictureQuestionPresented: (event: PictureQuestionPresentedEvent) => void;
   setPictureRevealPercent: (percent: number) => void;
+  setPictureModeConfig: (event: PictureModeConfigChangedEvent) => void;
   setPictureFullscreen: (enabled: boolean) => void;
   setCustomQuiz: (quiz: Quiz | null) => void;
   setRoundChanged: (roundIndex: number, totalRounds: number) => void;
@@ -211,6 +214,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
       roundCompleted: false,
       timerSettings: {
         abcdOpensAutomatically: event.abcdOpensAutomatically,
+        abcdClosesAutomatically: event.abcdClosesAutomatically,
         buzzInTimeoutMs: event.buzzInTimeoutMs,
         abcdTimeoutMs: event.abcdTimeoutMs,
       },
@@ -255,6 +259,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     set({
       timerSettings: {
         abcdOpensAutomatically: settings.abcdOpensAutomatically,
+        abcdClosesAutomatically: settings.abcdClosesAutomatically,
         buzzInTimeoutMs: settings.buzzInTimeoutMs,
         abcdTimeoutMs: settings.abcdTimeoutMs,
       },
@@ -292,6 +297,31 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   setPictureRevealPercent: (percent): void => {
     set({ pictureRevealPercent: percent });
+  },
+
+  setPictureModeConfig: (event): void => {
+    set((state) => {
+      if (state.pictureQuestion === null) {
+        return { pictureRevealPercent: event.revealPercent };
+      }
+
+      const nextPictureQuestion = {
+        ...state.pictureQuestion,
+        revealMode: event.revealMode,
+        revealStyle: event.revealStyle,
+        revealDurationMs: event.revealDurationMs,
+        revealStepPercent: event.revealStepPercent,
+      };
+      delete nextPictureQuestion.revealStartEpochMs;
+
+      return {
+        pictureQuestion:
+          event.revealStartEpochMs !== undefined
+            ? { ...nextPictureQuestion, revealStartEpochMs: event.revealStartEpochMs }
+            : nextPictureQuestion,
+        pictureRevealPercent: event.revealPercent,
+      };
+    });
   },
 
   setPictureFullscreen: (enabled): void => {

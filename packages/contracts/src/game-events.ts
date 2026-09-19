@@ -87,6 +87,7 @@ export const questionPresentedEventSchema = z.object({
   totalQuestions: z.number().int().positive(),
   /** The round's timer settings at the moment this question was presented — see timerSettingsChangedEvent for later live edits. */
   abcdOpensAutomatically: z.boolean(),
+  abcdClosesAutomatically: z.boolean(),
   buzzInTimeoutMs: z.number().int().positive(),
   abcdTimeoutMs: z.number().int().positive(),
 });
@@ -108,6 +109,7 @@ export const timerSettingsChangedEventSchema = z.object({
   type: z.literal("timerSettingsChanged"),
   sessionCode: z.string().min(1),
   abcdOpensAutomatically: z.boolean(),
+  abcdClosesAutomatically: z.boolean(),
   buzzInTimeoutMs: z.number().int().positive(),
   abcdTimeoutMs: z.number().int().positive(),
 });
@@ -183,6 +185,27 @@ export const themeChangedEventSchema = z.object({
 });
 export type ThemeChangedEvent = z.infer<typeof themeChangedEventSchema>;
 
+/**
+ * Broadcast when the moderator changes the guess-the-picture round's reveal
+ * settings live, via moderator.updatePictureModeConfig — the picture-round
+ * sibling of timerSettingsChangedEvent. revealStartEpochMs is included (and
+ * the reveal clock restarted server-side) whenever the new revealMode is
+ * "timer", so every client's countdown resyncs to the change immediately
+ * instead of drifting from whatever moment the old timer started at.
+ */
+export const pictureModeConfigChangedEventSchema = z.object({
+  type: z.literal("pictureModeConfigChanged"),
+  sessionCode: z.string().min(1),
+  revealMode: revealModeSchema,
+  revealStyle: revealStyleSchema,
+  revealDurationMs: z.number().int().positive(),
+  revealStepPercent: z.number().int().positive(),
+  revealStartEpochMs: z.number().int().positive().optional(),
+  /** Where the reveal actually stood at the moment of the change — lets a client switching away from "timer" mode show the frozen progress instead of resetting to whatever moderatorRevealPercent it last had. */
+  revealPercent: z.number().int().min(0).max(MAX_REVEAL_PERCENT),
+});
+export type PictureModeConfigChangedEvent = z.infer<typeof pictureModeConfigChangedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -196,5 +219,6 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   roundChangedEventSchema,
   pictureFullscreenChangedEventSchema,
   themeChangedEventSchema,
+  pictureModeConfigChangedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

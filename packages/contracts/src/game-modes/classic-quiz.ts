@@ -19,6 +19,15 @@ export const classicQuizModeConfigSchema = z.object({
   abcdTimeoutMs: z.number().int().positive().default(DEFAULT_ABCD_TIMEOUT_MS),
   /** Whether ABCD opens on its own after buzzInTimeoutMs, or only when the moderator triggers it (docs/00-assumptions.md §3.5). */
   abcdOpensAutomatically: z.boolean().default(true),
+  /**
+   * Whether the ABCD phase closes on its own after abcdTimeoutMs, or stays
+   * open until the moderator closes it — independent of abcdOpensAutomatically,
+   * since a moderator may want ABCD to open by itself but never force-close
+   * mid-answer, or vice versa. Both flags false makes the round fully
+   * untimed: no countdown ever appears, and every transition waits on the
+   * moderator.
+   */
+  abcdClosesAutomatically: z.boolean().default(true),
 });
 export type ClassicQuizModeConfig = z.infer<typeof classicQuizModeConfigSchema>;
 

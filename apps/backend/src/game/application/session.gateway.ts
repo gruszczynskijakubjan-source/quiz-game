@@ -25,6 +25,7 @@ import {
   resolveBuzzPayloadSchema,
   setPictureFullscreenPayloadSchema,
   switchRoundPayloadSchema,
+  updatePictureModeConfigPayloadSchema,
   updateTimerSettingsPayloadSchema,
   type ActionResult,
   type AdvancePhasePayload,
@@ -50,6 +51,7 @@ import {
   type ResolveBuzzPayload,
   type SetPictureFullscreenPayload,
   type SwitchRoundPayload,
+  type UpdatePictureModeConfigPayload,
   type UpdateTimerSettingsPayload,
 } from "@quiz-game/contracts";
 import { GameSessionRegistry, GameSession } from "./game-session-registry.js";
@@ -675,6 +677,40 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     });
   }
 
+  @SubscribeMessage("moderator.updatePictureModeConfig")
+  public handleUpdatePictureModeConfig(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: UpdatePictureModeConfigPayload =
+        updatePictureModeConfigPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      if (!this.isPictureRound(session)) {
+        throw new NoActiveQuestionError();
+      }
+
+      const nextConfig = this.pictureOrchestrator.updateModeConfig(session, payload);
+
+      this.broadcastGameEvent(session, {
+        type: "pictureModeConfigChanged",
+        sessionCode: session.sessionCode,
+        revealMode: nextConfig.revealMode,
+        revealStyle: nextConfig.revealStyle,
+        revealDurationMs: nextConfig.revealDurationMs,
+        revealStepPercent: nextConfig.revealStepPercent,
+        revealPercent: session.pictureRevealPercent,
+        ...(session.pictureRevealStartEpochMs !== null
+          ? { revealStartEpochMs: session.pictureRevealStartEpochMs }
+          : {}),
+      });
+
+      return {};
+    });
+  }
+
   // --- Phase transitions + auto-timeouts --------------------------------
 
   /**
@@ -718,17 +754,19 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     });
   }
 
-  /** Moves the current question into the ABCD phase and arms its own auto-close timer. */
+  /** Moves the current question into the ABCD phase and, unless the moderator disabled it, arms its own auto-close timer. */
   private enterAbcdPhase(session: GameSession): void {
     this.advanceQuestionPhase(session, "abcdPhase");
 
     const modeConfig = this.classicQuizModeConfigFor(session);
-    const deadline = modeConfig !== undefined ? Date.now() + modeConfig.abcdTimeoutMs : undefined;
-    this.broadcastQuestionState(session, deadline);
 
-    if (modeConfig !== undefined) {
-      this.scheduleAutoCloseAbcd(session, modeConfig);
+    if (modeConfig === undefined || !modeConfig.abcdClosesAutomatically) {
+      this.broadcastQuestionState(session);
+      return;
     }
+
+    this.broadcastQuestionState(session, Date.now() + modeConfig.abcdTimeoutMs);
+    this.scheduleAutoCloseAbcd(session, modeConfig);
   }
 
   private scheduleAutoCloseAbcd(session: GameSession, modeConfig: ClassicQuizModeConfig): void {
@@ -980,6 +1018,11 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       return;
     }
 
+    if (!modeConfig.abcdClosesAutomatically) {
+      this.broadcastQuestionState(session);
+      return;
+    }
+
     this.broadcastQuestionState(session, Date.now() + modeConfig.abcdTimeoutMs);
     this.scheduleAutoCloseAbcd(session, modeConfig);
   }
@@ -992,6 +1035,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       type: "timerSettingsChanged",
       sessionCode: session.sessionCode,
       abcdOpensAutomatically: modeConfig.abcdOpensAutomatically,
+      abcdClosesAutomatically: modeConfig.abcdClosesAutomatically,
       buzzInTimeoutMs: modeConfig.buzzInTimeoutMs,
       abcdTimeoutMs: modeConfig.abcdTimeoutMs,
     });
@@ -1103,6 +1147,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       questionNumber: view.questionNumber,
       totalQuestions: view.totalQuestions,
       abcdOpensAutomatically: view.modeConfig.abcdOpensAutomatically,
+      abcdClosesAutomatically: view.modeConfig.abcdClosesAutomatically,
       buzzInTimeoutMs: view.modeConfig.buzzInTimeoutMs,
       abcdTimeoutMs: view.modeConfig.abcdTimeoutMs,
     });

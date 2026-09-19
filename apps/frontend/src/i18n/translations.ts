@@ -27,6 +27,8 @@ const translations = {
     "createJoin.quizFileLoaded": 'Loaded "{title}" — leave blank to play the demo round instead.',
     "createJoin.tryPictureDemoBlur": "Try guess-the-picture (blur)",
     "createJoin.tryPictureDemoMosaic": "Try guess-the-picture (mosaic)",
+    "createJoin.pictureRevealSettingsHint":
+      "Picture round reveal (applies to the demo buttons above)",
     "createJoin.errorNoName": "Enter your name first.",
     "createJoin.errorNotConnected": "Not connected to the server yet — try again in a moment.",
     "createJoin.createButton": "Create session",
@@ -54,6 +56,7 @@ const translations = {
     "manualScore.award": "Award",
 
     "timerSettings.autoOpenAbcd": "Auto-open ABCD when nobody buzzes in",
+    "timerSettings.autoCloseAbcd": "Auto-close ABCD after its timeout",
     "timerSettings.buzzInTimeout": "Buzz-in timeout (s)",
     "timerSettings.abcdTimeout": "ABCD timeout (s)",
     "timerSettings.apply": "Apply timer settings",
@@ -85,6 +88,12 @@ const translations = {
     "pictureHostView.revealMore": "Reveal more",
     "pictureHostView.fullscreenOn": "Fullscreen for players",
     "pictureHostView.fullscreenOff": "Exit fullscreen for players",
+
+    "pictureRevealSettings.modeTimer": "Automatic (timer)",
+    "pictureRevealSettings.modeModerator": "Step by moderator",
+    "pictureRevealSettings.duration": "Full reveal takes (seconds)",
+    "pictureRevealSettings.step": "Each click reveals (%)",
+    "pictureRevealSettings.apply": "Apply reveal settings",
 
     "roundSwitcher.round": "Round",
 
@@ -177,6 +186,8 @@ const translations = {
       'Wczytano "{title}" — zostaw puste, aby zagrać rundę demonstracyjną.',
     "createJoin.tryPictureDemoBlur": "Wypróbuj zgadywanie obrazka (rozmycie)",
     "createJoin.tryPictureDemoMosaic": "Wypróbuj zgadywanie obrazka (mozaika)",
+    "createJoin.pictureRevealSettingsHint":
+      "Odsłanianie w rundzie z obrazkiem (dotyczy przycisków demo powyżej)",
     "createJoin.errorNoName": "Najpierw wpisz swoje imię.",
     "createJoin.errorNotConnected": "Brak połączenia z serwerem — spróbuj ponownie za chwilę.",
     "createJoin.createButton": "Stwórz sesję",
@@ -204,6 +215,7 @@ const translations = {
     "manualScore.award": "Przyznaj",
 
     "timerSettings.autoOpenAbcd": "Automatycznie otwórz ABCD, gdy nikt się nie zgłosi",
+    "timerSettings.autoCloseAbcd": "Automatycznie zamknij ABCD po upływie czasu",
     "timerSettings.buzzInTimeout": "Czas na zgłoszenie (s)",
     "timerSettings.abcdTimeout": "Czas na ABCD (s)",
     "timerSettings.apply": "Zastosuj ustawienia czasu",
@@ -235,6 +247,12 @@ const translations = {
     "pictureHostView.revealMore": "Odsłoń więcej",
     "pictureHostView.fullscreenOn": "Pełny ekran dla graczy",
     "pictureHostView.fullscreenOff": "Wyłącz pełny ekran dla graczy",
+
+    "pictureRevealSettings.modeTimer": "Automatycznie (timer)",
+    "pictureRevealSettings.modeModerator": "Krok po kroku (moderator)",
+    "pictureRevealSettings.duration": "Pełne odsłonięcie trwa (sekundy)",
+    "pictureRevealSettings.step": "Każde kliknięcie odsłania (%)",
+    "pictureRevealSettings.apply": "Zastosuj ustawienia odsłaniania",
 
     "roundSwitcher.round": "Runda",
 

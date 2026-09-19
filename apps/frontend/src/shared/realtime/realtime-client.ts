@@ -19,6 +19,7 @@ import type {
   ResolveBuzzPayload,
   SetPictureFullscreenPayload,
   SwitchRoundPayload,
+  UpdatePictureModeConfigPayload,
   UpdateTimerSettingsPayload,
 } from "@quiz-game/contracts";
 import { useGameSessionStore } from "../stores/game-session-store.js";
@@ -96,6 +97,9 @@ function applyGameEvent(event: GameEvent): void {
     case "themeChanged":
       store.setActiveTheme(event.theme);
       return;
+    case "pictureModeConfigChanged":
+      store.setPictureModeConfig(event);
+      return;
   }
 }
 
@@ -116,6 +120,7 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("roundChanged", applyGameEvent);
   socket.on("pictureFullscreenChanged", applyGameEvent);
   socket.on("themeChanged", applyGameEvent);
+  socket.on("pictureModeConfigChanged", applyGameEvent);
 
   return socket;
 }
@@ -218,6 +223,13 @@ export function switchRound(socket: Socket, payload: SwitchRoundPayload): Promis
 
 export function loadQuiz(socket: Socket, payload: LoadQuizPayload): Promise<ActionResult> {
   return emitAction(socket, "moderator.loadQuiz", payload);
+}
+
+export function updatePictureModeConfig(
+  socket: Socket,
+  payload: UpdatePictureModeConfigPayload,
+): Promise<ActionResult> {
+  return emitAction(socket, "moderator.updatePictureModeConfig", payload);
 }
 
 export function setPictureFullscreen(

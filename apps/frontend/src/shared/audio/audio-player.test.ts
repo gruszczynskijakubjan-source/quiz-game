@@ -43,6 +43,7 @@ class FakeGainNode {
   public readonly gain = {
     setValueAtTime: vi.fn(),
     exponentialRampToValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
   };
 
   public connect(): void {}
@@ -282,5 +283,73 @@ describe("ThemeAudioPlayer", () => {
     player.play("buttonPress");
 
     expect(constructedAudioContexts[0]?.createdOscillators).toHaveLength(2);
+  });
+
+  it("synthesizes a tone for buzzIn when the theme has no URL for it", () => {
+    const player = new ThemeAudioPlayer({});
+
+    player.play("buzzIn");
+
+    expect(constructedAudioContexts[0]?.createdOscillators).toHaveLength(1);
+  });
+
+  it("synthesizes a three-note chime for a correct answer when the theme has no URL for it", () => {
+    const player = new ThemeAudioPlayer({});
+
+    player.play("correctAnswer");
+
+    expect(constructedAudioContexts[0]?.createdOscillators).toHaveLength(3);
+  });
+
+  it("synthesizes a two-note tone for a wrong answer when the theme has no URL for it", () => {
+    const player = new ThemeAudioPlayer({});
+
+    player.play("wrongAnswer");
+
+    expect(constructedAudioContexts[0]?.createdOscillators).toHaveLength(2);
+  });
+
+  it("plays the configured URL for correctAnswer instead of synthesizing a tone", () => {
+    const player = new ThemeAudioPlayer({ correctAnswer: "https://example.com/correct.mp3" });
+
+    player.play("correctAnswer");
+
+    expect(constructedAudioContexts).toHaveLength(0);
+  });
+
+  it("starts a synthesized background drone once unlocked, given no background URL", () => {
+    const player = new ThemeAudioPlayer({});
+
+    player.unlock();
+
+    expect(constructedAudioContexts).toHaveLength(1);
+    expect(constructedAudioContexts[0]?.createdOscillators.length).toBeGreaterThan(0);
+  });
+
+  it("does not start a synthesized background drone while muted", () => {
+    const player = new ThemeAudioPlayer({});
+    player.setMuted(true);
+
+    player.unlock();
+
+    expect(constructedAudioContexts).toHaveLength(0);
+  });
+
+  it("stops the synthesized background drone's oscillators when stopBackgroundLoop is called", () => {
+    const player = new ThemeAudioPlayer({});
+    player.unlock();
+    const oscillators = constructedAudioContexts[0]?.createdOscillators ?? [];
+
+    player.stopBackgroundLoop();
+
+    expect(oscillators.every((oscillator) => oscillator.stopCalls.length === 1)).toBe(true);
+  });
+
+  it("does not double-start the synthesized drone if playBackgroundLoop is called again", () => {
+    const player = new ThemeAudioPlayer({});
+    player.unlock();
+    player.playBackgroundLoop();
+
+    expect(constructedAudioContexts).toHaveLength(1);
   });
 });

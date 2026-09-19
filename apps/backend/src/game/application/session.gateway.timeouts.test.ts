@@ -223,6 +223,65 @@ describe("SessionGateway auto-timeout behavior", () => {
     expect(phases).toContain("abcdPhase");
   });
 
+  it("turning off auto-close keeps ABCD open past its usual timeout", () => {
+    const { gateway, emitted, createSocket } = createGatewayHarness();
+    const hostSocket = createSocket();
+
+    gateway.handleCreateSession({ displayName: "Marta" }, hostSocket as never);
+    gateway.handleStartGame(hostSocket as never);
+    gateway.handleUpdateTimerSettings(
+      { abcdClosesAutomatically: false, scope: "allQuestions" },
+      hostSocket as never,
+    );
+    gateway.handleAdvancePhase({ targetPhase: "abcdPhase" }, hostSocket as never);
+    emitted.length = 0;
+
+    // The demo round's abcdTimeoutMs is 20s — it must not auto-close here.
+    vi.advanceTimersByTime(20_000);
+
+    const phases = questionStateEvents(emitted).map((event) => event.phase);
+    expect(phases).not.toContain("closed");
+  });
+
+  it("disabling both auto-open and auto-close never sets a phase deadline", () => {
+    const { gateway, emitted, createSocket } = createGatewayHarness();
+    const hostSocket = createSocket();
+
+    gateway.handleCreateSession({ displayName: "Marta" }, hostSocket as never);
+    gateway.handleUpdateTimerSettings(
+      { abcdOpensAutomatically: false, abcdClosesAutomatically: false },
+      hostSocket as never,
+    );
+    gateway.handleStartGame(hostSocket as never);
+    gateway.handleAdvancePhase({ targetPhase: "abcdPhase" }, hostSocket as never);
+
+    const deadlines = questionStateEvents(emitted).map((event) => event.phaseDeadlineEpochMs);
+    expect(deadlines.every((deadline) => deadline === undefined)).toBe(true);
+  });
+
+  it("re-arms the running ABCD timer immediately when auto-close is turned back on", () => {
+    const { gateway, emitted, createSocket } = createGatewayHarness();
+    const hostSocket = createSocket();
+
+    gateway.handleCreateSession({ displayName: "Marta" }, hostSocket as never);
+    gateway.handleStartGame(hostSocket as never);
+    gateway.handleAdvancePhase({ targetPhase: "abcdPhase" }, hostSocket as never);
+    gateway.handleUpdateTimerSettings(
+      { abcdClosesAutomatically: false, scope: "allQuestions" },
+      hostSocket as never,
+    );
+    emitted.length = 0;
+
+    gateway.handleUpdateTimerSettings(
+      { abcdClosesAutomatically: true, abcdTimeoutMs: 5_000, scope: "allQuestions" },
+      hostSocket as never,
+    );
+    vi.advanceTimersByTime(5_000);
+
+    const phases = questionStateEvents(emitted).map((event) => event.phase);
+    expect(phases).toContain("closed");
+  });
+
   it("lets the moderator stage timer settings before the game starts", () => {
     const { gateway, emitted, createSocket } = createGatewayHarness();
     const hostSocket = createSocket();

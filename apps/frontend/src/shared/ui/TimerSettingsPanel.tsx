@@ -25,6 +25,9 @@ export function TimerSettingsPanel(): JSX.Element {
   const [abcdOpensAutomatically, setAbcdOpensAutomatically] = useState(
     timerSettings.abcdOpensAutomatically,
   );
+  const [abcdClosesAutomatically, setAbcdClosesAutomatically] = useState(
+    timerSettings.abcdClosesAutomatically,
+  );
   const [buzzInTimeoutSeconds, setBuzzInTimeoutSeconds] = useState(
     Math.round(timerSettings.buzzInTimeoutMs / MS_PER_SECOND),
   );
@@ -38,6 +41,7 @@ export function TimerSettingsPanel(): JSX.Element {
 
   useEffect(() => {
     setAbcdOpensAutomatically(timerSettings.abcdOpensAutomatically);
+    setAbcdClosesAutomatically(timerSettings.abcdClosesAutomatically);
     setBuzzInTimeoutSeconds(Math.round(timerSettings.buzzInTimeoutMs / MS_PER_SECOND));
     setAbcdTimeoutSeconds(Math.round(timerSettings.abcdTimeoutMs / MS_PER_SECOND));
   }, [timerSettings]);
@@ -50,6 +54,7 @@ export function TimerSettingsPanel(): JSX.Element {
     setIsSaving(true);
     await updateTimerSettings(socket, {
       abcdOpensAutomatically,
+      abcdClosesAutomatically,
       buzzInTimeoutMs: buzzInTimeoutSeconds * MS_PER_SECOND,
       abcdTimeoutMs: abcdTimeoutSeconds * MS_PER_SECOND,
       scope: isGameActive ? scope : DEFAULT_SCOPE,
@@ -78,6 +83,15 @@ export function TimerSettingsPanel(): JSX.Element {
         {t("timerSettings.autoOpenAbcd")}
       </label>
 
+      <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        <input
+          type="checkbox"
+          checked={abcdClosesAutomatically}
+          onChange={(event) => setAbcdClosesAutomatically(event.target.checked)}
+        />
+        {t("timerSettings.autoCloseAbcd")}
+      </label>
+
       <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
         <label style={{ display: "grid", gap: "0.25rem" }}>
           <span>{t("timerSettings.buzzInTimeout")}</span>
@@ -96,6 +110,7 @@ export function TimerSettingsPanel(): JSX.Element {
             type="number"
             min={1}
             value={abcdTimeoutSeconds}
+            disabled={!abcdClosesAutomatically}
             onChange={(event) => setAbcdTimeoutSeconds(Number(event.target.value))}
             style={{ width: "5rem" }}
           />

@@ -3,6 +3,7 @@ import {
   guessThePictureModeConfigSchema,
   type GuessThePictureAnswerKey,
   type GuessThePictureModeConfig,
+  type UpdatePictureModeConfigPayload,
 } from "@quiz-game/contracts";
 import { GameSession } from "./game-session-registry.js";
 import { NoActiveRoundError } from "./round-orchestrator.service.js";
@@ -11,6 +12,7 @@ import { QuestionStateMachine } from "../domain/question-state-machine.js";
 
 const FIRST_QUESTION_INDEX = 0;
 const INITIAL_REVEAL_PERCENT = 0;
+const MAX_REVEAL_PERCENT = 100;
 
 export interface PresentedPictureQuestionView {
   readonly roundId: string;
@@ -70,13 +72,46 @@ export class PictureRevealOrchestratorService {
   /** Bumps the moderator-driven reveal forward by the round's configured step, clamped to 100%. */
   public revealMore(session: GameSession): number {
     const modeConfig = this.modeConfigFor(session.activeRound?.modeConfig);
-    const MAX_PERCENT = 100;
     session.pictureRevealPercent = Math.min(
-      MAX_PERCENT,
+      MAX_REVEAL_PERCENT,
       session.pictureRevealPercent + modeConfig.revealStepPercent,
     );
 
     return session.pictureRevealPercent;
+  }
+
+  /**
+   * Applies a moderator's live reveal-settings change (moderator.updatePictureModeConfig)
+   * to the round in progress — the picture-round sibling of
+   * RoundOrchestratorService.updateModeConfig. Before switching away from
+   * "timer" mode, freezes pictureRevealPercent at wherever the timer had
+   * actually gotten to, so the image doesn't visually jump backward once
+   * "moderator" mode starts reading that stored percent instead of
+   * interpolating from the clock.
+   */
+  public updateModeConfig(
+    session: GameSession,
+    patch: UpdatePictureModeConfigPayload,
+  ): GuessThePictureModeConfig {
+    if (session.activeRound === null) {
+      throw new NoActiveRoundError();
+    }
+
+    const currentConfig = this.modeConfigFor(session.activeRound.modeConfig);
+
+    if (currentConfig.revealMode === "timer" && session.pictureRevealStartEpochMs !== null) {
+      const elapsedMs = Date.now() - session.pictureRevealStartEpochMs;
+      const elapsedPercent = (elapsedMs / currentConfig.revealDurationMs) * MAX_REVEAL_PERCENT;
+      session.pictureRevealPercent = Math.round(
+        Math.min(MAX_REVEAL_PERCENT, Math.max(0, elapsedPercent)),
+      );
+    }
+
+    const nextConfig = guessThePictureModeConfigSchema.parse({ ...currentConfig, ...patch });
+    session.activeRound = { ...session.activeRound, modeConfig: nextConfig };
+    session.pictureRevealStartEpochMs = nextConfig.revealMode === "timer" ? Date.now() : null;
+
+    return nextConfig;
   }
 
   /** Rebuilds the currently-presented picture question's view without mutating state — used to catch a rejoining client up. */

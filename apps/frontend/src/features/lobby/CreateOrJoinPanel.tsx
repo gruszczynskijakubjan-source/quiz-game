@@ -2,7 +2,9 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import {
   classicQuizModeConfigSchema,
+  guessThePictureModeConfigSchema,
   type Quiz,
+  type RevealMode,
   type RevealStyle,
   type Theme,
 } from "@quiz-game/contracts";
@@ -22,6 +24,7 @@ import { consumeJoinCodeFromUrl } from "../../app/join-link.js";
 const JOIN_CODE_MAX_LENGTH = 4;
 const MS_PER_SECOND = 1000;
 const DEFAULT_MODE_CONFIG = classicQuizModeConfigSchema.parse({});
+const DEFAULT_PICTURE_MODE_CONFIG = guessThePictureModeConfigSchema.parse({});
 
 /**
  * The pre-lobby step from docs/00-assumptions.md §3.2: the first player to
@@ -44,6 +47,15 @@ export function CreateOrJoinPanel(): JSX.Element {
   );
   const [abcdTimeoutSeconds, setAbcdTimeoutSeconds] = useState(
     DEFAULT_MODE_CONFIG.abcdTimeoutMs / MS_PER_SECOND,
+  );
+  const [pictureRevealMode, setPictureRevealMode] = useState<RevealMode>(
+    DEFAULT_PICTURE_MODE_CONFIG.revealMode,
+  );
+  const [pictureRevealDurationSeconds, setPictureRevealDurationSeconds] = useState(
+    DEFAULT_PICTURE_MODE_CONFIG.revealDurationMs / MS_PER_SECOND,
+  );
+  const [pictureRevealStepPercent, setPictureRevealStepPercent] = useState(
+    DEFAULT_PICTURE_MODE_CONFIG.revealStepPercent,
   );
 
   const socket = useRealtimeSocket();
@@ -79,7 +91,13 @@ export function CreateOrJoinPanel(): JSX.Element {
 
   function handleUseDemoPictureQuiz(revealStyle: RevealStyle): void {
     setError(null);
-    setUploadedQuiz(createDemoPictureQuiz(revealStyle));
+    setUploadedQuiz(
+      createDemoPictureQuiz(revealStyle, {
+        revealMode: pictureRevealMode,
+        revealDurationMs: pictureRevealDurationSeconds * MS_PER_SECOND,
+        revealStepPercent: pictureRevealStepPercent,
+      }),
+    );
     setUploadedTheme(null);
   }
 
@@ -224,6 +242,67 @@ export function CreateOrJoinPanel(): JSX.Element {
             />
           </div>
         </Field>
+      )}
+
+      {mode === "create" && (
+        <div
+          className="text-mono"
+          style={{
+            display: "grid",
+            gap: "0.6rem",
+            padding: "1rem",
+            borderRadius: "8px",
+            border: "1px solid var(--theme-ink-muted)",
+            fontSize: "0.8rem",
+          }}
+        >
+          <span style={{ opacity: 0.7 }}>{t("createJoin.pictureRevealSettingsHint")}</span>
+          <div role="radiogroup" style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+              <input
+                type="radio"
+                name="picture-reveal-mode-pregame"
+                checked={pictureRevealMode === "timer"}
+                onChange={() => setPictureRevealMode("timer")}
+              />
+              {t("pictureRevealSettings.modeTimer")}
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+              <input
+                type="radio"
+                name="picture-reveal-mode-pregame"
+                checked={pictureRevealMode === "moderator"}
+                onChange={() => setPictureRevealMode("moderator")}
+              />
+              {t("pictureRevealSettings.modeModerator")}
+            </label>
+          </div>
+          <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+            <label style={{ display: "grid", gap: "0.25rem" }}>
+              <span>{t("pictureRevealSettings.duration")}</span>
+              <input
+                type="number"
+                min={1}
+                value={pictureRevealDurationSeconds}
+                disabled={pictureRevealMode !== "timer"}
+                onChange={(event) => setPictureRevealDurationSeconds(Number(event.target.value))}
+                style={{ width: "5rem" }}
+              />
+            </label>
+            <label style={{ display: "grid", gap: "0.25rem" }}>
+              <span>{t("pictureRevealSettings.step")}</span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={pictureRevealStepPercent}
+                disabled={pictureRevealMode !== "moderator"}
+                onChange={(event) => setPictureRevealStepPercent(Number(event.target.value))}
+                style={{ width: "5rem" }}
+              />
+            </label>
+          </div>
+        </div>
       )}
 
       {mode === "create" && (

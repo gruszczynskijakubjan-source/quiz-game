@@ -8,6 +8,7 @@ import { useGameSessionStore } from "../../../../shared/stores/game-session-stor
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
 import { sendBuzz } from "../../../../shared/realtime/realtime-client.js";
 import { useTranslation } from "../../../../i18n/i18n-context.js";
+import { PictureRevealCountdown } from "./PictureRevealCountdown.js";
 import { useRevealPercent } from "./use-reveal-percent.js";
 
 /**
@@ -52,9 +53,12 @@ export function GuessThePicturePlayerView(): JSX.Element {
 
   const gameplay = (
     <>
-      <p className="text-mono text-muted" style={{ fontSize: "0.75rem", margin: 0 }}>
-        Question {question.questionNumber} / {question.totalQuestions}
-      </p>
+      <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem" }}>
+        <p className="text-mono text-muted" style={{ fontSize: "0.75rem", margin: 0 }}>
+          Question {question.questionNumber} / {question.totalQuestions}
+        </p>
+        <PictureRevealCountdown />
+      </div>
 
       <PictureReveal
         imageUrl={question.imageUrl}

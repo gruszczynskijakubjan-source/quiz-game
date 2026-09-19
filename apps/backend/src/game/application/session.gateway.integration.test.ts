@@ -730,4 +730,100 @@ describe("SessionGateway (integration)", () => {
 
     expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
   });
+
+  it("lets the moderator switch a picture round from automatic timer reveal to moderator-stepped reveal", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createPictureQuiz("timer"),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+
+    const configChanged = waitForEvent(hostSocket, "pictureModeConfigChanged");
+    const result = await emitWithAck(hostSocket, "moderator.updatePictureModeConfig", {
+      revealMode: "moderator",
+      revealStepPercent: 20,
+    });
+    expect(result.ok).toBe(true);
+
+    const configChangedEvent = await configChanged;
+    expect(configChangedEvent).toMatchObject({
+      type: "pictureModeConfigChanged",
+      revealMode: "moderator",
+      revealStepPercent: 20,
+    });
+    expect(configChangedEvent).not.toHaveProperty("revealStartEpochMs");
+
+    // Reveal must now be driven by moderator.revealMore, not the clock.
+    const revealResult = await emitWithAck<{ revealPercent: number }>(
+      hostSocket,
+      "moderator.revealMore",
+    );
+    expect(revealResult).toEqual({ ok: true, revealPercent: 20 });
+  });
+
+  it("lets the moderator configure a custom reveal duration for the automatic timer", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createPictureQuiz("moderator"),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+
+    const configChanged = waitForEvent(hostSocket, "pictureModeConfigChanged");
+    const result = await emitWithAck(hostSocket, "moderator.updatePictureModeConfig", {
+      revealMode: "timer",
+      revealDurationMs: 45_000,
+    });
+    expect(result.ok).toBe(true);
+
+    const configChangedEvent = await configChanged;
+    expect(configChangedEvent).toMatchObject({
+      type: "pictureModeConfigChanged",
+      revealMode: "timer",
+      revealDurationMs: 45_000,
+    });
+    expect(configChangedEvent).toHaveProperty("revealStartEpochMs");
+  });
+
+  it("rejects a non-moderator trying to change picture reveal settings", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createPictureQuiz("timer"),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+
+    await emitWithAck(hostSocket, "startGame");
+    const result = await emitWithAck(playerSocket, "moderator.updatePictureModeConfig", {
+      revealMode: "moderator",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
+  });
+
+  it("rejects changing picture reveal settings outside a guess-the-picture round", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+    const result = await emitWithAck(hostSocket, "moderator.updatePictureModeConfig", {
+      revealMode: "moderator",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "NO_ACTIVE_QUESTION" });
+  });
 });
