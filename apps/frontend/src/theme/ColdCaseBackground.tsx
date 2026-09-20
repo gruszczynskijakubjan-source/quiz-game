@@ -36,8 +36,9 @@ import officeSceneUrl from "./scenes/cold-case-office.jpg";
 
 interface Beam {
   readonly id: number;
-  readonly leftPercent: number;
-  readonly topPercent: number;
+  /** Where the beam's centreline leaves the blinds, as a share of the viewport. */
+  readonly anchorLeftPercent: number;
+  readonly anchorTopPercent: number;
   readonly angleDeg: number;
   readonly lengthVmax: number;
   readonly widthVmin: number;
@@ -47,30 +48,35 @@ interface Beam {
 }
 
 /**
- * Laid along the shafts already in the photo — they leave the window's
- * top right around (33%, 14%) and fall to about (60%, 55%), which is a
- * little over 40°. Three at slightly different angles and widths, so the
- * overlay reads as those shafts shifting rather than as new hard-edged
- * ones.
+ * Measured off the photo (1372x784): the blinds fill roughly x 17–34%,
+ * and the rays fall away from them at about 47° — steeper than it looks
+ * by eye — dying out near (60%, 60%).
+ *
+ * The anchors sit *on* the blinds rather than off their right edge, which
+ * is both where the photo's rays start and the only way these are seen at
+ * all: the page's centred content card covers from about 30% of the
+ * width, so a beam anchored past that spends its whole run behind it.
+ * Three at a slight spread, so the overlay reads as those rays shifting
+ * rather than as new hard-edged ones.
  */
 const LIGHT_BEAMS: ReadonlyArray<Beam> = [
   {
     id: 0,
-    leftPercent: 31,
-    topPercent: 11,
-    angleDeg: 41,
-    lengthVmax: 52,
-    widthVmin: 9,
+    anchorLeftPercent: 26,
+    anchorTopPercent: 20,
+    angleDeg: 47,
+    lengthVmax: 56,
+    widthVmin: 10,
     opacity: 0.17,
     breatheSeconds: 19,
     delaySeconds: 0,
   },
   {
     id: 1,
-    leftPercent: 34,
-    topPercent: 9,
-    angleDeg: 46,
-    lengthVmax: 46,
+    anchorLeftPercent: 30,
+    anchorTopPercent: 15,
+    angleDeg: 43,
+    lengthVmax: 50,
     widthVmin: 6,
     opacity: 0.13,
     breatheSeconds: 27,
@@ -78,16 +84,29 @@ const LIGHT_BEAMS: ReadonlyArray<Beam> = [
   },
   {
     id: 2,
-    leftPercent: 28,
-    topPercent: 15,
-    angleDeg: 36,
-    lengthVmax: 44,
+    anchorLeftPercent: 22,
+    anchorTopPercent: 26,
+    angleDeg: 52,
+    lengthVmax: 46,
     widthVmin: 5,
     opacity: 0.1,
     breatheSeconds: 23,
     delaySeconds: 12,
   },
 ];
+
+/**
+ * A beam pivots about its left edge's vertical centre, so its box has to
+ * start half its own width above the anchor for the centreline to leave
+ * the blinds at the measured point. `vmin` equals `vh` on any viewport
+ * wider than it is tall, which is what lets a vmin width be subtracted
+ * from a percentage-of-height offset.
+ */
+const BEAM_CENTRE_DIVISOR = 2;
+
+function beamTopPercent(beam: Beam): number {
+  return beam.anchorTopPercent - beam.widthVmin / BEAM_CENTRE_DIVISOR;
+}
 
 /** Fades each beam out along its length, so it dies in the middle of the room the way the photo's do instead of running onto the unlit furniture in the far corner. */
 const BEAM_MASK =
@@ -102,9 +121,9 @@ const WINDOW_GLOW_SIZE_VMIN = 58;
 const WINDOW_GLOW_OPACITY = 0.17;
 const WINDOW_BREATHE_SECONDS = 21;
 
-/** The banker's lamp on the desk. */
+/** The banker's lamp on the desk — its shade sits at about (37.5%, 53%) in the photo. */
 const LAMP_GLOW_LEFT_PERCENT = 37;
-const LAMP_GLOW_TOP_PERCENT = 62;
+const LAMP_GLOW_TOP_PERCENT = 55;
 const LAMP_GLOW_SIZE_VMIN = 26;
 const LAMP_GLOW_OPACITY = 0.2;
 const LAMP_BREATHE_SECONDS = 11;
@@ -114,28 +133,67 @@ const LAMP_BREATHE_SECONDS = 11;
 interface Wisp {
   readonly id: number;
   readonly leftPercent: number;
+  readonly bottomPercent: number;
   readonly widthVmin: number;
   readonly durationSeconds: number;
   readonly delaySeconds: number;
   readonly mirrored: boolean;
+  readonly cigarette: boolean;
 }
 
 /**
- * At the desk's right end, past the cup — not the ashtray beside the
- * typewriter, which the photo puts at about 63%. The page's centred
- * content card covers roughly 29–71% of the width at a typical desktop
- * size, so anything rising from the ashtray spends its whole climb behind
- * it. This sits clear of the card's right edge at that size and still on
- * the lit part of the desk.
+ * Two sources, both measured off the photo: the cup's rim at about (69%,
+ * 68%) and the cigarette in the ashtray by the typewriter at about
+ * (63.5%, 69%), where the photo already has a drawn plume for these to
+ * continue. The cigarette's is the thinner, slower one — it's a smoulder,
+ * not a kettle.
  */
-const STEAM_BOTTOM_PERCENT = 27;
-const STEAM_WISPS: ReadonlyArray<Wisp> = [
-  { id: 0, leftPercent: 76, widthVmin: 8, durationSeconds: 21, delaySeconds: 0, mirrored: false },
-  { id: 1, leftPercent: 78, widthVmin: 11, durationSeconds: 29, delaySeconds: 7, mirrored: true },
-  { id: 2, leftPercent: 74, widthVmin: 9, durationSeconds: 25, delaySeconds: 14, mirrored: false },
+const PLUME_WISPS: ReadonlyArray<Wisp> = [
+  {
+    id: 0,
+    leftPercent: 68,
+    bottomPercent: 32,
+    widthVmin: 7,
+    durationSeconds: 21,
+    delaySeconds: 0,
+    mirrored: false,
+    cigarette: false,
+  },
+  {
+    id: 1,
+    leftPercent: 70,
+    bottomPercent: 32,
+    widthVmin: 9,
+    durationSeconds: 29,
+    delaySeconds: 8,
+    mirrored: true,
+    cigarette: false,
+  },
+  {
+    id: 2,
+    leftPercent: 63,
+    bottomPercent: 31,
+    widthVmin: 4,
+    durationSeconds: 27,
+    delaySeconds: 3,
+    mirrored: false,
+    cigarette: true,
+  },
+  {
+    id: 3,
+    leftPercent: 64,
+    bottomPercent: 31,
+    widthVmin: 5,
+    durationSeconds: 35,
+    delaySeconds: 16,
+    mirrored: true,
+    cigarette: true,
+  },
 ];
 
+/** Cigarette smoke climbs taller and narrower than steam off a cup. */
 const STEAM_ASPECT = 2.6;
+const CIGARETTE_ASPECT = 4.2;
 
 // --- Dust ----------------------------------------------------------------
 
@@ -219,10 +277,17 @@ export function ColdCaseBackground(): JSX.Element {
           50% { opacity: 1; }
         }
         @keyframes coldCaseSteamRise {
-          0% { transform: translate(0, 0) scale(0.45); opacity: 0; }
-          18% { opacity: 0.3; }
-          65% { opacity: 0.16; }
-          100% { transform: translate(4vw, -48vh) scale(1.8); opacity: 0; }
+          0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+          18% { opacity: 0.22; }
+          65% { opacity: 0.12; }
+          100% { transform: translate(3vw, -42vh) scale(1.5); opacity: 0; }
+        }
+        @keyframes coldCaseCigaretteRise {
+          0% { transform: translate(0, 0) scale(0.3); opacity: 0; }
+          15% { opacity: 0.26; }
+          45% { transform: translate(1.2vw, -18vh) scale(0.9); opacity: 0.2; }
+          75% { transform: translate(-0.6vw, -32vh) scale(1.4); opacity: 0.1; }
+          100% { transform: translate(2vw, -46vh) scale(2); opacity: 0; }
         }
         @keyframes coldCaseDustDrift {
           0% { transform: translate(0, 5vh); opacity: 0; }
@@ -300,8 +365,8 @@ export function ColdCaseBackground(): JSX.Element {
           key={beam.id}
           style={{
             position: "absolute",
-            left: `${beam.leftPercent}%`,
-            top: `${beam.topPercent}%`,
+            left: `${beam.anchorLeftPercent}%`,
+            top: `${beamTopPercent(beam)}%`,
             width: `${beam.lengthVmax}vmax`,
             height: `${beam.widthVmin}vmin`,
             transformOrigin: "0% 50%",
@@ -344,16 +409,16 @@ export function ColdCaseBackground(): JSX.Element {
         />
       ))}
 
-      {/* Steam off the cup. */}
-      {STEAM_WISPS.map((wisp) => (
+      {/* Steam off the cup, and the cigarette smouldering in the ashtray. */}
+      {PLUME_WISPS.map((wisp) => (
         <div
           key={wisp.id}
           style={{
             position: "absolute",
             left: `${wisp.leftPercent}%`,
-            bottom: `${STEAM_BOTTOM_PERCENT}%`,
+            bottom: `${wisp.bottomPercent}%`,
             width: `${wisp.widthVmin}vmin`,
-            height: `${wisp.widthVmin * STEAM_ASPECT}vmin`,
+            height: `${wisp.widthVmin * (wisp.cigarette ? CIGARETTE_ASPECT : STEAM_ASPECT)}vmin`,
             transform: wisp.mirrored ? "scaleX(-1)" : undefined,
           }}
         >
@@ -365,7 +430,7 @@ export function ColdCaseBackground(): JSX.Element {
               background:
                 "radial-gradient(ellipse at center, var(--theme-ink) 0%, var(--theme-ink-muted) 40%, transparent 68%)",
               filter: "blur(4px)",
-              animation: `coldCaseSteamRise ${wisp.durationSeconds}s ease-in-out infinite`,
+              animation: `${wisp.cigarette ? "coldCaseCigaretteRise" : "coldCaseSteamRise"} ${wisp.durationSeconds}s ease-in-out infinite`,
               animationDelay: `${wisp.delaySeconds}s`,
             }}
           />
