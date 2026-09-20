@@ -7,6 +7,7 @@ import {
   createThemedDemoQuizzes,
   type ThemedDemoQuiz,
 } from "../../features/lobby/themed-demo-quizzes.js";
+import { createDemoFamiliadaQuiz } from "../../features/lobby/demo-familiada-quiz.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 import { DemoQuizButton } from "./DemoQuizButton.js";
 
@@ -70,6 +71,34 @@ export function LoadQuizControl(): JSX.Element | null {
     setCustomQuiz(entry.quiz);
   }
 
+  /**
+   * Familiada needs its own button rather than a row in the themed list:
+   * it renders its own set instead of the active theme, so it has no
+   * theme to be listed under, and dropping it from that list left no way
+   * to reach the show once a session was already running.
+   *
+   * The load carries no theme, which leaves the session's current one in
+   * place. Nothing of it shows while familiada is up, but switching away
+   * afterwards then lands back on the theme the moderator chose rather
+   * than on whatever familiada happened to bring with it.
+   */
+  async function handleFamiliadaDemoSelected(): Promise<void> {
+    if (socket === null) {
+      return;
+    }
+
+    setError(null);
+    const quiz = createDemoFamiliadaQuiz();
+    const loadResult = await loadQuiz(socket, { quiz });
+
+    if (!loadResult.ok) {
+      setError(loadResult.message);
+      return;
+    }
+
+    setCustomQuiz(quiz);
+  }
+
   return (
     <div style={{ display: "grid", gap: "0.35rem" }}>
       <label
@@ -99,6 +128,10 @@ export function LoadQuizControl(): JSX.Element | null {
             onClick={() => void handleThemedDemoSelected(entry)}
           />
         ))}
+        <DemoQuizButton
+          label={t("createJoin.tryFamiliadaDemo")}
+          onClick={() => void handleFamiliadaDemoSelected()}
+        />
       </div>
       {error !== null && (
         <p role="alert" style={{ fontSize: "0.75rem", color: "#e2504f", margin: 0 }}>

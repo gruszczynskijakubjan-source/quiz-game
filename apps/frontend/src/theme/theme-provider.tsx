@@ -8,6 +8,7 @@ import {
   type Theme,
 } from "@quiz-game/contracts";
 import { MagicalEffectsOverlay } from "./MagicalEffectsOverlay.js";
+import { WizardingHallBackground } from "./WizardingHallBackground.js";
 import { NeonArcadeBackground } from "./NeonArcadeBackground.js";
 import { ColdCaseBackground } from "./ColdCaseBackground.js";
 import { ChronicleBackground } from "./ChronicleBackground.js";
@@ -53,6 +54,7 @@ export function ThemeProvider({
 
   return (
     <ThemeContext.Provider value={contextValue}>
+      {theme.id === WIZARDING_ACADEMY_THEME_ID && <WizardingHallBackground />}
       {theme.id === WIZARDING_ACADEMY_THEME_ID && <MagicalEffectsOverlay />}
       {theme.id === NEON_ARCADE_THEME_ID && <NeonArcadeBackground />}
       {theme.id === COLD_CASE_FILES_THEME_ID && <ColdCaseBackground />}
