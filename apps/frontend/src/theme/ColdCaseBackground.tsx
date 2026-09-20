@@ -130,70 +130,52 @@ const LAMP_BREATHE_SECONDS = 11;
 
 // --- Steam ---------------------------------------------------------------
 
-interface Wisp {
-  readonly id: number;
+interface PlumeSource {
+  readonly id: string;
   readonly leftPercent: number;
   readonly bottomPercent: number;
-  readonly widthVmin: number;
-  readonly durationSeconds: number;
-  readonly delaySeconds: number;
-  readonly mirrored: boolean;
-  readonly cigarette: boolean;
+  readonly puffVmin: number;
+  readonly riseSeconds: number;
+  readonly peakOpacity: number;
+  readonly riseKeyframes: string;
 }
 
 /**
- * Two sources, both measured off the photo: the cup's rim at about (69%,
- * 68%) and the cigarette in the ashtray by the typewriter at about
- * (63.5%, 69%), where the photo already has a drawn plume for these to
- * continue. The cigarette's is the thinner, slower one — it's a smoulder,
- * not a kettle.
+ * Two sources, measured off the photo: the cup's rim at about (69%, 68%)
+ * and the cigarette in the ashtray by the typewriter at (63.5%, 69.5%),
+ * where the photo already has a drawn plume for this to continue.
+ *
+ * Each is a *stream* of small soft puffs rather than a few big wisps.
+ * That's what makes it read as continuous: the puffs share one duration
+ * and their delays are spread evenly across it, so one is always leaving
+ * the source while another is fading out at the top, instead of the whole
+ * plume swelling and vanishing on its own cycle. Each puff is also
+ * anchored by its own bottom edge, so it leaves the cup rather than
+ * hanging above it — a tall box with a centred gradient put the visible
+ * smoke half its own height too high.
  */
-const PLUME_WISPS: ReadonlyArray<Wisp> = [
+const PLUME_SOURCES: ReadonlyArray<PlumeSource> = [
   {
-    id: 0,
-    leftPercent: 68,
-    bottomPercent: 32,
-    widthVmin: 7,
-    durationSeconds: 21,
-    delaySeconds: 0,
-    mirrored: false,
-    cigarette: false,
-  },
-  {
-    id: 1,
-    leftPercent: 70,
-    bottomPercent: 32,
-    widthVmin: 9,
-    durationSeconds: 29,
-    delaySeconds: 8,
-    mirrored: true,
-    cigarette: false,
-  },
-  {
-    id: 2,
-    leftPercent: 63,
+    id: "cup",
+    leftPercent: 69,
     bottomPercent: 31,
-    widthVmin: 4,
-    durationSeconds: 27,
-    delaySeconds: 3,
-    mirrored: false,
-    cigarette: true,
+    puffVmin: 6,
+    riseSeconds: 14,
+    peakOpacity: 0.15,
+    riseKeyframes: "coldCaseSteamRise",
   },
   {
-    id: 3,
-    leftPercent: 64,
-    bottomPercent: 31,
-    widthVmin: 5,
-    durationSeconds: 35,
-    delaySeconds: 16,
-    mirrored: true,
-    cigarette: true,
+    id: "cigarette",
+    leftPercent: 63.5,
+    bottomPercent: 30,
+    puffVmin: 4,
+    riseSeconds: 18,
+    peakOpacity: 0.12,
+    riseKeyframes: "coldCaseCigaretteRise",
   },
 ];
 
-/** Cigarette smoke climbs taller and narrower than steam off a cup. */
-const STEAM_ASPECT = 2.6;
-const CIGARETTE_ASPECT = 4.2;
+const PUFFS_PER_PLUME = 6;
 
 // --- Dust ----------------------------------------------------------------
 
@@ -277,17 +259,17 @@ export function ColdCaseBackground(): JSX.Element {
           50% { opacity: 1; }
         }
         @keyframes coldCaseSteamRise {
-          0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
-          18% { opacity: 0.22; }
-          65% { opacity: 0.12; }
-          100% { transform: translate(3vw, -42vh) scale(1.5); opacity: 0; }
+          0% { transform: translate(0, 0) scale(0.45); opacity: 0; }
+          14% { opacity: 1; }
+          70% { opacity: 0.5; }
+          100% { transform: translate(1.8vw, -28vh) scale(2.3); opacity: 0; }
         }
         @keyframes coldCaseCigaretteRise {
-          0% { transform: translate(0, 0) scale(0.3); opacity: 0; }
-          15% { opacity: 0.26; }
-          45% { transform: translate(1.2vw, -18vh) scale(0.9); opacity: 0.2; }
-          75% { transform: translate(-0.6vw, -32vh) scale(1.4); opacity: 0.1; }
-          100% { transform: translate(2vw, -46vh) scale(2); opacity: 0; }
+          0% { transform: translate(0, 0) scale(0.35); opacity: 0; }
+          10% { opacity: 1; }
+          35% { transform: translate(0.7vw, -10vh) scale(0.9); opacity: 0.85; }
+          65% { transform: translate(-0.4vw, -20vh) scale(1.5); opacity: 0.45; }
+          100% { transform: translate(1.1vw, -31vh) scale(2.5); opacity: 0; }
         }
         @keyframes coldCaseDustDrift {
           0% { transform: translate(0, 5vh); opacity: 0; }
@@ -409,33 +391,41 @@ export function ColdCaseBackground(): JSX.Element {
         />
       ))}
 
-      {/* Steam off the cup, and the cigarette smouldering in the ashtray. */}
-      {PLUME_WISPS.map((wisp) => (
-        <div
-          key={wisp.id}
-          style={{
-            position: "absolute",
-            left: `${wisp.leftPercent}%`,
-            bottom: `${wisp.bottomPercent}%`,
-            width: `${wisp.widthVmin}vmin`,
-            height: `${wisp.widthVmin * (wisp.cigarette ? CIGARETTE_ASPECT : STEAM_ASPECT)}vmin`,
-            transform: wisp.mirrored ? "scaleX(-1)" : undefined,
-          }}
-        >
+      {/*
+        Steam off the cup and the cigarette smouldering in the ashtray.
+        The outer element pins each puff to its source and carries the
+        source's own strength; the inner one does the rising, so nesting
+        multiplies the two and the shared keyframes can run 0..1 for both.
+      */}
+      {PLUME_SOURCES.flatMap((source) =>
+        Array.from({ length: PUFFS_PER_PLUME }, (_unused, index) => (
           <div
+            key={`${source.id}-${index}`}
             style={{
               position: "absolute",
-              inset: 0,
-              borderRadius: "50%",
-              background:
-                "radial-gradient(ellipse at center, var(--theme-ink) 0%, var(--theme-ink-muted) 40%, transparent 68%)",
-              filter: "blur(4px)",
-              animation: `${wisp.cigarette ? "coldCaseCigaretteRise" : "coldCaseSteamRise"} ${wisp.durationSeconds}s ease-in-out infinite`,
-              animationDelay: `${wisp.delaySeconds}s`,
+              left: `${source.leftPercent}%`,
+              bottom: `${source.bottomPercent}%`,
+              width: `${source.puffVmin}vmin`,
+              height: `${source.puffVmin}vmin`,
+              transform: "translateX(-50%)",
+              opacity: source.peakOpacity,
             }}
-          />
-        </div>
-      ))}
+          >
+            <div
+              style={{
+                width: "100%",
+                height: "100%",
+                borderRadius: "50%",
+                background:
+                  "radial-gradient(circle at 50% 60%, var(--theme-ink-muted) 0%, transparent 62%)",
+                filter: "blur(3px)",
+                animation: `${source.riseKeyframes} ${source.riseSeconds}s linear infinite`,
+                animationDelay: `${-(index * source.riseSeconds) / PUFFS_PER_PLUME}s`,
+              }}
+            />
+          </div>
+        )),
+      )}
 
       {/* Film grain, resampling every frame the way real stock does. */}
       <div
