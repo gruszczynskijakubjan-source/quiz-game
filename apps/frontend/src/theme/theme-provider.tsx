@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import {
+  CHRONICLE_THEME_ID,
   COLD_CASE_FILES_THEME_ID,
   NEON_ARCADE_THEME_ID,
   WIZARDING_ACADEMY_THEME_ID,
@@ -8,6 +9,7 @@ import {
 import { MagicalEffectsOverlay } from "./MagicalEffectsOverlay.js";
 import { NeonArcadeBackground } from "./NeonArcadeBackground.js";
 import { ColdCaseBackground } from "./ColdCaseBackground.js";
+import { ChronicleBackground } from "./ChronicleBackground.js";
 
 /**
  * The runtime half of the Theme Rendering Engine
@@ -52,6 +54,7 @@ export function ThemeProvider({
       {theme.id === WIZARDING_ACADEMY_THEME_ID && <MagicalEffectsOverlay />}
       {theme.id === NEON_ARCADE_THEME_ID && <NeonArcadeBackground />}
       {theme.id === COLD_CASE_FILES_THEME_ID && <ColdCaseBackground />}
+      {theme.id === CHRONICLE_THEME_ID && <ChronicleBackground />}
       {children}
     </ThemeContext.Provider>
   );

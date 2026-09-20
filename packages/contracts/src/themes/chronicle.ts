@@ -1,9 +1,17 @@
 import type { Theme } from "../theme.js";
 
-/** Fantasy-saga styled theme — parchment, gold, serif headings. Matches the "Kroniki Królestw" mockup variant from the project's early visual exploration. */
+/**
+ * Fantasy-saga styled theme — parchment, gold, serif headings. Matches
+ * the "Kroniki Królestw" mockup variant from the project's early visual
+ * exploration. Paired with an illuminated-manuscript backdrop
+ * (ChronicleBackground.tsx), special-cased by this theme's id at its
+ * mount site (theme-provider.tsx) the same way the other in-code scenes
+ * are.
+ */
+export const CHRONICLE_THEME_ID = "chronicle" as const;
 
 export const chronicleTheme: Theme = {
-  id: "chronicle",
+  id: CHRONICLE_THEME_ID,
   displayName: "Chronicle",
   colors: {
     background: "#efe4c8",
