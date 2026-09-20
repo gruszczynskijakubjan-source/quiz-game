@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import {
+  CHAMPIONS_LEAGUE_THEME_ID,
   CHRONICLE_THEME_ID,
   COLD_CASE_FILES_THEME_ID,
   NEON_ARCADE_THEME_ID,
@@ -10,6 +11,7 @@ import { MagicalEffectsOverlay } from "./MagicalEffectsOverlay.js";
 import { NeonArcadeBackground } from "./NeonArcadeBackground.js";
 import { ColdCaseBackground } from "./ColdCaseBackground.js";
 import { ChronicleBackground } from "./ChronicleBackground.js";
+import { ChampionsLeagueBackground } from "./ChampionsLeagueBackground.js";
 
 /**
  * The runtime half of the Theme Rendering Engine
@@ -55,6 +57,7 @@ export function ThemeProvider({
       {theme.id === NEON_ARCADE_THEME_ID && <NeonArcadeBackground />}
       {theme.id === COLD_CASE_FILES_THEME_ID && <ColdCaseBackground />}
       {theme.id === CHRONICLE_THEME_ID && <ChronicleBackground />}
+      {theme.id === CHAMPIONS_LEAGUE_THEME_ID && <ChampionsLeagueBackground />}
       {children}
     </ThemeContext.Provider>
   );
