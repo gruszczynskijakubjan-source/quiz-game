@@ -39,7 +39,8 @@ const WINDOW_SPRING_Y = 400;
 /** WINDOW_SPRING_Y - WINDOW_SPAN * sin(60°), rounded. */
 const WINDOW_APEX_Y = 317;
 const WINDOW_SILL_Y = 580;
-const WALL_TOP_Y = 262;
+/** Well above the window heads, so the stone has room to fade in before it has to be there. */
+const WALL_TOP_Y = 180;
 const WALL_BASE_Y = 700;
 
 const WINDOW_COUNT = 6;
@@ -334,6 +335,19 @@ export function WizardingHallBackground(): JSX.Element {
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
       >
         <defs>
+          {/*
+            The wall has no top edge. Filling it flat put a hard
+            horizontal line across the frame where stone met sky, which
+            read as two stacked images rather than as one room; it fades
+            up into the dark instead, so the eye never finds the join.
+          */}
+          <linearGradient id="wa-wall" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--theme-surface)" stopOpacity="0" />
+            <stop offset="18%" stopColor="var(--theme-surface)" stopOpacity="0.34" />
+            <stop offset="45%" stopColor="var(--theme-surface)" stopOpacity="0.56" />
+            <stop offset="100%" stopColor="var(--theme-surface)" stopOpacity="0.62" />
+          </linearGradient>
+
           {/* Night outside the windows: brightest at the head, gone by the sill. */}
           <linearGradient id="wa-window" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--theme-ink)" stopOpacity="0.09" />
@@ -352,14 +366,13 @@ export function WizardingHallBackground(): JSX.Element {
           </filter>
         </defs>
 
-        {/* The wall the windows are cut into. */}
+        {/* The wall the windows are cut into, fading up into the dark. */}
         <rect
           x="0"
           y={WALL_TOP_Y}
           width="1200"
           height={WALL_BASE_Y - WALL_TOP_Y}
-          fill="var(--theme-surface)"
-          opacity="0.55"
+          fill="url(#wa-wall)"
         />
 
         {/* Night glass. */}

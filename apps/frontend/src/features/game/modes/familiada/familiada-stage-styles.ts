@@ -5,15 +5,20 @@
  * splitting them across components would mean keeping those numbers in
  * step by hand.
  *
- * The palette is fixed rather than taken from the theme tokens. This
- * screen is an imitation of a particular display, so a theme recolouring
- * it would be recolouring the thing being imitated.
+ * The amber comes from the theme tokens, but only because familiada
+ * swaps the whole page onto its own palette while it runs
+ * (familiada-stage-theme.ts) — reading the tokens is what keeps the
+ * board and the page's buttons from drifting apart, not an invitation
+ * for some other theme to recolour the display being imitated.
+ *
+ * The panel black stays a local constant: it is the display's own
+ * casing, deliberately darker than the page behind it.
  */
 export const FAMILIADA_STAGE_STYLES = `
 .fam-stage {
-  --fam-amber: #ffd23f;
+  --fam-amber: var(--theme-accent);
   --fam-panel: #0a0805;
-  --fam-bezel: rgba(255, 210, 63, 0.14);
+  --fam-bezel: color-mix(in srgb, var(--theme-accent) 14%, transparent);
   /*
    * The dot pitch has to divide a glyph into enough dots to still be a
    * glyph. At 5px against this text size each character came out three
@@ -78,7 +83,7 @@ export const FAMILIADA_STAGE_STYLES = `
  */
 .fam-glow {
   display: inline-block;
-  filter: drop-shadow(0 0 4px rgba(255, 210, 63, 0.5));
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--theme-accent) 50%, transparent));
 }
 
 /* --- Strips above the board --------------------------------------- */
@@ -194,9 +199,9 @@ export const FAMILIADA_STAGE_STYLES = `
   padding: 0.3rem 0.7rem;
   background-color: var(--fam-panel);
   background-image:
-    linear-gradient(to right, rgba(255, 210, 63, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 210, 63, 0.05) 1px, transparent 1px),
-    radial-gradient(circle at 50% 50%, rgba(255, 210, 63, 0.06) 0 34%, transparent 37%);
+    linear-gradient(to right, color-mix(in srgb, var(--theme-accent) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--theme-accent) 5%, transparent) 1px, transparent 1px),
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--theme-accent) 6%, transparent) 0 34%, transparent 37%);
   background-size:
     var(--fam-module-w) var(--fam-module-h),
     var(--fam-module-w) var(--fam-module-h),
@@ -264,22 +269,23 @@ export const FAMILIADA_STAGE_STYLES = `
 }
 
 /*
- * Fast. The board snaps a slot over in a moment; at two thirds of a
- * second the wipe stopped reading as modules flipping and turned into a
- * slow horizontal reveal that the room has to wait out. The step count
- * comes down with the duration so each column still lands visibly rather
- * than blurring into a smooth sweep.
+ * A snap, not a reveal. The board throws a slot over in a moment; every
+ * slower setting turned the wipe into something the room has to wait
+ * out. The step count falls with the duration so each column still
+ * occupies its own frame — at 120ms, six steps is 20ms each, about one
+ * frame apiece, which is as fast as a stepped wipe can go and still be
+ * stepped rather than a smear.
  */
 .fam-row--flipping::after {
-  animation: famRowLight 240ms ease-out both;
+  animation: famRowLight 150ms ease-out both;
 }
 
 .fam-row--flipping .fam-answer .fam-dots {
-  animation: famFlipIn 220ms steps(9) both;
+  animation: famFlipIn 120ms steps(6) both;
 }
 
 .fam-row--flipping .fam-points {
-  animation: famPointsLand 300ms ease-out both;
+  animation: famPointsLand 190ms ease-out both;
 }
 
 /* --- Podiums ------------------------------------------------------- */
@@ -308,7 +314,7 @@ export const FAMILIADA_STAGE_STYLES = `
   font-size: 0.7rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255, 210, 63, 0.45);
+  color: color-mix(in srgb, var(--theme-accent) 45%, transparent);
 }
 
 .fam-podium__score .fam-dots {

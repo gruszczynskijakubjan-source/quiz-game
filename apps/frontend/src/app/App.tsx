@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Socket } from "socket.io-client";
+import { FAMILIADA_GAME_MODE_ID } from "@quiz-game/contracts";
 import { ThemeProvider } from "../theme/theme-provider.js";
+import { familiadaStageTheme } from "../features/game/modes/familiada/familiada-stage-theme.js";
 import { RealtimeSocketProvider } from "../shared/realtime/realtime-socket-context.js";
 import { connectRealtimeClient, rejoinSession } from "../shared/realtime/realtime-client.js";
 import { useGameSessionStore } from "../shared/stores/game-session-store.js";
@@ -45,9 +47,24 @@ function AppShell(): JSX.Element {
   const sessionStatus = useGameSessionStore((state) => state.sessionStatus);
   const localIdentity = useGameSessionStore((state) => state.localIdentity);
   const activeTheme = useGameSessionStore((state) => state.activeTheme);
+  const currentGameModeId = useGameSessionStore((state) => state.currentGameModeId);
   const resolvedThemeSounds = useResolvedThemeSounds(activeTheme);
   const sessionCode = useGameSessionStore((state) => state.sessionCode);
   const { t } = useTranslation();
+
+  /**
+   * Familiada takes the page over. Its board is an imitation of a
+   * specific display, and leaving the header and buttons in the
+   * moderator's chosen theme framed that board in, say, Astra Signal's
+   * teal — the set read as an embedded widget rather than as the screen.
+   *
+   * Only what is seen is swapped. The session's own theme stays put in
+   * the store, so it comes back untouched when the moderator loads a
+   * different quiz, and the soundtrack keeps playing from it rather than
+   * cutting out for a mode that ships no audio of its own.
+   */
+  const presentedTheme =
+    currentGameModeId === FAMILIADA_GAME_MODE_ID ? familiadaStageTheme : activeTheme;
 
   useEffect(() => {
     const connectedSocket = connectRealtimeClient(BACKEND_URL);
@@ -90,7 +107,7 @@ function AppShell(): JSX.Element {
   }, [sessionStatus, localIdentity]);
 
   return (
-    <ThemeProvider theme={activeTheme}>
+    <ThemeProvider theme={presentedTheme}>
       <AudioProvider sounds={resolvedThemeSounds}>
         <RealtimeSocketProvider socket={socket}>
           <BuzzSoundEffect />
