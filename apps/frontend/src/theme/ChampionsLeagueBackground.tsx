@@ -26,8 +26,19 @@ const VIEW_BOX = "0 0 1200 700";
 /** Where the stand meets the pitch. Everything above is crowd, everything below is grass. */
 const HORIZON_Y = 300;
 
-/** The bowl: a stand that rises at the sides, seen slightly from within it. */
-const STAND_PATH = "M 0 300 L 0 152 Q 600 96, 1200 152 L 1200 300 Z";
+/**
+ * The bowl, in tiers. One filled rectangle of dots reads as halftone
+ * rather than as a stand — what makes it a stand is the roof over it and
+ * the walkway cutting the crowd into an upper and a lower tier. Each
+ * edge follows the same rising curve, so the whole thing stays one bowl.
+ */
+const STAND_ROOF_PATH = "M 0 118 Q 600 60, 1200 118 L 1200 154 Q 600 98, 0 154 Z";
+const STAND_UPPER_TIER_PATH = "M 0 154 Q 600 98, 1200 154 L 1200 220 Q 600 164, 0 220 Z";
+const STAND_WALKWAY_PATH = "M 0 220 Q 600 164, 1200 220 L 1200 236 Q 600 180, 0 236 Z";
+const STAND_LOWER_TIER_PATH = "M 0 236 Q 600 180, 1200 236 L 1200 300 L 0 300 Z";
+
+/** Both tiers of crowd, for the fills and for the mask the wave runs through. */
+const CROWD_PATHS: ReadonlyArray<string> = [STAND_UPPER_TIER_PATH, STAND_LOWER_TIER_PATH];
 
 /** Advertising hoardings along the touchline — the amber ribbon that dates every European night. */
 const HOARDING_Y = "292";
@@ -56,10 +67,24 @@ const PITCH_BANDS: ReadonlyArray<string> = [
 /** A mower lays the pitch in alternating directions, so only every other band is shaded. */
 const MOWN_BAND_STRIDE = 2;
 
+/**
+ * The playing surface, as a trapezoid: the far touchline is much shorter
+ * than the near one. Full-width bands made the grass a stack of bars
+ * running off both edges of the screen — it is the pitch narrowing toward
+ * the horizon that makes it read as ground rather than as a gradient.
+ * Everything on the grass is clipped to this.
+ */
+const PITCH_PATH = "M -180 700 L 236 314 L 964 314 L 1380 700 Z";
+
 /** Pitch markings, in the same compressed perspective as the bands. */
 const HALFWAY_Y = "438";
-const CENTRE_CIRCLE = { cx: "600", cy: "438", rx: "168", ry: "42" };
+const CENTRE_CIRCLE = { cx: "600", cy: "438", rx: "150", ry: "38" };
 const FAR_TOUCHLINE_Y = "314";
+/** The far penalty area, narrowing with everything else. */
+const FAR_PENALTY_BOX_PATH = "M 424 314 L 776 314 L 824 374 L 376 374 Z";
+const FAR_SIX_YARD_BOX_PATH = "M 516 314 L 684 314 L 702 340 L 498 340 Z";
+/** The goal stands above the far touchline rather than on it. */
+const FAR_GOAL_PATH = "M 556 314 L 556 292 L 644 292 L 644 314";
 
 interface Floodlight {
   readonly id: number;
@@ -160,13 +185,27 @@ export function ChampionsLeagueBackground(): JSX.Element {
             <circle cx="4.6" cy="4.6" r="1.25" fill="#fff" />
           </pattern>
           <mask id="cl-wave-mask">
-            <path d={STAND_PATH} fill="url(#cl-crowd-mask)" />
+            {CROWD_PATHS.map((path) => (
+              <path key={path} d={path} fill="url(#cl-crowd-mask)" />
+            ))}
           </mask>
+
+          {/* Everything on the grass is trimmed to the playing surface. */}
+          <clipPath id="cl-pitch">
+            <path d={PITCH_PATH} />
+          </clipPath>
+
+          {/* The grass is darkest at the far touchline, where the stand shades it. */}
+          <linearGradient id="cl-grass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--theme-background)" stopOpacity="0.55" />
+            <stop offset="34%" stopColor="var(--theme-surface)" stopOpacity="0.36" />
+            <stop offset="100%" stopColor="var(--theme-surface)" stopOpacity="0.42" />
+          </linearGradient>
 
           {/* The wave's own profile: bright at its crest, falling away on both sides. */}
           <linearGradient id="cl-wave" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="var(--theme-accent)" stopOpacity="0" />
-            <stop offset="50%" stopColor="var(--theme-accent)" stopOpacity="1" />
+            <stop offset="50%" stopColor="var(--theme-accent)" stopOpacity="0.6" />
             <stop offset="100%" stopColor="var(--theme-accent)" stopOpacity="0" />
           </linearGradient>
 
@@ -192,44 +231,82 @@ export function ChampionsLeagueBackground(): JSX.Element {
           </radialGradient>
         </defs>
 
-        {/* Pitch: alternate bands only, over the darker grass beneath. */}
-        <rect
-          x="0"
-          y={HORIZON_Y}
-          width="1200"
-          height="400"
-          fill="var(--theme-surface)"
-          opacity="0.32"
-        />
-        <g fill="var(--theme-ink)" opacity="0.07">
-          {PITCH_BANDS.map((top, index) =>
-            index % MOWN_BAND_STRIDE === 0 ? null : (
-              <rect
-                key={top}
-                x="0"
-                y={top}
-                width="1200"
-                height={`${Number(PITCH_BANDS[index - 1]) - Number(top)}`}
-              />
-            ),
-          )}
-        </g>
+        {/* The pitch, everything on it trimmed to the playing surface. */}
+        <g clipPath="url(#cl-pitch)">
+          <rect x="-200" y={HORIZON_Y} width="1600" height="400" fill="url(#cl-grass)" />
 
-        {/* Markings. */}
-        <g stroke="var(--theme-ink)" strokeOpacity="0.11" strokeWidth="2" fill="none">
-          <line x1="0" y1={HALFWAY_Y} x2="1200" y2={HALFWAY_Y} />
-          <ellipse
-            cx={CENTRE_CIRCLE.cx}
-            cy={CENTRE_CIRCLE.cy}
-            rx={CENTRE_CIRCLE.rx}
-            ry={CENTRE_CIRCLE.ry}
+          {/* Mown bands. */}
+          <g fill="var(--theme-ink)" opacity="0.07">
+            {PITCH_BANDS.map((top, index) =>
+              index % MOWN_BAND_STRIDE === 0 ? null : (
+                <rect
+                  key={top}
+                  x="-200"
+                  y={top}
+                  width="1600"
+                  height={`${Number(PITCH_BANDS[index - 1]) - Number(top)}`}
+                />
+              ),
+            )}
+          </g>
+
+          {/* Markings. */}
+          <g stroke="var(--theme-ink)" strokeOpacity="0.14" strokeWidth="2" fill="none">
+            <line x1="-200" y1={HALFWAY_Y} x2="1400" y2={HALFWAY_Y} />
+            <ellipse
+              cx={CENTRE_CIRCLE.cx}
+              cy={CENTRE_CIRCLE.cy}
+              rx={CENTRE_CIRCLE.rx}
+              ry={CENTRE_CIRCLE.ry}
+            />
+            <path d={FAR_PENALTY_BOX_PATH} />
+            <path d={FAR_SIX_YARD_BOX_PATH} />
+          </g>
+
+          {/* Touchlines, drawn on the clip's own edges so they follow the narrowing. */}
+          <path
+            d={PITCH_PATH}
+            fill="none"
+            stroke="var(--theme-ink)"
+            strokeOpacity="0.16"
+            strokeWidth="3"
           />
-          <line x1="0" y1={FAR_TOUCHLINE_Y} x2="1200" y2={FAR_TOUCHLINE_Y} />
         </g>
 
-        {/* The bowl of crowd. */}
-        <path d={STAND_PATH} fill="var(--theme-surface)" opacity="0.45" />
-        <path d={STAND_PATH} fill="url(#cl-crowd)" opacity="0.26" />
+        {/* The goal sits above the far touchline, so it is not clipped to the grass. */}
+        <path
+          d={FAR_GOAL_PATH}
+          fill="none"
+          stroke="var(--theme-ink)"
+          strokeOpacity="0.2"
+          strokeWidth="2.5"
+        />
+        <line
+          x1="0"
+          y1={FAR_TOUCHLINE_Y}
+          x2="1200"
+          y2={FAR_TOUCHLINE_Y}
+          stroke="var(--theme-ink)"
+          strokeOpacity="0.1"
+          strokeWidth="2"
+        />
+
+        {/* The bowl: roof, upper tier, walkway, lower tier. */}
+        <path d={STAND_ROOF_PATH} fill="var(--theme-background)" />
+        <path
+          d={STAND_ROOF_PATH}
+          fill="none"
+          stroke="var(--theme-accent)"
+          strokeOpacity="0.18"
+          strokeWidth="1.5"
+        />
+        {CROWD_PATHS.map((path) => (
+          <g key={path}>
+            <path d={path} fill="var(--theme-surface)" opacity="0.45" />
+            <path d={path} fill="url(#cl-crowd)" opacity="0.26" />
+          </g>
+        ))}
+        <path d={STAND_WALKWAY_PATH} fill="var(--theme-background)" opacity="0.55" />
 
         {/* The wave, going round. */}
         <g mask="url(#cl-wave-mask)">
