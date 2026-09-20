@@ -55,35 +55,25 @@ export function FamiliadaStage({
           </span>
         </div>
 
-        <div className="fam-strip fam-strip--strikes" aria-hidden="true">
-          {Array.from({ length: MAX_FAMILIADA_STRIKES }, (_unused, index) => (
-            <span
-              key={index}
-              className={`fam-strike${index < question.strikes ? " fam-strike--lit" : ""}`}
-            >
-              <span className="fam-glow">
-                <span className="fam-dots">X</span>
-              </span>
-            </span>
-          ))}
-        </div>
-
-        <div className="fam-podiums">
+        {/* The strike lamps flank the board, one tower each side, as on the set. */}
+        <div className="fam-board-row">
+          <StrikeTower strikes={question.strikes} />
           <FamiliadaBoard question={question} />
-
-          {podiums.length > 0 && (
-            <div className="fam-podium-row">
-              {podiums.map((podium) => (
-                <div key={podium.id} className="fam-podium">
-                  <span className="fam-podium__name">{podium.name}</span>
-                  <span className="fam-glow fam-podium__score">
-                    <span className="fam-dots">{podium.total}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+          <StrikeTower strikes={question.strikes} />
         </div>
+
+        {podiums.length > 0 && (
+          <div className="fam-podium-row">
+            {podiums.map((podium) => (
+              <div key={podium.id} className="fam-podium">
+                <span className="fam-podium__name">{podium.name}</span>
+                <span className="fam-glow fam-podium__score">
+                  <span className="fam-dots">{podium.total}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/*
@@ -99,6 +89,26 @@ export function FamiliadaStage({
       )}
 
       {children !== undefined && <div className="fam-controls">{children}</div>}
+    </div>
+  );
+}
+
+/**
+ * One side's strike lamps. Both towers show the same count rather than a
+ * count each: a strike belongs to the question, not to a side, and the
+ * set's two towers are a mirrored pair for the room to read from either
+ * angle.
+ */
+function StrikeTower({ strikes }: { readonly strikes: number }): JSX.Element {
+  return (
+    <div className="fam-strike-tower" aria-hidden="true">
+      {Array.from({ length: MAX_FAMILIADA_STRIKES }, (_unused, index) => (
+        <span key={index} className={`fam-strike${index < strikes ? " fam-strike--lit" : ""}`}>
+          <span className="fam-glow">
+            <span className="fam-dots">X</span>
+          </span>
+        </span>
+      ))}
     </div>
   );
 }

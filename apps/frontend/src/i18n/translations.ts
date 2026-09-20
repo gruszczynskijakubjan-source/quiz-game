@@ -31,8 +31,9 @@ const translations = {
     "createJoin.quizFileLoaded": 'Loaded "{title}" — leave blank to play the demo round instead.',
     "createJoin.tryPictureDemoBlur": "Try guess-the-picture (blur)",
     "createJoin.tryPictureDemoMosaic": "Try guess-the-picture (mosaic)",
-    "createJoin.tryFamiliadaDemo": "Try familiada",
-    "createJoin.tryThemedDemosHint": "Or try a theme with a matching demo quiz:",
+    "createJoin.tryFamiliadaDemo": "Familiada (TV show set)",
+    "createJoin.tryThemedDemosHint":
+      "Or try a theme with a matching demo quiz (Familiada has its own set, so no theme applies to it):",
     "createJoin.tryThemedDemo": "Try {theme}",
     "createJoin.pictureRevealSettingsHint":
       "Picture round reveal (applies to the demo buttons above)",
@@ -224,8 +225,9 @@ const translations = {
       'Wczytano "{title}" — zostaw puste, aby zagrać rundę demonstracyjną.',
     "createJoin.tryPictureDemoBlur": "Wypróbuj zgadywanie obrazka (rozmycie)",
     "createJoin.tryPictureDemoMosaic": "Wypróbuj zgadywanie obrazka (mozaika)",
-    "createJoin.tryFamiliadaDemo": "Wypróbuj familiadę",
-    "createJoin.tryThemedDemosHint": "Albo wypróbuj motyw z dopasowanym quizem demo:",
+    "createJoin.tryFamiliadaDemo": "Familiada (studio teleturnieju)",
+    "createJoin.tryThemedDemosHint":
+      "Albo wypróbuj motyw z dopasowanym quizem demo (Familiada ma własne studio, więc motyw jej nie dotyczy):",
     "createJoin.tryThemedDemo": "Wypróbuj {theme}",
     "createJoin.pictureRevealSettingsHint":
       "Odsłanianie w rundzie z obrazkiem (dotyczy przycisków demo powyżej)",

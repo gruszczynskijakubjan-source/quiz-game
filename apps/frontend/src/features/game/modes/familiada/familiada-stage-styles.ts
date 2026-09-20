@@ -114,6 +114,47 @@ export const FAMILIADA_STAGE_STYLES = `
   mask-image: none;
 }
 
+/*
+ * The board and its two strike towers, which flank it on the set rather
+ * than sitting over it. The middle column is minmax(0, 1fr) so the board
+ * gives way as the viewport narrows instead of pushing a tower off the
+ * side.
+ */
+.fam-board-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: center;
+  gap: clamp(0.35rem, 1.4vw, 1rem);
+  /*
+   * Wide enough for the board plus a tower each side and no wider. At
+   * full width the 1fr column centred the board and left the towers
+   * pinned to the edges of the screen, nowhere near it.
+   */
+  width: min(100%, 70rem);
+}
+
+.fam-strike-tower {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.45rem;
+  background: var(--fam-panel);
+  border: 2px solid var(--fam-bezel);
+  border-radius: 4px;
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.85);
+}
+
+/* Too narrow to flank: the towers lie down above and below instead. */
+@media (max-width: 640px) {
+  .fam-board-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fam-strike-tower {
+    grid-auto-flow: column;
+  }
+}
+
 .fam-strike {
   display: grid;
   place-items: center;
@@ -235,13 +276,6 @@ export const FAMILIADA_STAGE_STYLES = `
 }
 
 /* --- Podiums ------------------------------------------------------- */
-
-.fam-podiums {
-  display: grid;
-  gap: 0.9rem;
-  justify-items: center;
-  width: 100%;
-}
 
 .fam-podium-row {
   display: flex;
