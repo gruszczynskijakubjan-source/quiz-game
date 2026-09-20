@@ -17,7 +17,7 @@ import {
   nextQuestion,
 } from "../../../../shared/realtime/realtime-client.js";
 import { useTranslation } from "../../../../i18n/i18n-context.js";
-import { FamiliadaBoard } from "./FamiliadaBoard.js";
+import { FamiliadaStage } from "./FamiliadaStage.js";
 
 /**
  * Host-side UI for "familiada": judges the face-off the same way
@@ -134,202 +134,206 @@ export function FamiliadaHostView(): JSX.Element {
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="surface"
-      style={{
-        padding: "2rem",
-        display: "grid",
-        gap: "1.5rem",
-        maxWidth: "36rem",
-        margin: "0 auto",
-      }}
+    <FamiliadaStage
+      question={question}
+      players={players}
+      teams={teams}
+      playerScores={playerScores}
+      teamScores={teamScores}
     >
-      <p className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-        Question {question.questionNumber} / {question.totalQuestions}
-      </p>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="surface"
+        style={{ padding: "1.5rem", display: "grid", gap: "1.25rem" }}
+      >
+        <p className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
+          Question {question.questionNumber} / {question.totalQuestions}
+        </p>
 
-      <RoundSwitcher />
-      <LoadQuizControl />
+        <RoundSwitcher />
+        <LoadQuizControl />
 
-      <h2 className="text-display" style={{ fontSize: "1.4rem", margin: 0 }}>
-        {question.prompt}
-      </h2>
+        <CurrentResponderBanner buzzerQueue={buzzerQueue} />
 
-      <FamiliadaBoard question={question} />
+        {canResolveFaceoff && (
+          <div style={{ display: "grid", gap: "0.4rem" }}>
+            {buzzerQueue.length === 0 && (
+              <p className="text-muted" style={{ fontSize: "0.85rem", margin: 0 }}>
+                {t("hostView.nobodyBuzzed")}
+              </p>
+            )}
+            {buzzerQueue.map((entry) => (
+              <button
+                key={entry.playerId}
+                type="button"
+                onClick={() => setSelectedPlayerId(entry.playerId)}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  padding: "0.5rem 0.8rem",
+                  borderRadius: "8px",
+                  border: `1px solid ${selectedPlayerId === entry.playerId ? "var(--theme-accent)" : "var(--theme-ink-muted)"}`,
+                  background:
+                    selectedPlayerId === entry.playerId ? "var(--theme-surface)" : "transparent",
+                  color: "var(--theme-ink)",
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                <span>
+                  #{entry.arrivalRank} {entry.playerDisplayName}
+                </span>
+              </button>
+            ))}
 
-      <CurrentResponderBanner buzzerQueue={buzzerQueue} />
+            {selectedPlayerId !== null && (
+              <div style={{ display: "grid", gap: "0.4rem", marginTop: "0.5rem" }}>
+                <span className="text-mono" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
+                  {t("familiada.whichAnswer")}
+                </span>
+                <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                  {hiddenIndices.map((index) => (
+                    <PrimaryButton
+                      key={index}
+                      onClick={() => void handleFaceoffResolve(index)}
+                      disabled={isBusy}
+                    >
+                      {answerLabelFor(index)}
+                    </PrimaryButton>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => void handleFaceoffResolve(null)}
+                    disabled={isBusy}
+                    style={{
+                      padding: "0.7rem 1.4rem",
+                      borderRadius: "8px",
+                      border: "1px solid var(--theme-ink-muted)",
+                      background: "transparent",
+                      color: "var(--theme-ink)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {t("familiada.wrongGuess")}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
-      {canResolveFaceoff && (
-        <div style={{ display: "grid", gap: "0.4rem" }}>
-          {buzzerQueue.length === 0 && (
-            <p className="text-muted" style={{ fontSize: "0.85rem", margin: 0 }}>
-              {t("hostView.nobodyBuzzed")}
+        {canControl && (
+          <div style={{ display: "grid", gap: "0.4rem" }}>
+            <span className="text-mono" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
+              {t("familiada.revealOrStrike")}
+            </span>
+            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+              {hiddenIndices.map((index) => (
+                <PrimaryButton
+                  key={index}
+                  onClick={() => void handleReveal(index)}
+                  disabled={isBusy}
+                >
+                  {answerLabelFor(index)}
+                </PrimaryButton>
+              ))}
+              <button
+                type="button"
+                onClick={() => void handleStrike()}
+                disabled={isBusy}
+                style={{
+                  padding: "0.7rem 1.4rem",
+                  borderRadius: "8px",
+                  border: "1px solid var(--theme-ink-muted)",
+                  background: "transparent",
+                  color: "var(--theme-ink)",
+                  cursor: "pointer",
+                }}
+              >
+                {t("familiada.strike")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {question.isStealPhase && (
+          <div style={{ display: "grid", gap: "0.4rem" }}>
+            <span className="text-mono" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
+              {t("familiada.stealOpen")}
+            </span>
+            <select
+              value={stealPlayerId ?? ""}
+              onChange={(event) => setStealPlayerId(event.target.value)}
+              style={{
+                padding: "0.55rem 0.7rem",
+                borderRadius: "8px",
+                border: "1px solid var(--theme-ink-muted)",
+                background: "transparent",
+                color: "var(--theme-ink)",
+              }}
+            >
+              {players.map((player) => (
+                <option key={player.playerId} value={player.playerId}>
+                  {player.displayName}
+                </option>
+              ))}
+            </select>
+            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+              {hiddenIndices.map((index) => (
+                <PrimaryButton
+                  key={index}
+                  onClick={() => void handleSteal(index)}
+                  disabled={isBusy}
+                >
+                  {answerLabelFor(index)}
+                </PrimaryButton>
+              ))}
+              <button
+                type="button"
+                onClick={() => void handleSteal(null)}
+                disabled={isBusy}
+                style={{
+                  padding: "0.7rem 1.4rem",
+                  borderRadius: "8px",
+                  border: "1px solid var(--theme-ink-muted)",
+                  background: "transparent",
+                  color: "var(--theme-ink)",
+                  cursor: "pointer",
+                }}
+              >
+                {t("familiada.wrongGuess")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+          {canClose && (
+            <PrimaryButton onClick={() => void handleClose()} disabled={isBusy}>
+              {t("hostView.closeQuestion")}
+            </PrimaryButton>
+          )}
+          {phase === "closed" && !roundCompleted && (
+            <PrimaryButton onClick={() => void handleNextQuestion()} disabled={isBusy}>
+              {t("hostView.nextQuestion")}
+            </PrimaryButton>
+          )}
+          {roundCompleted && (
+            <p className="text-muted" style={{ margin: 0 }}>
+              {t("hostView.roundComplete")}
             </p>
           )}
-          {buzzerQueue.map((entry) => (
-            <button
-              key={entry.playerId}
-              type="button"
-              onClick={() => setSelectedPlayerId(entry.playerId)}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                padding: "0.5rem 0.8rem",
-                borderRadius: "8px",
-                border: `1px solid ${selectedPlayerId === entry.playerId ? "var(--theme-accent)" : "var(--theme-ink-muted)"}`,
-                background:
-                  selectedPlayerId === entry.playerId ? "var(--theme-surface)" : "transparent",
-                color: "var(--theme-ink)",
-                cursor: "pointer",
-                textAlign: "left",
-              }}
-            >
-              <span>
-                #{entry.arrivalRank} {entry.playerDisplayName}
-              </span>
-            </button>
-          ))}
-
-          {selectedPlayerId !== null && (
-            <div style={{ display: "grid", gap: "0.4rem", marginTop: "0.5rem" }}>
-              <span className="text-mono" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
-                {t("familiada.whichAnswer")}
-              </span>
-              <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-                {hiddenIndices.map((index) => (
-                  <PrimaryButton
-                    key={index}
-                    onClick={() => void handleFaceoffResolve(index)}
-                    disabled={isBusy}
-                  >
-                    {answerLabelFor(index)}
-                  </PrimaryButton>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => void handleFaceoffResolve(null)}
-                  disabled={isBusy}
-                  style={{
-                    padding: "0.7rem 1.4rem",
-                    borderRadius: "8px",
-                    border: "1px solid var(--theme-ink-muted)",
-                    background: "transparent",
-                    color: "var(--theme-ink)",
-                    cursor: "pointer",
-                  }}
-                >
-                  {t("familiada.wrongGuess")}
-                </button>
-              </div>
-            </div>
-          )}
         </div>
-      )}
 
-      {canControl && (
-        <div style={{ display: "grid", gap: "0.4rem" }}>
-          <span className="text-mono" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
-            {t("familiada.revealOrStrike")}
-          </span>
-          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-            {hiddenIndices.map((index) => (
-              <PrimaryButton key={index} onClick={() => void handleReveal(index)} disabled={isBusy}>
-                {answerLabelFor(index)}
-              </PrimaryButton>
-            ))}
-            <button
-              type="button"
-              onClick={() => void handleStrike()}
-              disabled={isBusy}
-              style={{
-                padding: "0.7rem 1.4rem",
-                borderRadius: "8px",
-                border: "1px solid var(--theme-ink-muted)",
-                background: "transparent",
-                color: "var(--theme-ink)",
-                cursor: "pointer",
-              }}
-            >
-              {t("familiada.strike")}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {question.isStealPhase && (
-        <div style={{ display: "grid", gap: "0.4rem" }}>
-          <span className="text-mono" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
-            {t("familiada.stealOpen")}
-          </span>
-          <select
-            value={stealPlayerId ?? ""}
-            onChange={(event) => setStealPlayerId(event.target.value)}
-            style={{
-              padding: "0.55rem 0.7rem",
-              borderRadius: "8px",
-              border: "1px solid var(--theme-ink-muted)",
-              background: "transparent",
-              color: "var(--theme-ink)",
-            }}
-          >
-            {players.map((player) => (
-              <option key={player.playerId} value={player.playerId}>
-                {player.displayName}
-              </option>
-            ))}
-          </select>
-          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-            {hiddenIndices.map((index) => (
-              <PrimaryButton key={index} onClick={() => void handleSteal(index)} disabled={isBusy}>
-                {answerLabelFor(index)}
-              </PrimaryButton>
-            ))}
-            <button
-              type="button"
-              onClick={() => void handleSteal(null)}
-              disabled={isBusy}
-              style={{
-                padding: "0.7rem 1.4rem",
-                borderRadius: "8px",
-                border: "1px solid var(--theme-ink-muted)",
-                background: "transparent",
-                color: "var(--theme-ink)",
-                cursor: "pointer",
-              }}
-            >
-              {t("familiada.wrongGuess")}
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-        {canClose && (
-          <PrimaryButton onClick={() => void handleClose()} disabled={isBusy}>
-            {t("hostView.closeQuestion")}
-          </PrimaryButton>
-        )}
-        {phase === "closed" && !roundCompleted && (
-          <PrimaryButton onClick={() => void handleNextQuestion()} disabled={isBusy}>
-            {t("hostView.nextQuestion")}
-          </PrimaryButton>
-        )}
-        {roundCompleted && (
-          <p className="text-muted" style={{ margin: 0 }}>
-            {t("hostView.roundComplete")}
-          </p>
-        )}
-      </div>
-
-      <Scoreboard
-        players={players}
-        teams={teams}
-        playerScores={playerScores}
-        teamScores={teamScores}
-      />
-      <ManualScoreAward players={players} />
-    </motion.div>
+        <Scoreboard
+          players={players}
+          teams={teams}
+          playerScores={playerScores}
+          teamScores={teamScores}
+        />
+        <ManualScoreAward players={players} />
+      </motion.div>
+    </FamiliadaStage>
   );
 }

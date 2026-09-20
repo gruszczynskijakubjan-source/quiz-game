@@ -98,6 +98,7 @@ const translations = {
     "familiada.strike": "Strike",
     "familiada.stealOpen": "Steal! One guess wins the whole pot.",
     "familiada.inControl": "{name}'s team is in control of the board",
+    "familiada.sum": "Total",
 
     "pictureHostView.revealMore": "Reveal more",
     "pictureHostView.fullscreenOn": "Fullscreen for players",
@@ -290,6 +291,7 @@ const translations = {
     "familiada.strike": "Błąd",
     "familiada.stealOpen": "Przejęcie! Jedna odpowiedź wygrywa całą pulę.",
     "familiada.inControl": "Drużyna gracza {name} kontroluje tablicę",
+    "familiada.sum": "Suma",
 
     "pictureHostView.revealMore": "Odsłoń więcej",
     "pictureHostView.fullscreenOn": "Pełny ekran dla graczy",

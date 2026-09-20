@@ -1,0 +1,173 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { LobbyPlayer, LobbyTeam } from "@quiz-game/contracts";
+import { MAX_FAMILIADA_STRIKES } from "@quiz-game/contracts";
+import type {
+  FamiliadaQuestion,
+  PlayerScore,
+  TeamScore,
+} from "../../../../shared/stores/game-session-store.js";
+import { FamiliadaBoard } from "./FamiliadaBoard.js";
+import { FAMILIADA_STAGE_STYLES } from "./familiada-stage-styles.js";
+
+/**
+ * The Familiada set, as its own screen rather than as a theme.
+ *
+ * Every other mode renders inside the active theme's palette, which is
+ * the right default — a theme is meant to restyle the whole app. This
+ * one show is the exception: its board is the format. A "Familiada
+ * theme" could only ever approximate it from the outside, because the
+ * thing being imitated is a specific physical display with its own
+ * geometry, not a colour scheme. So the stage fixes its own palette and
+ * ignores the theme tokens entirely.
+ *
+ * The moderator's controls and the player's buzzer are passed in as
+ * children and sit below the set, so both sides look at the same board.
+ */
+export function FamiliadaStage({
+  question,
+  players,
+  teams,
+  playerScores,
+  teamScores,
+  children,
+}: {
+  readonly question: FamiliadaQuestion;
+  readonly players: ReadonlyArray<LobbyPlayer>;
+  readonly teams: ReadonlyArray<LobbyTeam>;
+  readonly playerScores: ReadonlyArray<PlayerScore>;
+  readonly teamScores: ReadonlyArray<TeamScore>;
+  readonly children?: ReactNode;
+}): JSX.Element {
+  const strikeFlashKey = useStrikeFlash(question);
+  const podiums = buildPodiums({ players, teams, playerScores, teamScores });
+
+  return (
+    <div className="fam-stage">
+      <style>{FAMILIADA_STAGE_STYLES}</style>
+
+      {/* The set's lit walls — blue on one side, red on the other. */}
+      <div className="fam-walls" aria-hidden="true" />
+
+      <div className="fam-set">
+        <div className="fam-strip fam-strip--prompt">
+          <span className="fam-glow">
+            <span className="fam-dots">{question.prompt}</span>
+          </span>
+        </div>
+
+        <div className="fam-strip fam-strip--strikes" aria-hidden="true">
+          {Array.from({ length: MAX_FAMILIADA_STRIKES }, (_unused, index) => (
+            <span
+              key={index}
+              className={`fam-strike${index < question.strikes ? " fam-strike--lit" : ""}`}
+            >
+              <span className="fam-glow">
+                <span className="fam-dots">X</span>
+              </span>
+            </span>
+          ))}
+        </div>
+
+        <div className="fam-podiums">
+          <FamiliadaBoard question={question} />
+
+          {podiums.length > 0 && (
+            <div className="fam-podium-row">
+              {podiums.map((podium) => (
+                <div key={podium.id} className="fam-podium">
+                  <span className="fam-podium__name">{podium.name}</span>
+                  <span className="fam-glow fam-podium__score">
+                    <span className="fam-dots">{podium.total}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/*
+        A strike is announced, not noted. Keying the overlay on the strike
+        count remounts it on each new one, which is what replays the
+        animation — re-rendering an element that is already on screen
+        would not.
+      */}
+      {strikeFlashKey !== null && (
+        <div key={strikeFlashKey} className="fam-strike-flash" aria-hidden="true">
+          <span>✕</span>
+        </div>
+      )}
+
+      {children !== undefined && <div className="fam-controls">{children}</div>}
+    </div>
+  );
+}
+
+interface Podium {
+  readonly id: string;
+  readonly name: string;
+  readonly total: number;
+}
+
+/** Teams if the session has them, otherwise the players themselves — the show has two sides either way. */
+function buildPodiums({
+  players,
+  teams,
+  playerScores,
+  teamScores,
+}: {
+  readonly players: ReadonlyArray<LobbyPlayer>;
+  readonly teams: ReadonlyArray<LobbyTeam>;
+  readonly playerScores: ReadonlyArray<PlayerScore>;
+  readonly teamScores: ReadonlyArray<TeamScore>;
+}): ReadonlyArray<Podium> {
+  if (teams.length > 0) {
+    return teams.map((team) => {
+      const score = teamScores.find((entry) => entry.teamId === team.teamId);
+
+      return {
+        id: team.teamId,
+        name: team.teamName,
+        total: (score?.systemPoints ?? 0) + (score?.manualPoints ?? 0),
+      };
+    });
+  }
+
+  return players.map((player) => {
+    const score = playerScores.find((entry) => entry.playerId === player.playerId);
+
+    return {
+      id: player.playerId,
+      name: player.displayName,
+      total: (score?.systemPoints ?? 0) + (score?.manualPoints ?? 0),
+    };
+  });
+}
+
+/**
+ * A key that changes on each new strike, or null when none has happened
+ * on this question yet. Comparing against the previous count is what
+ * keeps a reconnect quiet: someone rejoining a question that already has
+ * two strikes should see the board as it stands, not have both announced
+ * at them.
+ */
+function useStrikeFlash(question: FamiliadaQuestion): string | null {
+  const [flashKey, setFlashKey] = useState<string | null>(null);
+  const seenRef = useRef<{ questionId: string; strikes: number } | null>(null);
+
+  useEffect(() => {
+    const seen = seenRef.current;
+    seenRef.current = { questionId: question.questionId, strikes: question.strikes };
+
+    if (seen === null || seen.questionId !== question.questionId) {
+      setFlashKey(null);
+      return;
+    }
+
+    if (question.strikes > seen.strikes) {
+      setFlashKey(`${question.questionId}:${question.strikes}`);
+    }
+  }, [question.questionId, question.strikes]);
+
+  return flashKey;
+}
