@@ -39,6 +39,7 @@ export function CreateOrJoinPanel(): JSX.Element {
   const [mode, setMode] = useState<"create" | "join">("create");
   const [displayName, setDisplayName] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  const [joinAsObserver, setJoinAsObserver] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadedQuiz, setUploadedQuiz] = useState<Quiz | null>(null);
@@ -143,6 +144,7 @@ export function CreateOrJoinPanel(): JSX.Element {
         : await joinSession(socket, {
             sessionCode: joinCode.trim().toUpperCase(),
             displayName: trimmedName,
+            asObserver: joinAsObserver,
           });
 
     setIsSubmitting(false);
@@ -155,7 +157,7 @@ export function CreateOrJoinPanel(): JSX.Element {
     setLocalIdentity(result.lobby.sessionCode, {
       playerId: result.playerId,
       displayName: trimmedName,
-      role: mode === "create" ? "moderator" : "player",
+      role: mode === "create" ? "moderator" : joinAsObserver ? "observer" : "player",
     });
     applyLobbyState(result.lobby);
     setActiveTheme(result.theme);
@@ -217,6 +219,19 @@ export function CreateOrJoinPanel(): JSX.Element {
             }}
           />
         </Field>
+      )}
+
+      {mode === "join" && (
+        <label
+          style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem" }}
+        >
+          <input
+            type="checkbox"
+            checked={joinAsObserver}
+            onChange={(event) => setJoinAsObserver(event.target.checked)}
+          />
+          {t("createJoin.joinAsObserver")}
+        </label>
       )}
 
       <Field label={t("createJoin.yourName")}>

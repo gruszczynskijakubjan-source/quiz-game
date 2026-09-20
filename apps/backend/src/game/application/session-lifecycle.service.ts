@@ -88,10 +88,18 @@ export class SessionLifecycleService {
   public joinSession(
     sessionCode: string,
     displayName: string,
+    asObserver = false,
   ): { session: GameSession; playerId: PlayerId } {
     const session = this.sessionRegistry.getByCode(sessionCode);
 
-    if (session.lobby.status !== "lobby") {
+    // An observer may arrive mid-game. Putting a screen on a session
+    // already in progress is most of what the role is for, and someone
+    // who cannot buzz, take a turn or score cannot disturb one.
+    if (session.lobby.status !== "lobby" && !asObserver) {
+      throw new SessionNotJoinableError(sessionCode);
+    }
+
+    if (session.lobby.status === "ended") {
       throw new SessionNotJoinableError(sessionCode);
     }
 
@@ -100,7 +108,7 @@ export class SessionLifecycleService {
     }
 
     const playerId = randomUUID();
-    session.lobby.addPlayer(playerId, displayName, "player");
+    session.lobby.addPlayer(playerId, displayName, asObserver ? "observer" : "player");
 
     return { session, playerId };
   }

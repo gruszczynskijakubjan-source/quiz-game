@@ -75,6 +75,25 @@ registerAnimationPreset({
   },
 });
 
+const STEADY_FADE_DURATION_SECONDS = 0.2;
+
+/**
+ * Arrives and then holds still. Every other preset loops, which is right
+ * for a banner that has to pull the eye across a busy screen — but on a
+ * set where the same banner names whoever is on the spot for as long as
+ * they are on it, a loop reads as flashing at the room rather than as
+ * emphasis.
+ */
+registerAnimationPreset({
+  id: "steady",
+  displayName: "Steady",
+  variants: {
+    initial: { opacity: 0 },
+    animate: { opacity: 1, transition: { duration: STEADY_FADE_DURATION_SECONDS } },
+    exit: { opacity: 0 },
+  },
+});
+
 const GLOW_PEAK_BRIGHTNESS = "brightness(1.6)";
 const GLOW_RESTING_BRIGHTNESS = "brightness(1)";
 const GLOW_LOOP_DURATION_SECONDS = 1.1;

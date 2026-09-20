@@ -38,7 +38,12 @@ export const familiadaStageTheme: Theme = {
     mono: "'Courier Prime', monospace",
   },
   sounds: {},
-  buzzInAnimationId: "scoreboardPulse",
+  /*
+   * Steady, not pulsing. The "who is answering" banner stays up for as
+   * long as that person is on the spot, and a looping animation on it
+   * reads as flashing at the room rather than as emphasis.
+   */
+  buzzInAnimationId: "steady",
   buttonPressAnimationId: "scoreboardPulse",
   correctAnswerAnimationId: "confettiBurst",
 };

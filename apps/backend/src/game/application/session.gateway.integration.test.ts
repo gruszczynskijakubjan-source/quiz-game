@@ -209,6 +209,46 @@ describe("SessionGateway (integration)", () => {
     expect(joined.lobby.players).toHaveLength(2);
   });
 
+  it("refuses an observer's buzz and lets one join a session already in progress", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+
+    // A player could not join now; an observer can, which is most of the
+    // point of the role.
+    const latePlayer = await emitWithAck<JoinSessionResult>(connectClient(), "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Za późno",
+    });
+    expect(latePlayer.ok).toBe(false);
+
+    const observerSocket = connectClient();
+    const observer = await emitWithAck<JoinSessionResult>(observerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Widz",
+      asObserver: true,
+    });
+    if (!observer.ok) throw new Error("observer joinSession failed");
+    expect(
+      observer.lobby.players.find((player) => player.playerId === observer.playerId)?.role,
+    ).toBe("observer");
+
+    // Hiding the buzzer is not the same as refusing the buzz.
+    const observerBuzz = await emitWithAck(observerSocket, "buzz");
+    expect(observerBuzz.ok).toBe(false);
+  });
+
   it("runs the full buzz -> resolveBuzz -> score loop end to end", async () => {
     const hostSocket = connectClient();
     const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {

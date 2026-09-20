@@ -307,13 +307,13 @@ export class FamiliadaOrchestratorService {
 
   /**
    * Everyone who could be asked to answer, in roster order. The moderator
-   * is on the roster but never answers, so they are filtered out here
-   * rather than at every call site.
+   * and any observers are on the roster but never answer, so they are
+   * filtered out here rather than at every call site.
    */
   private eligiblePlayerIds(session: GameSession, teamId: string | null): ReadonlyArray<string> {
     const players = session.lobby
       .toLobbyState("")
-      .players.filter((player) => player.role !== "moderator");
+      .players.filter((player) => player.role === "player");
 
     if (teamId === null) {
       return players.map((player) => player.playerId);

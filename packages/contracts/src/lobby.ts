@@ -13,7 +13,13 @@ import { themeSchema, type Theme } from "./theme.js";
  * distinct closed sets rather than one grab-bag union.
  */
 
-export const playerRoleSchema = z.enum(["player", "moderator"]);
+/**
+ * "observer" watches and nothing else: same screen as a player, no
+ * buzzer, no turn in any mode's rotation, no score. It is a role rather
+ * than a client-side flag because the server has to enforce it — a
+ * hidden buzzer is not the same as one that cannot be pressed.
+ */
+export const playerRoleSchema = z.enum(["player", "moderator", "observer"]);
 export type PlayerRole = z.infer<typeof playerRoleSchema>;
 
 export const sessionStatusSchema = z.enum(["lobby", "active", "ended"]);
@@ -62,6 +68,12 @@ export type CreateSessionPayload = z.infer<typeof createSessionPayloadSchema>;
 export const joinSessionPayloadSchema = z.object({
   sessionCode: z.string().trim().min(1),
   displayName: z.string().trim().min(1),
+  /**
+   * Join to watch rather than to play. Unlike a player, an observer may
+   * also arrive after the game has started — being able to put a screen
+   * on the session mid-game is most of the point of the role.
+   */
+  asObserver: z.boolean().default(false),
 });
 export type JoinSessionPayload = z.infer<typeof joinSessionPayloadSchema>;
 

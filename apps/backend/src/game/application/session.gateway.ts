@@ -227,6 +227,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       const { session, playerId } = this.sessionLifecycle.joinSession(
         payload.sessionCode,
         payload.displayName,
+        payload.asObserver,
       );
 
       this.attachSocketToSession(socket, session, playerId, payload.displayName);
@@ -416,6 +417,14 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       const session = this.requireSession(socket);
       const playerId = this.requirePlayerId(socket);
       const playerDisplayName = socket.data.playerDisplayName ?? playerId;
+
+      // Enforced here and not just hidden in the UI: an observer's client
+      // can emit "buzz" whatever its own screen shows.
+      if (session.lobby.getPlayer(playerId)?.role === "observer") {
+        throw Object.assign(new Error("Observers watch; they do not buzz in."), {
+          code: ERROR_CODES.OBSERVER_CANNOT_PLAY,
+        });
+      }
 
       session.recordActivity(Date.now());
       const result = session.buzzerQueue.register(playerId, playerDisplayName, Date.now());

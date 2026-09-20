@@ -56,7 +56,7 @@ export function FamiliadaHostView(): JSX.Element {
       question?.currentAnswererPlayerId ??
         players.find(
           (player) =>
-            player.role !== "moderator" &&
+            player.role === "player" &&
             (question?.stealTeamId === null || player.teamId === question?.stealTeamId),
         )?.playerId ??
         null,
@@ -151,7 +151,7 @@ export function FamiliadaHostView(): JSX.Element {
    * eligible and the buzz order decides.
    */
   const faceoffCandidates = players
-    .filter((player) => player.role !== "moderator")
+    .filter((player) => player.role === "player")
     .filter((player) => !question.faceoffAttemptedPlayerIds.includes(player.playerId))
     .filter(
       (player) => question.faceoffTeamId === null || player.teamId === question.faceoffTeamId,
@@ -159,7 +159,7 @@ export function FamiliadaHostView(): JSX.Element {
 
   /** A steal is the other side's, so only they can be nominated for it. */
   const stealCandidates = players
-    .filter((player) => player.role !== "moderator")
+    .filter((player) => player.role === "player")
     .filter((player) => question.stealTeamId === null || player.teamId === question.stealTeamId);
 
   const currentAnswerer = players.find(

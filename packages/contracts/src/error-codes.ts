@@ -20,6 +20,8 @@ export const ERROR_CODES = {
   NO_ACTIVE_QUESTION: "NO_ACTIVE_QUESTION",
   ROUND_INDEX_OUT_OF_BOUNDS: "ROUND_INDEX_OUT_OF_BOUNDS",
   UNKNOWN_THEME: "UNKNOWN_THEME",
+  /** An observer tried to do something only a player may do, such as buzzing in. */
+  OBSERVER_CANNOT_PLAY: "OBSERVER_CANNOT_PLAY",
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

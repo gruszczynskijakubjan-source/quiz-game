@@ -1,4 +1,6 @@
 import { motion } from "framer-motion";
+import { useGameSessionStore } from "../stores/game-session-store.js";
+import { useTranslation } from "../../i18n/i18n-context.js";
 import { PressFlourish, usePressFlourish } from "./PressFlourish.js";
 
 /**
@@ -7,6 +9,11 @@ import { PressFlourish, usePressFlourish } from "./PressFlourish.js";
  * animation is a purely decorative layer on top, per the device-baseline
  * rule in docs/22-frontend-performance-baseline.md §1 that interactivity
  * must never depend on an animation finishing.
+ *
+ * An observer gets a line of text where the buzzer would be. Doing it
+ * here rather than in each mode's player view is what makes it true of
+ * every mode at once — and the server refuses an observer's buzz anyway,
+ * so this is the courtesy, not the rule.
  */
 
 const PULSE_PEAK_SCALE = 1.03;
@@ -31,6 +38,16 @@ export function BuzzerButton({
   readonly onBuzz: () => void;
 }): JSX.Element {
   const { isActive, trigger } = usePressFlourish();
+  const isObserver = useGameSessionStore((state) => state.localIdentity?.role) === "observer";
+  const { t } = useTranslation();
+
+  if (isObserver) {
+    return (
+      <p className="text-muted" style={{ margin: 0, textAlign: "center", fontSize: "0.9rem" }}>
+        {t("playerView.observing")}
+      </p>
+    );
+  }
 
   function handleClick(): void {
     trigger();
