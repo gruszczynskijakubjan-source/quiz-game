@@ -249,8 +249,8 @@ export const FAMILIADA_STAGE_STYLES = `
 }
 
 @keyframes famPointsLand {
-  0%, 52% { opacity: 0; transform: translateY(-0.3em); }
-  66% { opacity: 1; transform: translateY(0); }
+  0%, 62% { opacity: 0; transform: translateY(-0.3em); }
+  78% { opacity: 1; transform: translateY(0); }
   100% { opacity: 1; transform: translateY(0); }
 }
 
@@ -263,16 +263,23 @@ export const FAMILIADA_STAGE_STYLES = `
   pointer-events: none;
 }
 
+/*
+ * Fast. The board snaps a slot over in a moment; at two thirds of a
+ * second the wipe stopped reading as modules flipping and turned into a
+ * slow horizontal reveal that the room has to wait out. The step count
+ * comes down with the duration so each column still lands visibly rather
+ * than blurring into a smooth sweep.
+ */
 .fam-row--flipping::after {
-  animation: famRowLight 640ms ease-out both;
+  animation: famRowLight 240ms ease-out both;
 }
 
 .fam-row--flipping .fam-answer .fam-dots {
-  animation: famFlipIn 640ms steps(16) both;
+  animation: famFlipIn 220ms steps(9) both;
 }
 
 .fam-row--flipping .fam-points {
-  animation: famPointsLand 900ms ease-out both;
+  animation: famPointsLand 300ms ease-out both;
 }
 
 /* --- Podiums ------------------------------------------------------- */

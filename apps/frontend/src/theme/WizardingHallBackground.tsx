@@ -20,32 +20,51 @@ import { useMemo } from "react";
 const VIEW_BOX = "0 0 1200 700";
 
 /**
- * The arcade. A lancet arch is two arcs struck from the opposite
+ * The windows. A lancet arch is two arcs struck from the opposite
  * springing point, so the radius equals the span and the apex lands
  * `span * sin(60°)` above the springing line — that relationship is what
- * makes the arch pointed instead of round, and why these three numbers
- * cannot be chosen independently.
+ * makes the arch pointed rather than round, and why the apex is not a
+ * freely chosen number.
+ *
+ * They are narrow and tall, set into a wall and stopping at a sill well
+ * above the floor. A first pass made them wide and floor-to-ceiling, and
+ * at that proportion an arch stops reading as a window: it becomes a pale
+ * lozenge, and nine of them across the frame read as a row of lozenges.
+ * What makes it architecture is the proportion plus the stonework in it —
+ * the mullion down the middle and the tracery in the head.
  */
-const ARCH_HALF_SPAN = 75;
-const ARCH_SPAN = ARCH_HALF_SPAN + ARCH_HALF_SPAN;
-const ARCH_SPRING_Y = 430;
-const ARCH_APEX_Y = 300;
-const ARCH_BASE_Y = 700;
-/** Started half an arch off-frame, so the arcade runs past both edges rather than stopping at them. */
-const ARCH_COUNT = 9;
-const ARCH_ORIGINS: ReadonlyArray<number> = Array.from(
-  { length: ARCH_COUNT },
-  (_unused, index) => index * ARCH_SPAN - ARCH_HALF_SPAN,
+const WINDOW_HALF_SPAN = 48;
+const WINDOW_SPAN = WINDOW_HALF_SPAN + WINDOW_HALF_SPAN;
+const WINDOW_SPRING_Y = 400;
+/** WINDOW_SPRING_Y - WINDOW_SPAN * sin(60°), rounded. */
+const WINDOW_APEX_Y = 317;
+const WINDOW_SILL_Y = 580;
+const WALL_TOP_Y = 262;
+const WALL_BASE_Y = 700;
+
+const WINDOW_COUNT = 6;
+const WINDOW_PITCH = 200;
+const WINDOW_FIRST_CENTRE_X = 100;
+const WINDOW_CENTRES: ReadonlyArray<number> = Array.from(
+  { length: WINDOW_COUNT },
+  (_unused, index) => WINDOW_FIRST_CENTRE_X + index * WINDOW_PITCH,
 );
 
-function archPath(x: number): string {
-  const apexX = x + ARCH_HALF_SPAN;
+/** The tracery: a pierced circle sitting in the head, above the mullion. */
+const TRACERY_RADIUS = 15;
+const TRACERY_CENTRE_OFFSET_Y = 34;
+/** The sill course sticks out past the jambs, the way a real one does. */
+const SILL_OVERHANG = 14;
+
+function windowPath(centreX: number): string {
+  const left = centreX - WINDOW_HALF_SPAN;
+  const right = centreX + WINDOW_HALF_SPAN;
 
   return (
-    `M ${x} ${ARCH_BASE_Y} L ${x} ${ARCH_SPRING_Y} ` +
-    `A ${ARCH_SPAN} ${ARCH_SPAN} 0 0 1 ${apexX} ${ARCH_APEX_Y} ` +
-    `A ${ARCH_SPAN} ${ARCH_SPAN} 0 0 1 ${x + ARCH_SPAN} ${ARCH_SPRING_Y} ` +
-    `L ${x + ARCH_SPAN} ${ARCH_BASE_Y} Z`
+    `M ${left} ${WINDOW_SILL_Y} L ${left} ${WINDOW_SPRING_Y} ` +
+    `A ${WINDOW_SPAN} ${WINDOW_SPAN} 0 0 1 ${centreX} ${WINDOW_APEX_Y} ` +
+    `A ${WINDOW_SPAN} ${WINDOW_SPAN} 0 0 1 ${right} ${WINDOW_SPRING_Y} ` +
+    `L ${right} ${WINDOW_SILL_Y} Z`
   );
 }
 
@@ -56,15 +75,14 @@ function archPath(x: number): string {
  */
 interface MoonShaft {
   readonly id: number;
-  readonly archIndex: number;
+  readonly windowIndex: number;
   readonly driftPx: number;
   readonly opacity: number;
 }
 
 const MOON_SHAFTS: ReadonlyArray<MoonShaft> = [
-  { id: 0, archIndex: 2, driftPx: 210, opacity: 0.1 },
-  { id: 1, archIndex: 3, driftPx: 250, opacity: 0.07 },
-  { id: 2, archIndex: 6, driftPx: -230, opacity: 0.06 },
+  { id: 0, windowIndex: 1, driftPx: 230, opacity: 0.16 },
+  { id: 1, windowIndex: 4, driftPx: -260, opacity: 0.11 },
 ];
 
 interface Candle {
@@ -332,47 +350,43 @@ export function WizardingHallBackground(): JSX.Element {
           <filter id="wa-soften" x="-40%" y="-40%" width="180%" height="180%">
             <feGaussianBlur stdDeviation="22" />
           </filter>
-
-          {/* Shafts only exist inside their own window. */}
-          {MOON_SHAFTS.map((shaft) => (
-            <clipPath key={shaft.id} id={`wa-shaft-clip-${shaft.id}`}>
-              <path d={archPath(ARCH_ORIGINS[shaft.archIndex] ?? 0)} />
-            </clipPath>
-          ))}
         </defs>
 
-        {/* The wall the arcade is cut into. */}
+        {/* The wall the windows are cut into. */}
         <rect
           x="0"
-          y={ARCH_APEX_Y}
+          y={WALL_TOP_Y}
           width="1200"
-          height="400"
+          height={WALL_BASE_Y - WALL_TOP_Y}
           fill="var(--theme-surface)"
-          opacity="0.5"
+          opacity="0.55"
         />
 
-        {/* The openings. */}
-        {ARCH_ORIGINS.map((x) => (
-          <path key={x} d={archPath(x)} fill="url(#wa-window)" />
+        {/* Night glass. */}
+        {WINDOW_CENTRES.map((centreX) => (
+          <path key={centreX} d={windowPath(centreX)} fill="url(#wa-window)" />
         ))}
 
-        {/* Moonlight coming through a few of them. */}
+        {/*
+          Moonlight through two of them. The shaft is cut to the opening it
+          comes from, so it starts at the glass rather than floating in
+          front of the wall.
+        */}
         {MOON_SHAFTS.map((shaft) => {
-          const origin = ARCH_ORIGINS[shaft.archIndex] ?? 0;
+          const centreX = WINDOW_CENTRES[shaft.windowIndex] ?? 0;
 
           return (
             <g
               key={shaft.id}
-              clipPath={`url(#wa-shaft-clip-${shaft.id})`}
               opacity={shaft.opacity}
               style={{ animation: "waShaftDrift 11s ease-in-out infinite" }}
             >
               <path
                 d={
-                  `M ${origin} ${ARCH_APEX_Y} ` +
-                  `L ${origin + ARCH_SPAN} ${ARCH_APEX_Y} ` +
-                  `L ${origin + ARCH_SPAN + shaft.driftPx} ${ARCH_BASE_Y} ` +
-                  `L ${origin + shaft.driftPx} ${ARCH_BASE_Y} Z`
+                  `M ${centreX - WINDOW_HALF_SPAN} ${WINDOW_APEX_Y} ` +
+                  `L ${centreX + WINDOW_HALF_SPAN} ${WINDOW_APEX_Y} ` +
+                  `L ${centreX + WINDOW_HALF_SPAN + shaft.driftPx} ${WALL_BASE_Y} ` +
+                  `L ${centreX - WINDOW_HALF_SPAN + shaft.driftPx} ${WALL_BASE_Y} Z`
                 }
                 fill="url(#wa-shaft)"
                 filter="url(#wa-soften)"
@@ -381,10 +395,33 @@ export function WizardingHallBackground(): JSX.Element {
           );
         })}
 
-        {/* The stonework itself, so the arcade reads as cut rather than painted. */}
-        <g fill="none" stroke="var(--theme-ink-muted)" strokeOpacity="0.2" strokeWidth="2">
-          {ARCH_ORIGINS.map((x) => (
-            <path key={x} d={archPath(x)} />
+        {/* The stonework: jambs and head, the mullion, the tracery, the sill. */}
+        <g fill="none" stroke="var(--theme-ink-muted)" strokeOpacity="0.3" strokeWidth="2.5">
+          {WINDOW_CENTRES.map((centreX) => (
+            <path key={centreX} d={windowPath(centreX)} />
+          ))}
+        </g>
+        <g fill="none" stroke="var(--theme-ink-muted)" strokeOpacity="0.22" strokeWidth="2">
+          {WINDOW_CENTRES.map((centreX) => (
+            <g key={centreX}>
+              <line
+                x1={centreX}
+                y1={WINDOW_SILL_Y}
+                x2={centreX}
+                y2={WINDOW_SPRING_Y - TRACERY_CENTRE_OFFSET_Y + TRACERY_RADIUS}
+              />
+              <circle
+                cx={centreX}
+                cy={WINDOW_SPRING_Y - TRACERY_CENTRE_OFFSET_Y}
+                r={TRACERY_RADIUS}
+              />
+              <line
+                x1={centreX - WINDOW_HALF_SPAN - SILL_OVERHANG}
+                y1={WINDOW_SILL_Y}
+                x2={centreX + WINDOW_HALF_SPAN + SILL_OVERHANG}
+                y2={WINDOW_SILL_Y}
+              />
+            </g>
           ))}
         </g>
       </svg>
