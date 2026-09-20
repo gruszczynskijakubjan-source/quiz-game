@@ -69,6 +69,15 @@ export function FamiliadaPlayerView(): JSX.Element {
           Question {question.questionNumber} / {question.totalQuestions}
         </p>
 
+        {question.currentAnswererPlayerId === localPlayerId && (
+          <p
+            className="text-mono"
+            style={{ color: "var(--theme-accent)", margin: 0, fontSize: "1rem" }}
+          >
+            {t("familiada.yourTurn")}
+          </p>
+        )}
+
         {question.isStealPhase && (
           <p className="text-mono" style={{ color: "var(--theme-accent)", margin: 0 }}>
             {t("familiada.stealOpen")}

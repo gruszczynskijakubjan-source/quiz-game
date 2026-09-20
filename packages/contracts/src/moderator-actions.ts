@@ -123,11 +123,15 @@ export type SetThemePayload = z.infer<typeof setThemePayloadSchema>;
 // --- Familiada (docs/04-game-modes-catalog.md) --------------------------
 
 /**
- * Judges the player who won the initial buzz-in: `answerIndex` set means
- * they named that board slot correctly (it's revealed, they're awarded its
- * points, and their team takes control of the board); `null` means they
- * guessed wrong (a strike, board stays fully hidden, buzzing reopens for
- * everyone else).
+ * Judges one face-off attempt. `answerIndex` set means that player named
+ * the slot, which reveals it and hands their team control of the board;
+ * `null` means they missed, and the attempt passes to a player on the
+ * other team who has not had one yet.
+ *
+ * The buzz-in only decides who speaks first. After that the question is
+ * passed from side to side rather than re-opened for buzzing, which is why
+ * this same action judges every attempt in the chain and not just the
+ * first.
  */
 export const familiadaResolveBuzzPayloadSchema = z.object({
   playerId: z.string().min(1),
@@ -151,3 +155,12 @@ export const familiadaStealPayloadSchema = z.object({
   answerIndex: z.number().int().nonnegative().nullable(),
 });
 export type FamiliadaStealPayload = z.infer<typeof familiadaStealPayloadSchema>;
+
+/**
+ * Turns over every slot still hidden once the question has been decided,
+ * so the room sees the answers it missed before the moderator moves on.
+ * Awards nothing: the pot was settled when the question resolved, and
+ * these slots were never named by anyone.
+ */
+export const familiadaRevealRemainingPayloadSchema = z.object({});
+export type FamiliadaRevealRemainingPayload = z.infer<typeof familiadaRevealRemainingPayloadSchema>;

@@ -49,7 +49,10 @@ export const quizExportFileSchema = z.object({
 });
 export type QuizExportFile = z.infer<typeof quizExportFileSchema>;
 
-export function createQuizExportFile(quiz: Quiz, theme: z.infer<typeof themeSchema>): QuizExportFile {
+export function createQuizExportFile(
+  quiz: Quiz,
+  theme: z.infer<typeof themeSchema>,
+): QuizExportFile {
   return {
     schemaVersion: QUIZ_EXPORT_SCHEMA_VERSION,
     quiz,

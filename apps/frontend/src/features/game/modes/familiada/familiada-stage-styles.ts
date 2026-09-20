@@ -100,6 +100,20 @@ export const FAMILIADA_STAGE_STYLES = `
   box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.85);
 }
 
+/* The turn notice sits under the question, quieter than it. */
+.fam-strip--turn {
+  max-width: min(100%, 60rem);
+}
+
+.fam-strip--turn .fam-dots {
+  font-size: clamp(0.66rem, 1.7vw, 0.9rem);
+  letter-spacing: 0.16em;
+  white-space: normal;
+  text-align: center;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 .fam-strip--prompt {
   max-width: min(100%, 60rem);
   overflow: hidden;

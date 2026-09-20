@@ -100,6 +100,14 @@ export interface FamiliadaQuestion {
   readonly strikes: number;
   readonly controllingPlayerId: string | null;
   readonly isStealPhase: boolean;
+  /** Whose turn it is and where the question stands — see familiadaBoardChangedEventSchema's field docs. */
+  readonly controllingTeamId: string | null;
+  readonly currentAnswererPlayerId: string | null;
+  readonly faceoffTeamId: string | null;
+  readonly faceoffAttemptedPlayerIds: ReadonlyArray<string>;
+  readonly stealTeamId: string | null;
+  readonly isOpponentConferring: boolean;
+  readonly isResolved: boolean;
 }
 
 interface GameSessionState {
@@ -386,6 +394,13 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
         strikes: 0,
         controllingPlayerId: null,
         isStealPhase: false,
+        controllingTeamId: null,
+        currentAnswererPlayerId: null,
+        faceoffTeamId: null,
+        faceoffAttemptedPlayerIds: [],
+        stealTeamId: null,
+        isOpponentConferring: false,
+        isResolved: false,
       },
       currentQuestionPhase: "buzzInPhase",
       phaseDeadlineEpochMs: null,
@@ -406,6 +421,13 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               strikes: event.strikes,
               controllingPlayerId: event.controllingPlayerId,
               isStealPhase: event.isStealPhase,
+              controllingTeamId: event.controllingTeamId,
+              currentAnswererPlayerId: event.currentAnswererPlayerId,
+              faceoffTeamId: event.faceoffTeamId,
+              faceoffAttemptedPlayerIds: event.faceoffAttemptedPlayerIds,
+              stealTeamId: event.stealTeamId,
+              isOpponentConferring: event.isOpponentConferring,
+              isResolved: event.isResolved,
             },
     }));
   },
@@ -484,6 +506,13 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               strikes: result.currentFamiliadaQuestion.strikes,
               controllingPlayerId: result.currentFamiliadaQuestion.controllingPlayerId,
               isStealPhase: result.currentFamiliadaQuestion.isStealPhase,
+              controllingTeamId: result.currentFamiliadaQuestion.controllingTeamId,
+              currentAnswererPlayerId: result.currentFamiliadaQuestion.currentAnswererPlayerId,
+              faceoffTeamId: result.currentFamiliadaQuestion.faceoffTeamId,
+              faceoffAttemptedPlayerIds: result.currentFamiliadaQuestion.faceoffAttemptedPlayerIds,
+              stealTeamId: result.currentFamiliadaQuestion.stealTeamId,
+              isOpponentConferring: result.currentFamiliadaQuestion.isOpponentConferring,
+              isResolved: result.currentFamiliadaQuestion.isResolved,
             },
       familiadaAnswerKey: result.currentFamiliadaQuestion?.moderatorAnswerKey ?? null,
       pictureRevealPercent: result.currentPictureQuestion?.revealPercent ?? 0,

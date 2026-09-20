@@ -6,6 +6,7 @@ import type {
   PlayerScore,
   TeamScore,
 } from "../../../../shared/stores/game-session-store.js";
+import { useTranslation } from "../../../../i18n/i18n-context.js";
 import { FamiliadaBoard } from "./FamiliadaBoard.js";
 import { FAMILIADA_STAGE_STYLES } from "./familiada-stage-styles.js";
 
@@ -17,8 +18,10 @@ import { FAMILIADA_STAGE_STYLES } from "./familiada-stage-styles.js";
  * one show is the exception: its board is the format. A "Familiada
  * theme" could only ever approximate it from the outside, because the
  * thing being imitated is a specific physical display with its own
- * geometry, not a colour scheme. So the stage fixes its own palette and
- * ignores the theme tokens entirely.
+ * geometry, not a colour scheme. So the mode puts the whole page onto its
+ * own palette while it runs (familiada-stage-theme.ts) and the set reads
+ * those tokens, which is what keeps the board and the page's buttons
+ * from drifting apart.
  *
  * The moderator's controls and the player's buzzer are passed in as
  * children and sit below the set, so both sides look at the same board.
@@ -38,8 +41,15 @@ export function FamiliadaStage({
   readonly teamScores: ReadonlyArray<TeamScore>;
   readonly children?: ReactNode;
 }): JSX.Element {
+  const { t } = useTranslation();
   const strikeFlashKey = useStrikeFlash(question);
   const podiums = buildPodiums({ players, teams, playerScores, teamScores });
+  const answerer = players.find((player) => player.playerId === question.currentAnswererPlayerId);
+  const turnNotice = question.isOpponentConferring
+    ? t("familiada.opponentConferring")
+    : answerer === undefined
+      ? null
+      : t("familiada.waitingOn", { name: answerer.displayName });
 
   return (
     <div className="fam-stage">
@@ -54,6 +64,19 @@ export function FamiliadaStage({
             <span className="fam-dots">{question.prompt}</span>
           </span>
         </div>
+
+        {/*
+          Whose turn it is, on the set rather than only in the moderator's
+          panel. Familiada is a duel: the room has to know who is on the
+          spot and when the other side has been handed its moment.
+        */}
+        {turnNotice !== null && (
+          <div className="fam-strip fam-strip--turn">
+            <span className="fam-glow">
+              <span className="fam-dots">{turnNotice}</span>
+            </span>
+          </div>
+        )}
 
         {/* The strike lamps flank the board, one tower each side, as on the set. */}
         <div className="fam-board-row">

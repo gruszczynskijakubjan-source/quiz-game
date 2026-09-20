@@ -14,6 +14,7 @@ import {
   familiadaReveal,
   familiadaStrike,
   familiadaSteal,
+  familiadaRevealRemaining,
   nextQuestion,
 } from "../../../../shared/realtime/realtime-client.js";
 import { useTranslation } from "../../../../i18n/i18n-context.js";
@@ -44,14 +45,23 @@ export function FamiliadaHostView(): JSX.Element {
   const [isBusy, setIsBusy] = useState(false);
 
   useEffect(() => {
-    setSelectedPlayerId(buzzerQueue[0]?.playerId ?? null);
-  }, [question?.questionId, buzzerQueue]);
+    // The backend already knows whose turn it is once the pass has moved;
+    // before that nobody has been nominated, so the buzz order decides.
+    setSelectedPlayerId(question?.currentAnswererPlayerId ?? buzzerQueue[0]?.playerId ?? null);
+  }, [question?.questionId, question?.currentAnswererPlayerId, buzzerQueue]);
 
   useEffect(() => {
+    // The steal belongs to the other side, so it opens on one of theirs.
     setStealPlayerId(
-      players.find((player) => player.playerId !== question?.controllingPlayerId)?.playerId ?? null,
+      question?.currentAnswererPlayerId ??
+        players.find(
+          (player) =>
+            player.role !== "moderator" &&
+            (question?.stealTeamId === null || player.teamId === question?.stealTeamId),
+        )?.playerId ??
+        null,
     );
-  }, [question?.isStealPhase, question?.controllingPlayerId, players]);
+  }, [question?.isStealPhase, question?.stealTeamId, question?.currentAnswererPlayerId, players]);
 
   async function handleFaceoffResolve(answerIndex: number | null): Promise<void> {
     if (socket === null || selectedPlayerId === null) {
@@ -89,6 +99,15 @@ export function FamiliadaHostView(): JSX.Element {
     setIsBusy(false);
   }
 
+  async function handleRevealRemaining(): Promise<void> {
+    if (socket === null) {
+      return;
+    }
+    setIsBusy(true);
+    await familiadaRevealRemaining(socket);
+    setIsBusy(false);
+  }
+
   async function handleClose(): Promise<void> {
     if (socket === null) {
       return;
@@ -116,15 +135,40 @@ export function FamiliadaHostView(): JSX.Element {
   }
 
   const hasControl = question.controllingPlayerId !== null;
-  const canResolveFaceoff =
-    !hasControl && (phase === "buzzInPhase" || phase === "moderatorResolution");
+  const canResolveFaceoff = !hasControl && !question.isResolved;
   const revealedIndices = new Set(question.revealedAnswers.map((slot) => slot.index));
   const hiddenIndices = Array.from(
     { length: question.answerCount },
     (_unused, index) => index,
   ).filter((index) => !revealedIndices.has(index));
-  const canControl = hasControl && !question.isStealPhase && phase === "moderatorResolution";
+  const canControl = hasControl && !question.isStealPhase && !question.isResolved;
   const canClose = phase === "buzzInPhase" || phase === "moderatorResolution";
+
+  /**
+   * Everyone still eligible to take a face-off attempt: the side the pass
+   * has reached, minus anyone who has already had theirs. Before the first
+   * miss the pass sits with nobody in particular, so the whole room is
+   * eligible and the buzz order decides.
+   */
+  const faceoffCandidates = players
+    .filter((player) => player.role !== "moderator")
+    .filter((player) => !question.faceoffAttemptedPlayerIds.includes(player.playerId))
+    .filter(
+      (player) => question.faceoffTeamId === null || player.teamId === question.faceoffTeamId,
+    );
+
+  /** A steal is the other side's, so only they can be nominated for it. */
+  const stealCandidates = players
+    .filter((player) => player.role !== "moderator")
+    .filter((player) => question.stealTeamId === null || player.teamId === question.stealTeamId);
+
+  const currentAnswerer = players.find(
+    (player) => player.playerId === question.currentAnswererPlayerId,
+  );
+
+  function teamNameFor(teamId: string | null): string | null {
+    return teams.find((team) => team.teamId === teamId)?.teamName ?? null;
+  }
 
   function answerLabelFor(index: number): string {
     const answer = answerKey?.find((slot) => slot.index === index);
@@ -158,34 +202,59 @@ export function FamiliadaHostView(): JSX.Element {
 
         {canResolveFaceoff && (
           <div style={{ display: "grid", gap: "0.4rem" }}>
-            {buzzerQueue.length === 0 && (
+            <span className="text-mono" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
+              {question.faceoffTeamId === null
+                ? t("familiada.faceoffOpen")
+                : t("familiada.faceoffPassedTo", {
+                    team: teamNameFor(question.faceoffTeamId) ?? "—",
+                  })}
+            </span>
+
+            {faceoffCandidates.length === 0 && (
               <p className="text-muted" style={{ fontSize: "0.85rem", margin: 0 }}>
-                {t("hostView.nobodyBuzzed")}
+                {t("familiada.faceoffExhausted")}
               </p>
             )}
-            {buzzerQueue.map((entry) => (
-              <button
-                key={entry.playerId}
-                type="button"
-                onClick={() => setSelectedPlayerId(entry.playerId)}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  padding: "0.5rem 0.8rem",
-                  borderRadius: "8px",
-                  border: `1px solid ${selectedPlayerId === entry.playerId ? "var(--theme-accent)" : "var(--theme-ink-muted)"}`,
-                  background:
-                    selectedPlayerId === entry.playerId ? "var(--theme-surface)" : "transparent",
-                  color: "var(--theme-ink)",
-                  cursor: "pointer",
-                  textAlign: "left",
-                }}
-              >
-                <span>
-                  #{entry.arrivalRank} {entry.playerDisplayName}
-                </span>
-              </button>
-            ))}
+
+            {/*
+              Both halves of the face-off pick from one list: before the
+              first miss the buzz order decides, and after it the pass
+              does. Buzz ranks stay on the entries that have one so the
+              moderator can still see who was first.
+            */}
+            {faceoffCandidates.map((player) => {
+              const buzzRank = buzzerQueue.find(
+                (entry) => entry.playerId === player.playerId,
+              )?.arrivalRank;
+
+              return (
+                <button
+                  key={player.playerId}
+                  type="button"
+                  onClick={() => setSelectedPlayerId(player.playerId)}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    padding: "0.5rem 0.8rem",
+                    borderRadius: "8px",
+                    border: `1px solid ${selectedPlayerId === player.playerId ? "var(--theme-accent)" : "var(--theme-ink-muted)"}`,
+                    background:
+                      selectedPlayerId === player.playerId ? "var(--theme-surface)" : "transparent",
+                    color: "var(--theme-ink)",
+                    cursor: "pointer",
+                    textAlign: "left",
+                  }}
+                >
+                  <span>
+                    {buzzRank === undefined ? "" : `#${buzzRank} `}
+                    {player.displayName}
+                  </span>
+                  <span className="text-mono" style={{ opacity: 0.6, fontSize: "0.75rem" }}>
+                    {teamNameFor(player.teamId) ?? ""}
+                  </span>
+                </button>
+              );
+            })}
 
             {selectedPlayerId !== null && (
               <div style={{ display: "grid", gap: "0.4rem", marginTop: "0.5rem" }}>
@@ -223,10 +292,21 @@ export function FamiliadaHostView(): JSX.Element {
           </div>
         )}
 
+        {question.isOpponentConferring && (
+          <p
+            className="text-mono"
+            style={{ margin: 0, fontSize: "0.8rem", color: "var(--theme-accent)" }}
+          >
+            {t("familiada.opponentConferring")}
+          </p>
+        )}
+
         {canControl && (
           <div style={{ display: "grid", gap: "0.4rem" }}>
             <span className="text-mono" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
-              {t("familiada.revealOrStrike")}
+              {currentAnswerer === undefined
+                ? t("familiada.revealOrStrike")
+                : t("familiada.answeringNow", { name: currentAnswerer.displayName })}
             </span>
             <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
               {hiddenIndices.map((index) => (
@@ -273,7 +353,7 @@ export function FamiliadaHostView(): JSX.Element {
                 color: "var(--theme-ink)",
               }}
             >
-              {players.map((player) => (
+              {stealCandidates.map((player) => (
                 <option key={player.playerId} value={player.playerId}>
                   {player.displayName}
                 </option>
@@ -306,6 +386,16 @@ export function FamiliadaHostView(): JSX.Element {
               </button>
             </div>
           </div>
+        )}
+
+        {/*
+          Once the pot is paid the question is over as a contest, and all
+          that is left is showing the room the answers nobody reached.
+        */}
+        {question.isResolved && hiddenIndices.length > 0 && (
+          <PrimaryButton onClick={() => void handleRevealRemaining()} disabled={isBusy}>
+            {t("familiada.revealRemaining")}
+          </PrimaryButton>
         )}
 
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>

@@ -82,8 +82,6 @@ import {
   type PresentedFamiliadaQuestionView,
 } from "./familiada-orchestrator.service.js";
 import { TimeoutSchedulerService } from "./timeout-scheduler.service.js";
-import { BuzzerQueue } from "../domain/buzzer-queue.js";
-import { QuestionStateMachine } from "../domain/question-state-machine.js";
 import type { PlayerScore } from "../domain/score-board.js";
 
 const BASE_POINT = 1;
@@ -840,26 +838,16 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         session.currentQuestion.transitionTo("moderatorResolution");
       }
 
-      const { correct } = this.familiadaOrchestrator.resolveInitialBuzz(
+      const { correct } = this.familiadaOrchestrator.resolveFaceoffAttempt(
         session,
         payload.playerId,
         payload.answerIndex,
       );
 
-      if (!correct) {
-        // A wrong face-off guess charges no strike (strikes only count
-        // against a team already in control) — just reopen the buzzer for
-        // everyone else, the same trick beginActiveQuestion uses to reset
-        // to buzzInPhase (a fresh QuestionStateMachine, since the machine
-        // itself has no transition back from moderatorResolution).
-        session.buzzerQueue = new BuzzerQueue();
-        session.currentQuestion = new QuestionStateMachine();
-        session.currentQuestion.transitionTo("buzzInPhase");
-        this.broadcastBuzzerQueue(session);
-        this.presentFamiliadaBuzzInPhase(session);
-        return { correct };
-      }
-
+      // A miss does not reopen the buzzer. The buzz only decided who spoke
+      // first; the question is then passed from side to side, and the
+      // orchestrator has already moved the turn to whoever it reached — so
+      // the moderator judges the next attempt with this same action.
       this.broadcastQuestionState(session);
       this.broadcastFamiliadaBoardChanged(session);
       return { correct };
@@ -930,6 +918,9 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       const { correct } = this.familiadaOrchestrator.resolveSteal(session, payload.answerIndex);
       session.familiadaIsStealPhase = false;
 
+      // Either way the whole question's pot goes to one side: to the
+      // stealers if they landed it — including everything the other team
+      // had banked — and back to the team that built it if they did not.
       const awardedPlayerId = correct ? payload.playerId : session.familiadaControllingPlayerId;
       this.awardFamiliadaPot(session, awardedPlayerId);
       this.broadcastFamiliadaBoardChanged(session);
@@ -938,8 +929,33 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     });
   }
 
+  @SubscribeMessage("moderator.familiadaRevealRemaining")
+  public handleFamiliadaRevealRemaining(
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult<{ revealedAll: boolean }> {
+    return this.runAction(() => {
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      if (!this.isFamiliadaRound(session)) {
+        throw new NoActiveQuestionError();
+      }
+
+      this.familiadaOrchestrator.revealRemaining(session);
+      this.broadcastFamiliadaBoardChanged(session);
+
+      return { revealedAll: true };
+    });
+  }
+
   /** Awards the question's current running pot (the sum of every revealed slot's points) to whoever won it — the controlling team when the board fills up, or whichever side the steal favored. A no-op if there's nothing to award. */
   private awardFamiliadaPot(session: GameSession, playerId: string | null): void {
+    if (session.familiadaPotAwarded) {
+      return;
+    }
+
+    session.familiadaPotAwarded = true;
+
     if (playerId === null) {
       return;
     }
@@ -1204,6 +1220,13 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       strikes: board.strikes,
       controllingPlayerId: board.controllingPlayerId,
       isStealPhase: board.isStealPhase,
+      controllingTeamId: board.controllingTeamId,
+      currentAnswererPlayerId: board.currentAnswererPlayerId,
+      faceoffTeamId: board.faceoffTeamId,
+      faceoffAttemptedPlayerIds: [...board.faceoffAttemptedPlayerIds],
+      stealTeamId: board.stealTeamId,
+      isOpponentConferring: board.isOpponentConferring,
+      isResolved: board.isResolved,
     });
   }
 
@@ -1236,6 +1259,13 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       strikes: board.strikes,
       controllingPlayerId: board.controllingPlayerId,
       isStealPhase: board.isStealPhase,
+      controllingTeamId: board.controllingTeamId,
+      currentAnswererPlayerId: board.currentAnswererPlayerId,
+      faceoffTeamId: board.faceoffTeamId,
+      faceoffAttemptedPlayerIds: board.faceoffAttemptedPlayerIds,
+      stealTeamId: board.stealTeamId,
+      isOpponentConferring: board.isOpponentConferring,
+      isResolved: board.isResolved,
       moderatorAnswerKey: isModerator ? this.familiadaOrchestrator.fullAnswerKey(session) : null,
     };
   }

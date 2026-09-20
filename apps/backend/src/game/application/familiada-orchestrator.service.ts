@@ -29,7 +29,21 @@ export interface FamiliadaBoardState {
   readonly strikes: number;
   readonly controllingPlayerId: string | null;
   readonly isStealPhase: boolean;
+  readonly controllingTeamId: string | null;
+  readonly currentAnswererPlayerId: string | null;
+  readonly faceoffTeamId: string | null;
+  readonly faceoffAttemptedPlayerIds: ReadonlyArray<string>;
+  readonly stealTeamId: string | null;
+  readonly isOpponentConferring: boolean;
+  readonly isResolved: boolean;
 }
+
+/**
+ * How many strikes against the team in control buys the other side its
+ * moment to confer. It is deliberately one short of MAX_FAMILIADA_STRIKES:
+ * the point is that they get to prepare *before* the steal is theirs.
+ */
+const STRIKES_BEFORE_OPPONENT_CONFERS = MAX_FAMILIADA_STRIKES - 1;
 
 export class FamiliadaAnswerAlreadyRevealedError extends Error {
   public constructor() {
@@ -121,6 +135,16 @@ export class FamiliadaOrchestratorService {
       strikes: session.familiadaStrikes,
       controllingPlayerId: session.familiadaControllingPlayerId,
       isStealPhase: session.familiadaIsStealPhase,
+      controllingTeamId: session.familiadaControllingTeamId,
+      currentAnswererPlayerId: session.familiadaCurrentAnswererPlayerId,
+      faceoffTeamId: session.familiadaFaceoffTeamId,
+      faceoffAttemptedPlayerIds: session.familiadaFaceoffAttemptedPlayerIds,
+      stealTeamId: session.familiadaStealTeamId,
+      isOpponentConferring:
+        session.familiadaStrikes === STRIKES_BEFORE_OPPONENT_CONFERS &&
+        !session.familiadaIsStealPhase &&
+        !session.familiadaPotAwarded,
+      isResolved: session.familiadaPotAwarded,
     };
   }
 
@@ -140,38 +164,80 @@ export class FamiliadaOrchestratorService {
   }
 
   /**
-   * Judges the player who won the initial buzz-in. A correct guess reveals
-   * that slot and hands them control (no points awarded yet — see class
-   * doc); a wrong guess reopens the buzzer for everyone else without
-   * charging a strike, since strikes only count against a team already in
+   * Judges one face-off attempt.
+   *
+   * The buzz-in only decides who speaks first; from then on a miss passes
+   * the question across to the other side rather than reopening the
+   * buzzer, and nobody gets a second attempt. A miss costs no strike —
+   * strikes only count against a team that already has the board.
+   *
+   * `chainExhausted` means the pass ran out of players who had not already
+   * tried, which is the one way the face-off can end with nobody in
    * control.
    */
-  public resolveInitialBuzz(
+  public resolveFaceoffAttempt(
     session: GameSession,
     playerId: string,
     answerIndex: number | null,
-  ): { readonly correct: boolean } {
+  ): { readonly correct: boolean; readonly chainExhausted: boolean } {
+    if (!session.familiadaFaceoffAttemptedPlayerIds.includes(playerId)) {
+      session.familiadaFaceoffAttemptedPlayerIds = [
+        ...session.familiadaFaceoffAttemptedPlayerIds,
+        playerId,
+      ];
+    }
+
     if (answerIndex === null) {
-      return { correct: false };
+      const passedToTeamId = this.otherTeamId(session, this.teamIdOf(session, playerId));
+      session.familiadaFaceoffTeamId = passedToTeamId;
+      session.familiadaCurrentAnswererPlayerId = this.nextFaceoffCandidate(session, passedToTeamId);
+
+      return {
+        correct: false,
+        chainExhausted: session.familiadaCurrentAnswererPlayerId === null,
+      };
     }
 
     this.revealAnswer(session, answerIndex);
+    const controllingTeamId = this.teamIdOf(session, playerId);
     session.familiadaControllingPlayerId = playerId;
+    session.familiadaControllingTeamId = controllingTeamId;
+    session.familiadaFaceoffTeamId = null;
+    session.familiadaCurrentAnswererPlayerId = this.nextTeamMemberAfter(
+      session,
+      controllingTeamId,
+      playerId,
+    );
 
-    return { correct: true };
+    return { correct: true, chainExhausted: false };
   }
 
-  /** Reveals another slot for the team already in control. */
+  /** Reveals another slot for the team in control and passes the turn to its next member. */
   public revealAnswerAt(session: GameSession, answerIndex: number): { allRevealed: boolean } {
     this.revealAnswer(session, answerIndex);
+    this.passTurnWithinControllingTeam(session);
+
     return { allRevealed: this.allRevealed(session) };
   }
 
-  /** Records a wrong guess from the controlling team; the third one opens the steal phase. */
+  /**
+   * Records a wrong guess from the team in control and passes the turn on
+   * regardless — a miss costs that member their turn, it does not cost the
+   * team the board. The third strike does, and opens the other side's one
+   * steal attempt.
+   */
   public strike(session: GameSession): { readonly strikes: number; readonly stealOpened: boolean } {
     session.familiadaStrikes = Math.min(MAX_FAMILIADA_STRIKES, session.familiadaStrikes + 1);
     const stealOpened = session.familiadaStrikes >= MAX_FAMILIADA_STRIKES;
     session.familiadaIsStealPhase = stealOpened;
+
+    if (stealOpened) {
+      const stealTeamId = this.otherTeamId(session, session.familiadaControllingTeamId);
+      session.familiadaStealTeamId = stealTeamId;
+      session.familiadaCurrentAnswererPlayerId = this.firstEligibleMemberOf(session, stealTeamId);
+    } else {
+      this.passTurnWithinControllingTeam(session);
+    }
 
     return { strikes: session.familiadaStrikes, stealOpened };
   }
@@ -181,12 +247,115 @@ export class FamiliadaOrchestratorService {
     session: GameSession,
     answerIndex: number | null,
   ): { readonly correct: boolean } {
+    session.familiadaCurrentAnswererPlayerId = null;
+
     if (answerIndex === null || session.familiadaRevealedAnswerIndices.includes(answerIndex)) {
       return { correct: false };
     }
 
     this.revealAnswer(session, answerIndex);
     return { correct: true };
+  }
+
+  /**
+   * Turns over everything nobody reached. Deliberately separate from
+   * revealAnswerAt: these slots were never named, so they must not pass
+   * the turn, count toward the board filling up, or — since the pot is
+   * already paid by the time this runs — add to anyone's score.
+   */
+  public revealRemaining(session: GameSession): void {
+    const answerKey = this.answerKeyFor(session.activeQuestion?.answerKey);
+
+    session.familiadaRevealedAnswerIndices = answerKey.answers.map((_unused, index) => index);
+    session.familiadaCurrentAnswererPlayerId = null;
+    session.familiadaFaceoffTeamId = null;
+  }
+
+  // --- Whose turn it is -------------------------------------------------
+
+  private passTurnWithinControllingTeam(session: GameSession): void {
+    session.familiadaCurrentAnswererPlayerId = this.nextTeamMemberAfter(
+      session,
+      session.familiadaControllingTeamId,
+      session.familiadaCurrentAnswererPlayerId ?? session.familiadaControllingPlayerId,
+    );
+  }
+
+  private teamIdOf(session: GameSession, playerId: string): string | null {
+    return session.lobby.teamIdForPlayer(playerId);
+  }
+
+  /**
+   * The side the question passes to. With more than two teams this walks
+   * the list in order, which keeps a three-team session playable even
+   * though the format assumes two.
+   */
+  private otherTeamId(session: GameSession, teamId: string | null): string | null {
+    const teamIds = session.lobby.toLobbyState("").teams.map((team) => team.teamId);
+
+    if (teamIds.length === 0) {
+      return null;
+    }
+
+    if (teamId === null) {
+      return teamIds[0] ?? null;
+    }
+
+    const index = teamIds.indexOf(teamId);
+    return teamIds[(index + 1) % teamIds.length] ?? null;
+  }
+
+  /**
+   * Everyone who could be asked to answer, in roster order. The moderator
+   * is on the roster but never answers, so they are filtered out here
+   * rather than at every call site.
+   */
+  private eligiblePlayerIds(session: GameSession, teamId: string | null): ReadonlyArray<string> {
+    const players = session.lobby
+      .toLobbyState("")
+      .players.filter((player) => player.role !== "moderator");
+
+    if (teamId === null) {
+      return players.map((player) => player.playerId);
+    }
+
+    return players.filter((player) => player.teamId === teamId).map((player) => player.playerId);
+  }
+
+  private nextFaceoffCandidate(session: GameSession, teamId: string | null): string | null {
+    const untried = this.eligiblePlayerIds(session, teamId).filter(
+      (playerId) => !session.familiadaFaceoffAttemptedPlayerIds.includes(playerId),
+    );
+
+    return untried[0] ?? null;
+  }
+
+  private firstEligibleMemberOf(session: GameSession, teamId: string | null): string | null {
+    return this.eligiblePlayerIds(session, teamId)[0] ?? null;
+  }
+
+  /**
+   * The next member round the team, wrapping. A one-player team (or a
+   * session with no teams at all, where everyone is their own side) simply
+   * keeps answering, which is what a solo test session needs.
+   */
+  private nextTeamMemberAfter(
+    session: GameSession,
+    teamId: string | null,
+    playerId: string | null,
+  ): string | null {
+    if (teamId === null) {
+      return playerId;
+    }
+
+    const members = this.eligiblePlayerIds(session, teamId);
+
+    if (members.length === 0) {
+      return null;
+    }
+
+    const index = playerId === null ? -1 : members.indexOf(playerId);
+    return members[(index + 1) % members.length] ?? null;
   }
 
   private revealAnswer(session: GameSession, answerIndex: number): void {
@@ -225,6 +394,12 @@ export class FamiliadaOrchestratorService {
     session.familiadaStrikes = NO_STRIKES;
     session.familiadaControllingPlayerId = null;
     session.familiadaIsStealPhase = false;
+    session.familiadaControllingTeamId = null;
+    session.familiadaCurrentAnswererPlayerId = null;
+    session.familiadaFaceoffTeamId = null;
+    session.familiadaFaceoffAttemptedPlayerIds = [];
+    session.familiadaStealTeamId = null;
+    session.familiadaPotAwarded = false;
 
     const answerKey = this.answerKeyFor(question.answerKey);
 

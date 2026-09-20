@@ -259,6 +259,24 @@ export const familiadaBoardChangedEventSchema = z.object({
   strikes: z.number().int().min(0).max(MAX_FAMILIADA_STRIKES),
   controllingPlayerId: z.string().min(1).nullable(),
   isStealPhase: z.boolean(),
+  /** The team that won the face-off and is working through the board. */
+  controllingTeamId: z.string().min(1).nullable(),
+  /**
+   * Whose turn it is to speak. During the face-off that is the player the
+   * pass has reached; during the control phase it is the next member of
+   * the controlling team in rotation. Null once the question is resolved.
+   */
+  currentAnswererPlayerId: z.string().min(1).nullable(),
+  /** The team the face-off pass currently sits with, while nobody has answered correctly yet. */
+  faceoffTeamId: z.string().min(1).nullable(),
+  /** Who has already had their face-off attempt, so nobody gets a second one. */
+  faceoffAttemptedPlayerIds: z.array(z.string().min(1)),
+  /** The team on its one steal attempt, once three strikes open it. */
+  stealTeamId: z.string().min(1).nullable(),
+  /** True while the opposing team has its moment to confer, at two strikes against the team in control. */
+  isOpponentConferring: z.boolean(),
+  /** Set once the question's pot has been awarded, so the moderator knows only the mop-up is left. */
+  isResolved: z.boolean(),
 });
 export type FamiliadaBoardChangedEvent = z.infer<typeof familiadaBoardChangedEventSchema>;
 

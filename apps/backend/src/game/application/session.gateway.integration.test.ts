@@ -1034,7 +1034,7 @@ describe("SessionGateway (integration)", () => {
       });
     });
 
-    it("reopens the buzzer without a strike when the face-off guess is wrong", async () => {
+    it("passes the face-off to the other side without a strike when a guess is wrong", async () => {
       const hostSocket = connectClient();
       const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
         displayName: "Marta",
@@ -1049,24 +1049,173 @@ describe("SessionGateway (integration)", () => {
       });
       if (!joined.ok) throw new Error("joinSession failed");
 
+      const rivalSocket = connectClient();
+      const rival = await emitWithAck<JoinSessionResult>(rivalSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Ola",
+      });
+      if (!rival.ok) throw new Error("joinSession failed");
+
       await emitWithAck(hostSocket, "startGame");
       await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
 
-      const phaseReopened = waitForEvent(hostSocket, "questionStateChanged");
+      const boardChanged = waitForEvent(hostSocket, "familiadaBoardChanged");
       const resolveResult = await emitWithAck<{ correct: boolean }>(
         hostSocket,
         "moderator.familiadaResolveBuzz",
         { playerId: joined.playerId, answerIndex: null },
       );
       expect(resolveResult).toEqual({ ok: true, correct: false });
-      expect(await phaseReopened).toMatchObject({
-        type: "questionStateChanged",
-        phase: "buzzInPhase",
+
+      // A miss costs no strike and hands nobody the board; it passes the
+      // turn to someone who has not had an attempt yet.
+      expect(await boardChanged).toMatchObject({
+        type: "familiadaBoardChanged",
+        strikes: 0,
+        controllingPlayerId: null,
+        faceoffAttemptedPlayerIds: [joined.playerId],
+        currentAnswererPlayerId: rival.playerId,
+      });
+    });
+
+    it("rotates the turn through the controlling team and flags the opponents' conference at two strikes", async () => {
+      const hostSocket = connectClient();
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+        quiz: createFamiliadaQuiz(),
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      // createTeam acks with nothing; the new team's id arrives on the
+      // lobby broadcast, which is the only place it is ever published.
+      const lobbyWithTeam = new Promise<{ lobby: { teams: ReadonlyArray<{ teamId: string }> } }>(
+        (resolve) => {
+          hostSocket.once("lobbyUpdated", (event: unknown) =>
+            resolve(event as { lobby: { teams: ReadonlyArray<{ teamId: string }> } }),
+          );
+        },
+      );
+      const teamResult = await emitWithAck(hostSocket, "createTeam", { teamName: "Kowalscy" });
+      if (!teamResult.ok) throw new Error("createTeam failed");
+      const teamId = (await lobbyWithTeam).lobby.teams[0]?.teamId;
+      if (teamId === undefined) throw new Error("no team on the lobby broadcast");
+
+      const firstSocket = connectClient();
+      const first = await emitWithAck<JoinSessionResult>(firstSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Kuba",
+      });
+      if (!first.ok) throw new Error("joinSession failed");
+
+      const secondSocket = connectClient();
+      const second = await emitWithAck<JoinSessionResult>(secondSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Ola",
+      });
+      if (!second.ok) throw new Error("joinSession failed");
+
+      for (const playerId of [first.playerId, second.playerId]) {
+        await emitWithAck(hostSocket, "assignTeam", { playerId, teamId });
+      }
+
+      await emitWithAck(hostSocket, "startGame");
+      await emitWithAck<{ arrivalRank: number }>(firstSocket, "buzz");
+
+      // Winning the face-off hands the board to the winner's team and puts
+      // the next member of it on the spot, not the winner again.
+      const afterFaceoff = waitForEvent(hostSocket, "familiadaBoardChanged");
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: first.playerId,
+        answerIndex: 0,
+      });
+      expect(await afterFaceoff).toMatchObject({
+        controllingTeamId: teamId,
+        currentAnswererPlayerId: second.playerId,
       });
 
-      // Buzzing again must work — proof the buzzer queue was actually reset.
-      const secondBuzz = await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
-      expect(secondBuzz).toEqual({ ok: true, arrivalRank: 1 });
+      // A strike costs that member their turn but not the team the board,
+      // so the turn comes back round.
+      const afterFirstStrike = waitForEvent(hostSocket, "familiadaBoardChanged");
+      await emitWithAck(hostSocket, "moderator.familiadaStrike");
+      expect(await afterFirstStrike).toMatchObject({
+        strikes: 1,
+        currentAnswererPlayerId: first.playerId,
+        isOpponentConferring: false,
+      });
+
+      const afterSecondStrike = waitForEvent(hostSocket, "familiadaBoardChanged");
+      await emitWithAck(hostSocket, "moderator.familiadaStrike");
+      expect(await afterSecondStrike).toMatchObject({
+        strikes: 2,
+        currentAnswererPlayerId: second.playerId,
+        isOpponentConferring: true,
+      });
+    });
+
+    it("reveals the slots nobody reached without paying the pot a second time", async () => {
+      const hostSocket = connectClient();
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+        quiz: createFamiliadaQuiz(),
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      const playerSocket = connectClient();
+      const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Kuba",
+      });
+      if (!joined.ok) throw new Error("joinSession failed");
+
+      const rivalSocket = connectClient();
+      const rival = await emitWithAck<JoinSessionResult>(rivalSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Ola",
+      });
+      if (!rival.ok) throw new Error("joinSession failed");
+
+      await emitWithAck(hostSocket, "startGame");
+      await emitWithAck<{ arrivalRank: number }>(playerSocket, "buzz");
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: joined.playerId,
+        answerIndex: 0,
+      });
+
+      await emitWithAck(hostSocket, "moderator.familiadaStrike");
+      await emitWithAck(hostSocket, "moderator.familiadaStrike");
+      await emitWithAck(hostSocket, "moderator.familiadaStrike");
+
+      const controllerScore = waitForEvent(hostSocket, "playerScoreUpdated");
+      await emitWithAck(hostSocket, "moderator.familiadaSteal", {
+        playerId: rival.playerId,
+        answerIndex: null,
+      });
+      // The missed steal leaves the 40 already on the board with the controller.
+      expect(await controllerScore).toMatchObject({
+        playerId: joined.playerId,
+        systemPoints: 40,
+      });
+
+      const afterMopUp = waitForEvent(hostSocket, "familiadaBoardChanged");
+      const mopUp = await emitWithAck<{ revealedAll: boolean }>(
+        hostSocket,
+        "moderator.familiadaRevealRemaining",
+      );
+      expect(mopUp).toEqual({ ok: true, revealedAll: true });
+
+      const board = (await afterMopUp) as { revealedAnswers: ReadonlyArray<unknown> };
+      expect(board.revealedAnswers).toHaveLength(4);
+
+      // Turning those over must not top the winner up with the points
+      // nobody actually named, so a rejoin still reports the same total.
+      const rejoined = await emitWithAck<RejoinSessionResult>(playerSocket, "rejoinSession", {
+        sessionCode: created.sessionCode,
+        playerId: joined.playerId,
+      });
+      if (!rejoined.ok) throw new Error("rejoinSession failed");
+      expect(
+        rejoined.playerScores.find((entry) => entry.playerId === joined.playerId)?.systemPoints,
+      ).toBe(40);
     });
 
     it("opens a steal after three strikes and awards the pot to a correct steal", async () => {

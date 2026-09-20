@@ -293,6 +293,13 @@ describe("useGameSessionStore", () => {
       strikes: 1,
       controllingPlayerId: "p1",
       isStealPhase: false,
+      controllingTeamId: "t1",
+      currentAnswererPlayerId: "p2",
+      faceoffTeamId: null,
+      faceoffAttemptedPlayerIds: ["p1"],
+      stealTeamId: null,
+      isOpponentConferring: false,
+      isResolved: false,
     });
 
     expect(useGameSessionStore.getState().familiadaQuestion).toMatchObject({

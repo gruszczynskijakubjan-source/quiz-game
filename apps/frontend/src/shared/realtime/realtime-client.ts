@@ -304,3 +304,10 @@ export function familiadaSteal(
 ): Promise<ActionResult<{ correct: boolean }>> {
   return emitAction(socket, "moderator.familiadaSteal", payload);
 }
+
+/** Turns over the slots nobody reached, once the question is decided. Awards nothing. */
+export function familiadaRevealRemaining(
+  socket: Socket,
+): Promise<ActionResult<{ revealedAll: boolean }>> {
+  return emitAction(socket, "moderator.familiadaRevealRemaining");
+}

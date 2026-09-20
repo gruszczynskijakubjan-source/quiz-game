@@ -67,6 +67,14 @@ export interface RejoinedFamiliadaQuestion {
   readonly strikes: number;
   readonly controllingPlayerId: string | null;
   readonly isStealPhase: boolean;
+  /** The same turn state familiadaBoardChangedEvent carries — see its field docs. */
+  readonly controllingTeamId: string | null;
+  readonly currentAnswererPlayerId: string | null;
+  readonly faceoffTeamId: string | null;
+  readonly faceoffAttemptedPlayerIds: ReadonlyArray<string>;
+  readonly stealTeamId: string | null;
+  readonly isOpponentConferring: boolean;
+  readonly isResolved: boolean;
   /** Only populated for the rejoining player when they're the moderator — see familiadaAnswerKeyRevealedEvent. */
   readonly moderatorAnswerKey: ReadonlyArray<FamiliadaBoardSlot> | null;
 }

@@ -92,6 +92,24 @@ export class GameSession {
   public familiadaControllingPlayerId: string | null = null;
   public familiadaIsStealPhase = false;
 
+  /**
+   * Whose turn it is, which is what makes familiada a two-team duel rather
+   * than a board the moderator fills in. The face-off passes from side to
+   * side until somebody lands an answer; after that the winning team works
+   * through the board one member at a time.
+   */
+  public familiadaControllingTeamId: string | null = null;
+  public familiadaCurrentAnswererPlayerId: string | null = null;
+  public familiadaFaceoffTeamId: string | null = null;
+  /** Nobody gets a second face-off attempt, so every attempt taken is remembered until the next question. */
+  public familiadaFaceoffAttemptedPlayerIds: string[] = [];
+  public familiadaStealTeamId: string | null = null;
+  /**
+   * Set once the pot has been paid out. Revealing the slots nobody reached
+   * happens after that, and must not pay it a second time.
+   */
+  public familiadaPotAwarded = false;
+
   private lastActivityAtEpochMs: number;
 
   public constructor(
