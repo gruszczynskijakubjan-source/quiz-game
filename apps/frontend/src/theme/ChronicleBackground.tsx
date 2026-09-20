@@ -122,55 +122,87 @@ const RHUMB_ANGLES: ReadonlyArray<string> = [
 const ROSE_X = "980";
 const ROSE_Y = "180";
 
+interface Border {
+  /** Deliberately overshoots the coast; the land clip trims it to the shore. */
+  readonly d: string;
+  /** Chain-dot, long-dash, fine-dash — a cartographer distinguishes kinds of border this way. */
+  readonly dash: string;
+}
+
 interface Frontier {
   readonly id: number;
-  readonly paths: ReadonlyArray<string>;
+  readonly borders: ReadonlyArray<Border>;
   readonly holds: ReadonlyArray<{ readonly cx: string; readonly cy: string }>;
 }
 
 /**
- * Three drawings of the same frontier. They share endpoints on the coast
- * so the land stays the same shape while the division of it moves, and
- * each carries the seats that belonged to whoever held that line.
+ * Three partitions of the same land, not one line nudged three times —
+ * a realm split down its length, then across it with an enclave carved
+ * out of the north, then quartered from a single seat in the middle. The
+ * borders read as a history because each one is a different settlement
+ * of the same ground.
+ *
+ * Every path is drawn running off into the sea and then clipped to the
+ * coastline, which is what puts each border's ends exactly on the shore —
+ * placing them by hand never quite lands on a curve.
  */
 const FRONTIERS: ReadonlyArray<Frontier> = [
   {
     id: 0,
-    paths: [
-      "M 330 265 C 390 330, 405 405, 375 480",
-      "M 615 175 C 640 270, 690 340, 720 420",
-      "M 375 480 C 470 455, 560 480, 640 440 C 682 418, 700 424, 720 420",
+    borders: [
+      {
+        d: "M 552 140 C 580 230, 518 292, 548 362 C 576 428, 510 472, 534 542 C 548 584, 540 620, 534 660",
+        dash: "14 6 2 6",
+      },
+      {
+        d: "M 548 362 C 642 344, 732 374, 814 350 C 902 324, 980 296, 1060 300 C 1120 303, 1170 300, 1220 296",
+        dash: "10 5",
+      },
     ],
     holds: [
-      { cx: "404", cy: "392" },
-      { cx: "556", cy: "330" },
-      { cx: "852", cy: "372" },
+      { cx: "352", cy: "420" },
+      { cx: "776", cy: "268" },
+      { cx: "860", cy: "452" },
     ],
   },
   {
     id: 1,
-    paths: [
-      "M 300 286 C 352 352, 382 422, 342 496",
-      "M 662 180 C 702 276, 746 346, 776 430",
-      "M 342 496 C 442 470, 546 500, 632 460 C 700 430, 746 436, 776 430",
+    borders: [
+      {
+        d: "M 60 424 C 220 386, 390 436, 548 404 C 706 372, 844 420, 1000 390 C 1100 371, 1160 382, 1240 374",
+        dash: "14 6 2 6",
+      },
+      {
+        d: "M 290 370 C 350 366, 386 404, 372 444 C 358 484, 290 500, 250 476 C 214 454, 236 376, 290 370 Z",
+        dash: "6 5",
+      },
     ],
     holds: [
-      { cx: "372", cy: "410" },
-      { cx: "596", cy: "340" },
-      { cx: "886", cy: "382" },
+      { cx: "296", cy: "432" },
+      { cx: "758", cy: "246" },
+      { cx: "880", cy: "486" },
     ],
   },
   {
     id: 2,
-    paths: [
-      "M 356 258 C 422 326, 432 416, 410 486",
-      "M 580 172 C 592 266, 636 336, 666 416",
-      "M 410 486 C 500 460, 576 486, 650 446 C 666 436, 652 422, 666 416",
+    borders: [
+      {
+        d: "M 360 430 C 342 350, 358 280, 336 160",
+        dash: "14 6 2 6",
+      },
+      {
+        d: "M 360 430 C 482 482, 602 522, 742 522 C 882 522, 984 498, 1108 508",
+        dash: "14 6 2 6",
+      },
+      {
+        d: "M 360 430 C 316 494, 280 542, 238 612",
+        dash: "14 6 2 6",
+      },
     ],
     holds: [
-      { cx: "438", cy: "384" },
-      { cx: "530", cy: "320" },
-      { cx: "828", cy: "360" },
+      { cx: "360", cy: "430" },
+      { cx: "254", cy: "340" },
+      { cx: "916", cy: "424" },
     ],
   },
 ];
@@ -251,6 +283,20 @@ export function ChronicleBackground(): JSX.Element {
         preserveAspectRatio="xMidYMid slice"
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
       >
+        <defs>
+          {/*
+            The land itself, as a clip. Borders are drawn overshooting the
+            water and trimmed against this, so every one of them ends on
+            the coast instead of floating out to sea or stopping short.
+          */}
+          <clipPath id="chronicle-land">
+            <path d={COASTLINE_PATH} />
+            {ISLAND_PATHS.map((path) => (
+              <path key={path} d={path} />
+            ))}
+          </clipPath>
+        </defs>
+
         {/* Graticule. */}
         <g stroke="var(--theme-ink-muted)" strokeWidth="0.7" opacity="0.16">
           {GRATICULE_X.map((x) => (
@@ -309,20 +355,22 @@ export function ChronicleBackground(): JSX.Element {
         {FRONTIERS.map((frontier, index) => (
           <g
             key={frontier.id}
+            clipPath="url(#chronicle-land)"
             style={{
               animation: `chronicleFrontierPhase ${FRONTIER_CYCLE_SECONDS}s ease-in-out infinite`,
               animationDelay: `${-(index * FRONTIER_CYCLE_SECONDS) / FRONTIERS.length}s`,
             }}
           >
-            {frontier.paths.map((path) => (
+            {frontier.borders.map((border) => (
               <path
-                key={path}
-                d={path}
+                key={border.d}
+                d={border.d}
                 fill="none"
                 stroke="var(--theme-accent)"
-                strokeWidth="2.2"
-                strokeOpacity="0.4"
-                strokeDasharray="9 7"
+                strokeWidth="1.7"
+                strokeOpacity="0.46"
+                strokeDasharray={border.dash}
+                strokeLinecap="round"
                 style={{
                   animation: `chronicleInkSettle ${FRONTIER_CYCLE_SECONDS}s linear infinite`,
                 }}
