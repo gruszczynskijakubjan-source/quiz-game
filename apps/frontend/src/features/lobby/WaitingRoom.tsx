@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { LobbyPlayer, LobbyTeam } from "@quiz-game/contracts";
 import {
@@ -201,7 +201,7 @@ function TeamGroup({
                 <select
                   value={player.teamId ?? ""}
                   onChange={(event) => handleReassign(player.playerId, event.target.value)}
-                  style={selectStyle}
+                  className="ui-field ui-field--compact"
                 >
                   <option value="">{t("waitingRoom.noTeam")}</option>
                   {teams.map((option) => (
@@ -290,13 +290,12 @@ function ModeratorControls({
           value={teamName}
           onChange={(event) => setTeamName(event.target.value)}
           placeholder={t("waitingRoom.newTeamPlaceholder")}
-          style={{
-            flex: 1,
-            padding: "0.5rem 0.7rem",
-            borderRadius: "8px",
-            border: "1px solid var(--theme-ink-muted)",
-            background: "transparent",
-            color: "var(--theme-ink)",
+          className="ui-field"
+          style={{ flex: 1 }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              void handleCreateTeam();
+            }
           }}
         />
         <PrimaryButton onClick={() => void handleCreateTeam()}>
@@ -319,12 +318,3 @@ function ModeratorControls({
     </div>
   );
 }
-
-const selectStyle: CSSProperties = {
-  padding: "0.3rem 0.5rem",
-  borderRadius: "6px",
-  border: "1px solid var(--theme-ink-muted)",
-  background: "var(--theme-surface)",
-  color: "var(--theme-ink)",
-  fontSize: "0.75rem",
-};

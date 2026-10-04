@@ -12,6 +12,7 @@ import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { DemoQuizButton } from "../../shared/ui/DemoQuizButton.js";
 import { JoinQrCode } from "../../shared/ui/JoinQrCode.js";
+import { PictureRevealFields } from "../../shared/ui/PictureRevealFields.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 import { createDemoPictureQuiz } from "../lobby/demo-picture-quiz.js";
 import { createDemoFamiliadaQuiz } from "../lobby/demo-familiada-quiz.js";
@@ -19,7 +20,6 @@ import { createThemedDemoQuizzes } from "../lobby/themed-demo-quizzes.js";
 
 const THEMED_DEMO_QUIZZES = createThemedDemoQuizzes();
 const MS_PER_SECOND = 1000;
-const MAX_PERCENT = 100;
 const DEFAULT_PICTURE_MODE_CONFIG = guessThePictureModeConfigSchema.parse({});
 
 /**
@@ -155,62 +155,25 @@ export function TestModeScreen(): JSX.Element {
       </div>
 
       <div
-        className="text-mono"
         style={{
           display: "grid",
           gap: "0.6rem",
           padding: "1rem",
-          borderRadius: "8px",
-          border: "1px solid var(--theme-ink-muted)",
-          fontSize: "0.8rem",
+          borderRadius: "12px",
+          border: "1px solid color-mix(in srgb, var(--theme-ink-muted) 60%, transparent)",
         }}
       >
-        <span style={{ opacity: 0.7 }}>{t("createJoin.pictureRevealSettingsHint")}</span>
-        <div role="radiogroup" style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-            <input
-              type="radio"
-              name="test-picture-reveal-mode"
-              checked={pictureRevealMode === "timer"}
-              onChange={() => setPictureRevealMode("timer")}
-            />
-            {t("pictureRevealSettings.modeTimer")}
-          </label>
-          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-            <input
-              type="radio"
-              name="test-picture-reveal-mode"
-              checked={pictureRevealMode === "moderator"}
-              onChange={() => setPictureRevealMode("moderator")}
-            />
-            {t("pictureRevealSettings.modeModerator")}
-          </label>
-        </div>
-        <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-          <label style={{ display: "grid", gap: "0.25rem" }}>
-            <span>{t("pictureRevealSettings.duration")}</span>
-            <input
-              type="number"
-              min={1}
-              value={pictureRevealDurationSeconds}
-              disabled={pictureRevealMode !== "timer"}
-              onChange={(event) => setPictureRevealDurationSeconds(Number(event.target.value))}
-              style={{ width: "5rem" }}
-            />
-          </label>
-          <label style={{ display: "grid", gap: "0.25rem" }}>
-            <span>{t("pictureRevealSettings.step")}</span>
-            <input
-              type="number"
-              min={1}
-              max={MAX_PERCENT}
-              value={pictureRevealStepPercent}
-              disabled={pictureRevealMode !== "moderator"}
-              onChange={(event) => setPictureRevealStepPercent(Number(event.target.value))}
-              style={{ width: "5rem" }}
-            />
-          </label>
-        </div>
+        <span style={{ fontSize: "0.75rem", color: "var(--theme-ink-muted)" }}>
+          {t("createJoin.pictureRevealSettingsHint")}
+        </span>
+        <PictureRevealFields
+          revealMode={pictureRevealMode}
+          onRevealModeChange={setPictureRevealMode}
+          durationSeconds={pictureRevealDurationSeconds}
+          onDurationSecondsChange={setPictureRevealDurationSeconds}
+          stepPercent={pictureRevealStepPercent}
+          onStepPercentChange={setPictureRevealStepPercent}
+        />
       </div>
 
       {isSubmitting && (

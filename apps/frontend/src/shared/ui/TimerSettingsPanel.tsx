@@ -4,6 +4,9 @@ import { useGameSessionStore } from "../stores/game-session-store.js";
 import { useRealtimeSocket } from "../realtime/realtime-socket-context.js";
 import { updateTimerSettings } from "../realtime/realtime-client.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
+import { ToggleSwitch } from "./ToggleSwitch.js";
+import { DurationStepper } from "./DurationStepper.js";
+import { SegmentedControl } from "./SegmentedControl.js";
 
 const MS_PER_SECOND = 1000;
 const DEFAULT_SCOPE: UpdateTimerSettingsScope = "allQuestions";
@@ -64,80 +67,52 @@ export function TimerSettingsPanel(): JSX.Element {
 
   return (
     <div
-      className="text-mono"
       style={{
         display: "grid",
-        gap: "0.6rem",
+        gap: "0.9rem",
         padding: "1rem",
-        borderRadius: "8px",
-        border: "1px solid var(--theme-ink-muted)",
-        fontSize: "0.8rem",
+        borderRadius: "12px",
+        border: "1px solid color-mix(in srgb, var(--theme-ink-muted) 60%, transparent)",
       }}
     >
-      <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-        <input
-          type="checkbox"
-          checked={abcdOpensAutomatically}
-          onChange={(event) => setAbcdOpensAutomatically(event.target.checked)}
-        />
-        {t("timerSettings.autoOpenAbcd")}
-      </label>
+      <ToggleSwitch
+        checked={abcdOpensAutomatically}
+        onChange={setAbcdOpensAutomatically}
+        label={t("timerSettings.autoOpenAbcd")}
+        hint={t("timerSettings.autoOpenAbcdHint")}
+      />
+      <ToggleSwitch
+        checked={abcdClosesAutomatically}
+        onChange={setAbcdClosesAutomatically}
+        label={t("timerSettings.autoCloseAbcd")}
+        hint={t("timerSettings.autoCloseAbcdHint")}
+      />
 
-      <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-        <input
-          type="checkbox"
-          checked={abcdClosesAutomatically}
-          onChange={(event) => setAbcdClosesAutomatically(event.target.checked)}
+      <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+        <DurationStepper
+          label={t("timerSettings.buzzInTimeout")}
+          value={buzzInTimeoutSeconds}
+          onChange={setBuzzInTimeoutSeconds}
+          disabled={!abcdOpensAutomatically}
         />
-        {t("timerSettings.autoCloseAbcd")}
-      </label>
-
-      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-        <label style={{ display: "grid", gap: "0.25rem" }}>
-          <span>{t("timerSettings.buzzInTimeout")}</span>
-          <input
-            type="number"
-            min={1}
-            value={buzzInTimeoutSeconds}
-            disabled={!abcdOpensAutomatically}
-            onChange={(event) => setBuzzInTimeoutSeconds(Number(event.target.value))}
-            style={{ width: "5rem" }}
-          />
-        </label>
-        <label style={{ display: "grid", gap: "0.25rem" }}>
-          <span>{t("timerSettings.abcdTimeout")}</span>
-          <input
-            type="number"
-            min={1}
-            value={abcdTimeoutSeconds}
-            disabled={!abcdClosesAutomatically}
-            onChange={(event) => setAbcdTimeoutSeconds(Number(event.target.value))}
-            style={{ width: "5rem" }}
-          />
-        </label>
+        <DurationStepper
+          label={t("timerSettings.abcdTimeout")}
+          value={abcdTimeoutSeconds}
+          onChange={setAbcdTimeoutSeconds}
+          disabled={!abcdClosesAutomatically}
+        />
       </div>
 
       {isGameActive && (
-        <div role="radiogroup" style={{ display: "flex", gap: "1rem" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-            <input
-              type="radio"
-              name="timer-settings-scope"
-              checked={scope === "currentQuestion"}
-              onChange={() => setScope("currentQuestion")}
-            />
-            {t("timerSettings.scopeCurrentQuestion")}
-          </label>
-          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-            <input
-              type="radio"
-              name="timer-settings-scope"
-              checked={scope === "allQuestions"}
-              onChange={() => setScope("allQuestions")}
-            />
-            {t("timerSettings.scopeAllQuestions")}
-          </label>
-        </div>
+        <SegmentedControl
+          label={t("timerSettings.scopeLabel")}
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: "currentQuestion", label: t("timerSettings.scopeCurrentQuestion") },
+            { value: "allQuestions", label: t("timerSettings.scopeAllQuestions") },
+          ]}
+        />
       )}
 
       <button
@@ -146,11 +121,14 @@ export function TimerSettingsPanel(): JSX.Element {
         disabled={isSaving || socket === null}
         style={{
           justifySelf: "start",
-          padding: "0.4rem 0.9rem",
-          borderRadius: "6px",
+          padding: "0.55rem 1.1rem",
+          borderRadius: "10px",
           border: "1px solid var(--theme-accent)",
           background: "transparent",
-          color: "var(--theme-ink)",
+          color: "var(--theme-accent)",
+          font: "inherit",
+          fontSize: "0.85rem",
+          fontWeight: 600,
           cursor: "pointer",
         }}
       >

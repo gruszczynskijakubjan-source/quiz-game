@@ -4,6 +4,7 @@ import { useGameSessionStore } from "../stores/game-session-store.js";
 import { useRealtimeSocket } from "../realtime/realtime-socket-context.js";
 import { updatePictureModeConfig } from "../realtime/realtime-client.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
+import { PictureRevealFields } from "./PictureRevealFields.js";
 
 const MS_PER_SECOND = 1000;
 
@@ -60,62 +61,22 @@ export function PictureRevealSettingsPanel(): JSX.Element | null {
 
   return (
     <div
-      className="text-mono"
       style={{
         display: "grid",
-        gap: "0.6rem",
+        gap: "0.9rem",
         padding: "1rem",
-        borderRadius: "8px",
-        border: "1px solid var(--theme-ink-muted)",
-        fontSize: "0.8rem",
+        borderRadius: "12px",
+        border: "1px solid color-mix(in srgb, var(--theme-ink-muted) 60%, transparent)",
       }}
     >
-      <div role="radiogroup" style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-        <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-          <input
-            type="radio"
-            name="picture-reveal-mode"
-            checked={revealMode === "timer"}
-            onChange={() => setRevealMode("timer")}
-          />
-          {t("pictureRevealSettings.modeTimer")}
-        </label>
-        <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-          <input
-            type="radio"
-            name="picture-reveal-mode"
-            checked={revealMode === "moderator"}
-            onChange={() => setRevealMode("moderator")}
-          />
-          {t("pictureRevealSettings.modeModerator")}
-        </label>
-      </div>
-
-      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-        <label style={{ display: "grid", gap: "0.25rem" }}>
-          <span>{t("pictureRevealSettings.duration")}</span>
-          <input
-            type="number"
-            min={1}
-            value={revealDurationSeconds}
-            disabled={revealMode !== "timer"}
-            onChange={(event) => setRevealDurationSeconds(Number(event.target.value))}
-            style={{ width: "5rem" }}
-          />
-        </label>
-        <label style={{ display: "grid", gap: "0.25rem" }}>
-          <span>{t("pictureRevealSettings.step")}</span>
-          <input
-            type="number"
-            min={1}
-            max={100}
-            value={revealStepPercent}
-            disabled={revealMode !== "moderator"}
-            onChange={(event) => setRevealStepPercent(Number(event.target.value))}
-            style={{ width: "5rem" }}
-          />
-        </label>
-      </div>
+      <PictureRevealFields
+        revealMode={revealMode}
+        onRevealModeChange={setRevealMode}
+        durationSeconds={revealDurationSeconds}
+        onDurationSecondsChange={setRevealDurationSeconds}
+        stepPercent={revealStepPercent}
+        onStepPercentChange={setRevealStepPercent}
+      />
 
       <button
         type="button"
@@ -123,11 +84,14 @@ export function PictureRevealSettingsPanel(): JSX.Element | null {
         disabled={isSaving || socket === null}
         style={{
           justifySelf: "start",
-          padding: "0.4rem 0.9rem",
-          borderRadius: "6px",
+          padding: "0.55rem 1.1rem",
+          borderRadius: "10px",
           border: "1px solid var(--theme-accent)",
           background: "transparent",
-          color: "var(--theme-ink)",
+          color: "var(--theme-accent)",
+          font: "inherit",
+          fontSize: "0.85rem",
+          fontWeight: 600,
           cursor: "pointer",
         }}
       >

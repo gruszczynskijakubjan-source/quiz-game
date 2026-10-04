@@ -35,3 +35,75 @@ body {
 .text-mono {
   font-family: var(--theme-font-mono);
 }
+
+/*
+  Text fields and selects. The browser's own controls carry the
+  operating system's look into a themed screen; these share one rounded,
+  softly filled style, and light up in the accent colour on focus so it
+  is always clear where typing will go.
+*/
+.ui-field {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--theme-ink-muted) 70%, transparent);
+  background: color-mix(in srgb, var(--theme-ink) 4%, transparent);
+  color: var(--theme-ink);
+  font: inherit;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background 150ms ease;
+}
+
+.ui-field::placeholder {
+  color: color-mix(in srgb, var(--theme-ink-muted) 80%, transparent);
+}
+
+.ui-field:hover:not(:disabled) {
+  border-color: var(--theme-ink-muted);
+}
+
+.ui-field:focus-visible {
+  outline: none;
+  border-color: var(--theme-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent) 25%, transparent);
+  background: color-mix(in srgb, var(--theme-accent) 5%, transparent);
+}
+
+.ui-field:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Selects lose the native arrow for one drawn in the theme's ink. */
+select.ui-field {
+  appearance: none;
+  padding-right: 2.2rem;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--theme-ink-muted) 50%),
+    linear-gradient(135deg, var(--theme-ink-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.1rem) 50%,
+    calc(100% - 0.75rem) 50%;
+  background-size: 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+}
+
+select.ui-field option {
+  background: var(--theme-surface);
+  color: var(--theme-ink);
+}
+
+.ui-field--compact {
+  padding: 0.4rem 2rem 0.4rem 0.65rem;
+  font-size: 0.8rem;
+  width: auto;
+}
+
+/* Keyboard focus ring for the custom button-based controls. */
+.ui-focusable:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 2px;
+}

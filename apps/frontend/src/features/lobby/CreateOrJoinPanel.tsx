@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { classicQuizModeConfigSchema, type Quiz, type Theme } from "@quiz-game/contracts";
 import {
@@ -11,6 +11,8 @@ import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 import { ToggleSwitch } from "../../shared/ui/ToggleSwitch.js";
+import { FileDropZone } from "../../shared/ui/FileDropZone.js";
+import { DurationStepper } from "../../shared/ui/DurationStepper.js";
 import { importQuizFile } from "./import-quiz-file.js";
 import { Dialog } from "../../shared/ui/Dialog.js";
 import { QuizLibraryList } from "../quiz-library/QuizLibraryList.js";
@@ -37,6 +39,7 @@ export function CreateOrJoinPanel(): JSX.Element {
   const [uploadedTheme, setUploadedTheme] = useState<Theme | null>(null);
   const [selectedLibraryId, setSelectedLibraryId] = useState<string | null>(null);
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [abcdOpensAutomatically, setAbcdOpensAutomatically] = useState(
     DEFAULT_MODE_CONFIG.abcdOpensAutomatically,
   );
@@ -76,6 +79,7 @@ export function CreateOrJoinPanel(): JSX.Element {
     setUploadedQuiz(result.quiz);
     setUploadedTheme(result.theme);
     setSelectedLibraryId(null);
+    setUploadedFileName(file.name);
   }
 
   function handleLibrarySelected(entry: LibraryEntry): void {
@@ -83,6 +87,7 @@ export function CreateOrJoinPanel(): JSX.Element {
     setUploadedQuiz(entry.createQuiz());
     setUploadedTheme(entry.theme);
     setSelectedLibraryId(entry.id);
+    setUploadedFileName(null);
     setIsLibraryOpen(false);
   }
 
@@ -179,8 +184,8 @@ export function CreateOrJoinPanel(): JSX.Element {
             onChange={(event) => setJoinCode(event.target.value)}
             placeholder="7F2K"
             maxLength={JOIN_CODE_MAX_LENGTH}
+            className="ui-field"
             style={{
-              ...inputStyle,
               textTransform: "uppercase",
               letterSpacing: "0.15em",
               fontFamily: "var(--theme-font-mono)",
@@ -194,7 +199,7 @@ export function CreateOrJoinPanel(): JSX.Element {
           value={displayName}
           onChange={(event) => setDisplayName(event.target.value)}
           placeholder={t("createJoin.namePlaceholder")}
-          style={inputStyle}
+          className="ui-field"
         />
       </Field>
 
@@ -223,69 +228,42 @@ export function CreateOrJoinPanel(): JSX.Element {
       )}
 
       {mode === "create" && (
-        <Field label={t("createJoin.quizFile")}>
-          <input
-            type="file"
+        <div style={{ display: "grid", gap: "0.4rem" }}>
+          <FileDropZone
             accept="application/json,.json"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-
-              if (file !== undefined) {
-                void handleQuizFileSelected(file);
-              }
-            }}
-            style={inputStyle}
+            title={t("createJoin.quizFileDropTitle")}
+            hint={t("createJoin.quizFileDropHint")}
+            fileName={uploadedFileName}
+            onFile={(file) => void handleQuizFileSelected(file)}
           />
           {uploadedQuiz !== null && (
-            <span className="text-mono" style={{ fontSize: "0.7rem", opacity: 0.8 }}>
+            <span style={{ fontSize: "0.8rem", color: "var(--theme-accent)" }}>
               {t("createJoin.quizFileLoaded", { title: uploadedQuiz.title })}
             </span>
           )}
-        </Field>
+        </div>
       )}
 
       {mode === "create" && (
-        <div
-          className="text-mono"
-          style={{
-            display: "grid",
-            gap: "0.6rem",
-            padding: "1rem",
-            borderRadius: "8px",
-            border: "1px solid var(--theme-ink-muted)",
-            fontSize: "0.8rem",
-          }}
-        >
-          <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <input
-              type="checkbox"
-              checked={abcdOpensAutomatically}
-              onChange={(event) => setAbcdOpensAutomatically(event.target.checked)}
+        <div style={{ display: "grid", gap: "0.8rem" }}>
+          <ToggleSwitch
+            checked={abcdOpensAutomatically}
+            onChange={setAbcdOpensAutomatically}
+            label={t("timerSettings.autoOpenAbcd")}
+            hint={t("timerSettings.autoOpenAbcdHint")}
+          />
+          <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+            <DurationStepper
+              label={t("timerSettings.buzzInTimeout")}
+              value={buzzInTimeoutSeconds}
+              onChange={setBuzzInTimeoutSeconds}
+              disabled={!abcdOpensAutomatically}
             />
-            {t("timerSettings.autoOpenAbcd")}
-          </label>
-          <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-            <label style={{ display: "grid", gap: "0.25rem" }}>
-              <span>{t("timerSettings.buzzInTimeout")}</span>
-              <input
-                type="number"
-                min={1}
-                value={buzzInTimeoutSeconds}
-                disabled={!abcdOpensAutomatically}
-                onChange={(event) => setBuzzInTimeoutSeconds(Number(event.target.value))}
-                style={{ width: "5rem" }}
-              />
-            </label>
-            <label style={{ display: "grid", gap: "0.25rem" }}>
-              <span>{t("timerSettings.abcdTimeout")}</span>
-              <input
-                type="number"
-                min={1}
-                value={abcdTimeoutSeconds}
-                onChange={(event) => setAbcdTimeoutSeconds(Number(event.target.value))}
-                style={{ width: "5rem" }}
-              />
-            </label>
+            <DurationStepper
+              label={t("timerSettings.abcdTimeout")}
+              value={abcdTimeoutSeconds}
+              onChange={setAbcdTimeoutSeconds}
+            />
           </div>
         </div>
       )}
@@ -345,11 +323,3 @@ function Field({
     </label>
   );
 }
-
-const inputStyle: CSSProperties = {
-  padding: "0.6rem 0.8rem",
-  borderRadius: "8px",
-  border: "1px solid var(--theme-ink-muted)",
-  background: "transparent",
-  color: "var(--theme-ink)",
-};
