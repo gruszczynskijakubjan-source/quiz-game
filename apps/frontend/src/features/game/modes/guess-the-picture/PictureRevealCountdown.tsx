@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
 import { RemainingTimeIndicator } from "../../../../shared/ui/RemainingTimeIndicator.js";
+import { useRevealPercent } from "./use-reveal-percent.js";
 
-const TICK_INTERVAL_MS = 250;
+const MAX_PERCENT = 100;
 const MILLISECONDS_PER_SECOND = 1000;
 
 /**
@@ -16,32 +16,20 @@ const MILLISECONDS_PER_SECOND = 1000;
  */
 export function PictureRevealCountdown(): JSX.Element | null {
   const pictureQuestion = useGameSessionStore((state) => state.pictureQuestion);
-  const [nowEpochMs, setNowEpochMs] = useState(() => Date.now());
+  // The time left is read off the reveal itself, so it stops with the
+  // reveal while someone answers and agrees with the picture on screen.
+  const revealPercent = useRevealPercent();
 
-  const isTimerMode = pictureQuestion?.revealMode === "timer";
-  const revealStartEpochMs = pictureQuestion?.revealStartEpochMs;
-
-  useEffect(() => {
-    if (!isTimerMode) {
-      return;
-    }
-
-    const intervalId = setInterval(() => setNowEpochMs(Date.now()), TICK_INTERVAL_MS);
-    return () => clearInterval(intervalId);
-  }, [isTimerMode, pictureQuestion?.questionId]);
-
-  if (pictureQuestion === null || !isTimerMode || revealStartEpochMs === undefined) {
+  if (pictureQuestion === null || pictureQuestion.revealMode !== "timer") {
     return null;
   }
 
-  const deadlineEpochMs = revealStartEpochMs + pictureQuestion.revealDurationMs;
-  const remainingMs = Math.max(0, deadlineEpochMs - nowEpochMs);
-  const remainingSeconds = Math.ceil(remainingMs / MILLISECONDS_PER_SECOND);
-  const remainingFraction = Math.min(1, remainingMs / pictureQuestion.revealDurationMs);
+  const remainingFraction = Math.max(0, (MAX_PERCENT - revealPercent) / MAX_PERCENT);
+  const remainingMs = remainingFraction * pictureQuestion.revealDurationMs;
 
   return (
     <RemainingTimeIndicator
-      remainingSeconds={remainingSeconds}
+      remainingSeconds={Math.ceil(remainingMs / MILLISECONDS_PER_SECOND)}
       remainingFraction={remainingFraction}
     />
   );

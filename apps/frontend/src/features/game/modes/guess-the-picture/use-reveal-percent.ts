@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
+import { serverNow } from "../../../../shared/time/server-clock.js";
 
 const TICK_INTERVAL_MS = 250;
 const MAX_PERCENT = 100;
@@ -35,9 +36,16 @@ export function useRevealPercent(): number {
     return moderatorRevealPercent;
   }
 
-  const startEpochMs = pictureQuestion.revealStartEpochMs ?? Date.now();
-  const elapsedMs = Date.now() - startEpochMs;
-  const percent = (elapsedMs / pictureQuestion.revealDurationMs) * MAX_PERCENT;
+  // In "timer" mode the reveal is the stored base plus however far the
+  // server's clock has run since the anchor. No anchor means the timer is
+  // paused for an answer, and the picture holds at the base. Reading the
+  // server's clock rather than this device's is what keeps every screen
+  // showing the same amount of the picture.
+  const anchorEpochMs = pictureQuestion.revealStartEpochMs;
+  const elapsedPercent =
+    anchorEpochMs === undefined
+      ? 0
+      : ((serverNow() - anchorEpochMs) / pictureQuestion.revealDurationMs) * MAX_PERCENT;
 
-  return Math.min(MAX_PERCENT, Math.max(MIN_PERCENT, percent));
+  return Math.min(MAX_PERCENT, Math.max(MIN_PERCENT, moderatorRevealPercent + elapsedPercent));
 }

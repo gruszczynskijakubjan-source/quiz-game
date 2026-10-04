@@ -299,6 +299,129 @@ describe("SessionGateway (integration)", () => {
     expect(observerBuzz.ok).toBe(false);
   });
 
+  it("takes a rejected player out of the question and reopens the buzzer once nobody is left", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const firstSocket = connectClient();
+    const first = await emitWithAck<JoinSessionResult>(firstSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!first.ok) throw new Error("joinSession failed");
+
+    const secondSocket = connectClient();
+    const second = await emitWithAck<JoinSessionResult>(secondSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Ola",
+    });
+    if (!second.ok) throw new Error("joinSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+    await emitWithAck(firstSocket, "buzz");
+    await emitWithAck(secondSocket, "buzz");
+
+    // Rejecting the first leaves the second up next, still in resolution.
+    const queueAfterFirst = waitForEvent(hostSocket, "buzzerQueueUpdated");
+    await emitWithAck(hostSocket, "moderator.resolveBuzz", {
+      playerId: first.playerId,
+      outcome: "incorrect",
+    });
+    const afterFirst = (await queueAfterFirst) as {
+      entries: ReadonlyArray<{ playerId: string }>;
+      rejectedPlayerIds: ReadonlyArray<string>;
+    };
+    expect(afterFirst.entries.map((entry) => entry.playerId)).toEqual([second.playerId]);
+    expect(afterFirst.rejectedPlayerIds).toEqual([first.playerId]);
+
+    // Rejecting the last one opens the buzzer again rather than leaving the
+    // question stuck in resolution.
+    const reopened = new Promise<{ phase: string }>((resolve) => {
+      hostSocket.on("questionStateChanged", (event: { phase: string }) => {
+        if (event.phase === "buzzInPhase") resolve(event);
+      });
+    });
+    await emitWithAck(hostSocket, "moderator.resolveBuzz", {
+      playerId: second.playerId,
+      outcome: "incorrect",
+    });
+    expect((await reopened).phase).toBe("buzzInPhase");
+
+    // A rejected player is out for the rest of the question.
+    const secondTry = await emitWithAck(firstSocket, "buzz");
+    expect(secondTry.ok).toBe(false);
+  });
+
+  it("pauses a timed picture reveal while someone answers and resumes it after a rejection", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createPictureQuiz("timer"),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+
+    const paused = waitForEvent(hostSocket, "pictureRevealChanged");
+    await emitWithAck(playerSocket, "buzz");
+    expect(await paused).toMatchObject({ revealStartEpochMs: null });
+
+    const resumed = waitForEvent(hostSocket, "pictureRevealChanged");
+    await emitWithAck(hostSocket, "moderator.resolveBuzz", {
+      playerId: joined.playerId,
+      outcome: "incorrect",
+    });
+    const resumedEvent = (await resumed) as { revealStartEpochMs: number | null };
+    expect(typeof resumedEvent.revealStartEpochMs).toBe("number");
+  });
+
+  it("sends the answer to the moderator only, and lets anyone peek at a session's theme", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createPictureQuiz("moderator"),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const peekSocket = connectClient();
+    const peeked = await emitWithAck<{ theme: { id: string }; opensWithFamiliada: boolean }>(
+      peekSocket,
+      "peekSession",
+      { sessionCode: created.sessionCode.toLowerCase() },
+    );
+    expect(peeked).toMatchObject({ ok: true, opensWithFamiliada: false });
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    let playerSawAnswer = false;
+    playerSocket.on("moderatorAnswerRevealed", () => {
+      playerSawAnswer = true;
+    });
+
+    const answer = waitForEvent(hostSocket, "moderatorAnswerRevealed");
+    await emitWithAck(hostSocket, "startGame");
+    expect(await answer).toMatchObject({ answerText: "A lighthouse" });
+
+    // Give the player's socket a moment to have received it, if it were sent.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(playerSawAnswer).toBe(false);
+  });
+
   it("runs the full buzz -> resolveBuzz -> score loop end to end", async () => {
     const hostSocket = connectClient();
     const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {

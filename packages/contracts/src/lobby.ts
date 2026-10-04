@@ -113,6 +113,24 @@ export interface JoinSessionResult {
   readonly playerId: string;
   readonly lobby: LobbyState;
   readonly theme: Theme;
+  /** Whether the session's quiz opens with Familiada, whose set replaces the theme while it runs. */
+  readonly opensWithFamiliada: boolean;
+}
+
+/**
+ * A look at a session before joining it: just what the join form needs
+ * to dress itself the way the room will look, so someone arriving from
+ * the QR code sees the game's theme while typing their name rather than
+ * the default one.
+ */
+export const peekSessionPayloadSchema = z.object({
+  sessionCode: z.string().trim().min(1),
+});
+export type PeekSessionPayload = z.infer<typeof peekSessionPayloadSchema>;
+
+export interface PeekSessionResult {
+  readonly theme: Theme;
+  readonly opensWithFamiliada: boolean;
 }
 
 // Server -> room broadcasts

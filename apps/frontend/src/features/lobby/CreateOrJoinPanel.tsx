@@ -5,6 +5,7 @@ import { classicQuizModeConfigSchema, type Quiz, type Theme } from "@quiz-game/c
 import {
   createSession,
   joinSession,
+  peekSession,
   rejoinSession,
   updateTimerSettings,
 } from "../../shared/realtime/realtime-client.js";
@@ -64,7 +65,39 @@ export function CreateOrJoinPanel(): JSX.Element {
   const setCustomQuiz = useGameSessionStore((state) => state.setCustomQuiz);
   const setModeratorSecret = useGameSessionStore((state) => state.setModeratorSecret);
   const hydrateFromRejoin = useGameSessionStore((state) => state.hydrateFromRejoin);
+  const setSessionOpensWithFamiliada = useGameSessionStore(
+    (state) => state.setSessionOpensWithFamiliada,
+  );
   const { t } = useTranslation();
+
+  /*
+   * Dress the join form in the session's theme as soon as its code is
+   * known, from the QR link or typed in, so a player arriving at the game
+   * sees the room it will look like rather than the default theme. A
+   * code that does not match a session simply changes nothing.
+   */
+  useEffect(() => {
+    const code = joinCode.trim().toUpperCase();
+
+    if (mode !== "join" || code.length !== JOIN_CODE_MAX_LENGTH || socket === null) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    void peekSession(socket, { sessionCode: code }).then((result) => {
+      if (cancelled || !result.ok) {
+        return;
+      }
+
+      setSessionOpensWithFamiliada(result.opensWithFamiliada);
+      setActiveTheme(result.opensWithFamiliada ? familiadaStageTheme : result.theme);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, joinCode, socket, setActiveTheme, setSessionOpensWithFamiliada]);
 
   useEffect(() => {
     const codeFromLink = consumeJoinCodeFromUrl();
@@ -218,6 +251,7 @@ export function CreateOrJoinPanel(): JSX.Element {
     });
     applyLobbyState(result.lobby);
     setActiveTheme(result.theme);
+    setSessionOpensWithFamiliada(result.opensWithFamiliada);
   }
 
   return (

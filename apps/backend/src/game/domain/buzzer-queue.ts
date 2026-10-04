@@ -12,8 +12,6 @@ type BuzzerRegistrationResult =
   | { readonly outcome: "accepted"; readonly arrivalRank: number }
   | { readonly outcome: "alreadyRegistered" };
 
-const FIRST_ARRIVAL_RANK = 1;
-
 /**
  * Domain model behind docs/c4/03-components-game-engine.md's Buzzer Queue.
  * Tracks the arrival order of player buzz-ins for a single question.
@@ -21,6 +19,7 @@ const FIRST_ARRIVAL_RANK = 1;
 export class BuzzerQueue {
   private readonly registeredPlayerIds = new Set<PlayerId>();
   private readonly entriesInArrivalOrder: BuzzerEntry[] = [];
+  private readonly rejectedIds = new Set<PlayerId>();
 
   public register(
     playerId: PlayerId,
@@ -32,10 +31,38 @@ export class BuzzerQueue {
     }
 
     this.registeredPlayerIds.add(playerId);
-    const arrivalRank = this.entriesInArrivalOrder.length + FIRST_ARRIVAL_RANK;
+    // Ranks keep counting past rejected players, so "#3" still means the
+    // third to buzz even after the first two were turned away.
+    // registeredPlayerIds already includes this player and everyone who
+    // buzzed before, rejected or not.
+    const arrivalRank = this.registeredPlayerIds.size;
     this.entriesInArrivalOrder.push({ playerId, playerDisplayName, receivedAt, arrivalRank });
 
     return { outcome: "accepted", arrivalRank };
+  }
+
+  /**
+   * Takes a player out of the queue after the moderator rejects their
+   * answer. They stay registered, so register() keeps refusing them for
+   * the rest of this question — a wrong answer costs that player the
+   * question, not just their place in line.
+   */
+  public reject(playerId: PlayerId): void {
+    const index = this.entriesInArrivalOrder.findIndex((entry) => entry.playerId === playerId);
+
+    if (index !== -1) {
+      this.entriesInArrivalOrder.splice(index, 1);
+    }
+
+    this.rejectedIds.add(playerId);
+  }
+
+  public get rejectedPlayerIds(): ReadonlyArray<PlayerId> {
+    return [...this.rejectedIds];
+  }
+
+  public get isEmpty(): boolean {
+    return this.entriesInArrivalOrder.length === 0;
   }
 
   public get firstToArrive(): BuzzerEntry | undefined {

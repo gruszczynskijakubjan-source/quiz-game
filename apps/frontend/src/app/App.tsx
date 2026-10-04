@@ -59,7 +59,8 @@ function AppShell(): JSX.Element {
   const quizOpensWithFamiliada = useGameSessionStore(
     (state) =>
       state.sessionStatus === "lobby" &&
-      state.customQuiz?.rounds[0]?.gameModeId === FAMILIADA_GAME_MODE_ID,
+      (state.customQuiz?.rounds[0]?.gameModeId === FAMILIADA_GAME_MODE_ID ||
+        state.sessionOpensWithFamiliada),
   );
   /**
    * Familiada takes the page over. Its board is an imitation of a

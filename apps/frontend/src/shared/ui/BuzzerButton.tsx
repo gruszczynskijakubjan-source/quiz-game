@@ -39,12 +39,29 @@ export function BuzzerButton({
 }): JSX.Element {
   const { isActive, trigger } = usePressFlourish();
   const isObserver = useGameSessionStore((state) => state.localIdentity?.role) === "observer";
+  // A player whose answer was rejected is out of this question; the server
+  // refuses their buzz, so they are told so rather than shown a dead button.
+  const isRejected = useGameSessionStore((state) => {
+    const playerId = state.localIdentity?.playerId;
+    return playerId !== undefined && state.rejectedPlayerIds.includes(playerId);
+  });
   const { t } = useTranslation();
 
   if (isObserver) {
     return (
       <p className="text-muted" style={{ margin: 0, textAlign: "center", fontSize: "0.9rem" }}>
         {t("playerView.observing")}
+      </p>
+    );
+  }
+
+  if (isRejected) {
+    return (
+      <p
+        className="text-muted"
+        style={{ margin: 0, textAlign: "center", fontSize: "0.95rem", maxWidth: "18rem" }}
+      >
+        {t("playerView.rejected")}
       </p>
     );
   }

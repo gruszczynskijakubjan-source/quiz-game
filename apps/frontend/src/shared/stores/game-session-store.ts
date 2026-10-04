@@ -32,6 +32,7 @@ import {
   saveSessionIdentity,
   type StoredSessionIdentity,
 } from "./session-persistence.js";
+import { syncServerClock } from "../time/server-clock.js";
 
 /**
  * The Game Session Store from docs/18-frontend-component-architecture.md §1.
@@ -153,6 +154,12 @@ interface GameSessionState {
   readonly familiadaAnswerKey: ReadonlyArray<FamiliadaBoardSlot> | null;
   /** The moderator's code for getting back into the session from any browser — null for everyone else. */
   readonly moderatorSecret: string | null;
+  /** Players whose answer was rejected on the question in progress; they may not buzz again until the next one. */
+  readonly rejectedPlayerIds: ReadonlyArray<string>;
+  /** The answer to the question on screen — only ever set for the moderator. */
+  readonly moderatorAnswer: { readonly questionId: string; readonly text: string } | null;
+  /** Whether the session's quiz opens with Familiada, for a player who has no copy of the quiz to tell. */
+  readonly sessionOpensWithFamiliada: boolean;
   /** Set by TestModeScreen right after creating a session — lets WaitingRoom's moderator controls skip the "wait for a second player" gate so every feature is clickable solo. */
   readonly isTestSession: boolean;
 
@@ -170,7 +177,10 @@ interface GameSessionState {
   setTimerSettings: (settings: TimerSettingsChangedEvent) => void;
   setActiveTheme: (theme: Theme) => void;
   setPictureQuestionPresented: (event: PictureQuestionPresentedEvent) => void;
-  setPictureRevealPercent: (percent: number) => void;
+  setPictureRevealPercent: (percent: number, revealStartEpochMs?: number | null) => void;
+  setRejectedPlayerIds: (playerIds: ReadonlyArray<string>) => void;
+  setModeratorAnswer: (questionId: string, text: string) => void;
+  setSessionOpensWithFamiliada: (opensWithFamiliada: boolean) => void;
   setPictureModeConfig: (event: PictureModeConfigChangedEvent) => void;
   setPictureFullscreen: (enabled: boolean) => void;
   setCustomQuiz: (quiz: Quiz | null) => void;
@@ -210,6 +220,9 @@ const INITIAL_STATE = {
   familiadaQuestion: null,
   familiadaAnswerKey: null,
   moderatorSecret: null,
+  rejectedPlayerIds: [],
+  moderatorAnswer: null,
+  sessionOpensWithFamiliada: false,
   isTestSession: false,
 } as const;
 
@@ -245,6 +258,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   setQuestionPresented: (event): void => {
     set({
+      rejectedPlayerIds: [],
       currentQuestion: {
         roundId: event.roundId,
         questionId: event.questionId,
@@ -319,6 +333,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   setPictureQuestionPresented: (event): void => {
     set({
+      rejectedPlayerIds: [],
       pictureQuestion: {
         roundId: event.roundId,
         questionId: event.questionId,
@@ -342,8 +357,36 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     });
   },
 
-  setPictureRevealPercent: (percent): void => {
-    set({ pictureRevealPercent: percent });
+  setPictureRevealPercent: (percent, revealStartEpochMs): void => {
+    set((state) => {
+      // undefined: "moderator" mode, where there is no clock to anchor.
+      if (revealStartEpochMs === undefined || state.pictureQuestion === null) {
+        return { pictureRevealPercent: percent };
+      }
+
+      const nextPictureQuestion = { ...state.pictureQuestion };
+
+      // null: the timer is paused while someone answers.
+      if (revealStartEpochMs === null) {
+        delete nextPictureQuestion.revealStartEpochMs;
+      } else {
+        nextPictureQuestion.revealStartEpochMs = revealStartEpochMs;
+      }
+
+      return { pictureRevealPercent: percent, pictureQuestion: nextPictureQuestion };
+    });
+  },
+
+  setRejectedPlayerIds: (playerIds): void => {
+    set({ rejectedPlayerIds: playerIds });
+  },
+
+  setModeratorAnswer: (questionId, text): void => {
+    set({ moderatorAnswer: { questionId, text } });
+  },
+
+  setSessionOpensWithFamiliada: (opensWithFamiliada): void => {
+    set({ sessionOpensWithFamiliada: opensWithFamiliada });
   },
 
   setPictureModeConfig: (event): void => {
@@ -389,6 +432,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   setFamiliadaQuestionPresented: (event): void => {
     set({
+      rejectedPlayerIds: [],
       familiadaQuestion: {
         roundId: event.roundId,
         questionId: event.questionId,
@@ -455,6 +499,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
   },
 
   hydrateFromRejoin: (result): void => {
+    syncServerClock(result.serverNowEpochMs);
     const identity: StoredSessionIdentity = {
       sessionCode: result.lobby.sessionCode,
       playerId: result.playerId,
@@ -561,6 +606,14 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
       totalRounds: result.totalRounds,
       scoreboardBroadcastVisible: result.scoreboardVisible,
       moderatorSecret: result.moderatorSecret,
+      rejectedPlayerIds: result.rejectedPlayerIds,
+      moderatorAnswer: (() => {
+        const questionId =
+          result.currentQuestion?.questionId ?? result.currentPictureQuestion?.questionId;
+        return result.moderatorAnswerText !== null && questionId !== undefined
+          ? { questionId, text: result.moderatorAnswerText }
+          : null;
+      })(),
     });
   },
 }));

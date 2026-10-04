@@ -24,6 +24,7 @@ import {
   familiadaStealPayloadSchema,
   findBuiltInTheme,
   joinSessionPayloadSchema,
+  peekSessionPayloadSchema,
   loadQuizPayloadSchema,
   overrideScorePayloadSchema,
   rejoinSessionPayloadSchema,
@@ -50,6 +51,8 @@ import {
   type GameEvent,
   type JoinSessionPayload,
   type JoinSessionResult,
+  type PeekSessionPayload,
+  type PeekSessionResult,
   type LobbyEvent,
   type OverrideScorePayload,
   type QuestionPhase,
@@ -83,6 +86,7 @@ import {
 } from "./familiada-orchestrator.service.js";
 import { TimeoutSchedulerService } from "./timeout-scheduler.service.js";
 import type { PlayerScore } from "../domain/score-board.js";
+import { QuestionStateMachine } from "../domain/question-state-machine.js";
 
 const BASE_POINT = 1;
 const FIRST_BUZZ_BONUS = 1;
@@ -238,8 +242,28 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         playerId,
         lobby: session.lobby.toLobbyState(session.sessionCode),
         theme: session.theme,
+        opensWithFamiliada: this.opensWithFamiliada(session),
       };
     });
+  }
+
+  /**
+   * The theme a session will be played in, for the join form to wear
+   * before anyone has joined. Reveals nothing beyond what joining would.
+   */
+  @SubscribeMessage("peekSession")
+  public handlePeekSession(@MessageBody() rawPayload: unknown): ActionResult<PeekSessionResult> {
+    return this.runAction(() => {
+      const payload: PeekSessionPayload = peekSessionPayloadSchema.parse(rawPayload);
+      const session = this.sessionRegistry.getByCode(payload.sessionCode.toUpperCase());
+
+      return { theme: session.theme, opensWithFamiliada: this.opensWithFamiliada(session) };
+    });
+  }
+
+  private opensWithFamiliada(session: GameSession): boolean {
+    const round = session.activeRound ?? session.customQuiz?.rounds[session.currentRoundIndex];
+    return round?.gameModeId === FAMILIADA_GAME_MODE_ID;
   }
 
   @SubscribeMessage("rejoinSession")
@@ -308,6 +332,9 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         totalRounds: session.customQuiz?.rounds.length ?? 1,
         scoreboardVisible: session.scoreboardBroadcastVisible,
         moderatorSecret: player.role === "moderator" ? session.moderatorSecret : null,
+        moderatorAnswerText: player.role === "moderator" ? this.moderatorAnswerText(session) : null,
+        rejectedPlayerIds: [...session.buzzerQueue.rejectedPlayerIds],
+        serverNowEpochMs: Date.now(),
       };
     });
   }
@@ -466,7 +493,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       // The buzz-in auto-advance timer exists only to rescue a question
       // nobody responds to — once someone has, the moderator is reviewing
       // them and no automatic clock should skip past that.
-      this.timeoutScheduler.cancel(session.sessionCode);
+      this.pauseQuestionClocks(session);
 
       this.broadcastBuzzerQueue(session);
       return { arrivalRank: result.arrivalRank };
@@ -501,9 +528,11 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         );
         this.broadcastPlayerAndTeamScore(session, payload.playerId, score);
         session.currentQuestion.transitionTo("closed");
+        this.broadcastQuestionState(session);
+        return {};
       }
 
-      this.broadcastQuestionState(session);
+      this.rejectBuzz(session, payload.playerId);
       return {};
     });
   }
@@ -1015,6 +1044,66 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
    * schedules the auto-open-ABCD timer with a deadline clients can render
    * as a countdown.
    */
+  /**
+   * A rejected answer takes that player out of the queue and out of the
+   * question. If others are still waiting, the next one is up and the
+   * moderator stays in resolution; if not, the buzzer opens again for
+   * everyone else, with the countdown and the picture reveal picking up
+   * exactly where they stopped when the rejected player buzzed.
+   *
+   * Previously a rejection only moved the phase on: the player stayed
+   * first in the queue, could not buzz again, and the question was stuck
+   * in resolution with nothing left to resolve.
+   */
+  private rejectBuzz(session: GameSession, playerId: string): void {
+    session.buzzerQueue.reject(playerId);
+    this.broadcastBuzzerQueue(session);
+
+    if (!session.buzzerQueue.isEmpty) {
+      this.broadcastQuestionState(session);
+      return;
+    }
+
+    // The state machine has no step back to buzzInPhase, so the question
+    // gets a fresh one, the same reset beginActiveQuestion performs. The
+    // buzzer queue is kept, which is what keeps rejected players out.
+    session.currentQuestion = new QuestionStateMachine();
+    session.currentQuestion.transitionTo("buzzInPhase");
+    this.resumeQuestionClocks(session);
+  }
+
+  /** Stops the buzz-in countdown and a running picture reveal while someone answers. */
+  private pauseQuestionClocks(session: GameSession): void {
+    this.timeoutScheduler.cancel(session.sessionCode);
+
+    if (session.currentQuestion.phase === "buzzInPhase" && session.phaseDeadlineEpochMs !== null) {
+      session.pausedBuzzInRemainingMs = Math.max(0, session.phaseDeadlineEpochMs - Date.now());
+      this.broadcastQuestionState(session);
+    }
+
+    if (this.isPictureRound(session) && this.pictureOrchestrator.pauseTimerReveal(session)) {
+      this.broadcastPictureRevealChanged(session, session.pictureRevealPercent);
+    }
+  }
+
+  /** Restarts whatever pauseQuestionClocks stopped, from where it stopped. */
+  private resumeQuestionClocks(session: GameSession): void {
+    const remainingMs = session.pausedBuzzInRemainingMs;
+    session.pausedBuzzInRemainingMs = null;
+    const modeConfig = this.classicQuizModeConfigFor(session);
+
+    if (remainingMs !== null && modeConfig?.abcdOpensAutomatically === true) {
+      this.broadcastQuestionState(session, Date.now() + remainingMs);
+      this.scheduleAutoOpenAbcd(session, remainingMs);
+    } else {
+      this.broadcastQuestionState(session);
+    }
+
+    if (this.isPictureRound(session) && this.pictureOrchestrator.resumeTimerReveal(session)) {
+      this.broadcastPictureRevealChanged(session, session.pictureRevealPercent);
+    }
+  }
+
   private presentBuzzInPhase(session: GameSession): void {
     const modeConfig = this.classicQuizModeConfigFor(session);
     const deadline =
@@ -1025,14 +1114,14 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     this.broadcastQuestionState(session, deadline);
 
     if (modeConfig?.abcdOpensAutomatically === true) {
-      this.scheduleAutoOpenAbcd(session, modeConfig);
+      this.scheduleAutoOpenAbcd(session, modeConfig.buzzInTimeoutMs);
     }
   }
 
-  private scheduleAutoOpenAbcd(session: GameSession, modeConfig: ClassicQuizModeConfig): void {
+  private scheduleAutoOpenAbcd(session: GameSession, delayMs: number): void {
     const sessionCode = session.sessionCode;
 
-    this.timeoutScheduler.schedule(sessionCode, modeConfig.buzzInTimeoutMs, () => {
+    this.timeoutScheduler.schedule(sessionCode, delayMs, () => {
       if (!this.sessionRegistry.hasSession(sessionCode)) {
         return;
       }
@@ -1319,6 +1408,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
    */
   private presentPictureQuestion(session: GameSession, view: PresentedPictureQuestionView): void {
     session.pictureRevealStartEpochMs = view.modeConfig.revealMode === "timer" ? Date.now() : null;
+    session.pausedBuzzInRemainingMs = null;
 
     this.broadcastGameEvent(session, {
       type: "pictureQuestionPresented",
@@ -1335,9 +1425,11 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       ...(session.pictureRevealStartEpochMs !== null
         ? { revealStartEpochMs: session.pictureRevealStartEpochMs }
         : {}),
+      serverNowEpochMs: Date.now(),
     });
 
     this.broadcastQuestionState(session);
+    this.revealAnswerToModerator(session);
   }
 
   /**
@@ -1398,6 +1490,10 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       type: "pictureRevealChanged",
       sessionCode: session.sessionCode,
       revealPercent,
+      ...(this.pictureOrchestrator.isTimerMode(session)
+        ? { revealStartEpochMs: session.pictureRevealStartEpochMs }
+        : {}),
+      serverNowEpochMs: Date.now(),
     });
   }
 
@@ -1432,7 +1528,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       }
 
       this.broadcastQuestionState(session, Date.now() + modeConfig.buzzInTimeoutMs);
-      this.scheduleAutoOpenAbcd(session, modeConfig);
+      this.scheduleAutoOpenAbcd(session, modeConfig.buzzInTimeoutMs);
       return;
     }
 
@@ -1530,6 +1626,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         arrivalRank: entry.arrivalRank,
         receivedAtEpochMs: entry.receivedAt,
       })),
+      rejectedPlayerIds: [...session.buzzerQueue.rejectedPlayerIds],
     };
 
     this.broadcastGameEvent(session, event);
@@ -1553,6 +1650,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       questionId: question.id,
       phase: session.currentQuestion.phase,
       ...(phaseDeadlineEpochMs !== undefined ? { phaseDeadlineEpochMs } : {}),
+      serverNowEpochMs: Date.now(),
     });
   }
 
@@ -1572,6 +1670,43 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       buzzInTimeoutMs: view.modeConfig.buzzInTimeoutMs,
       abcdTimeoutMs: view.modeConfig.abcdTimeoutMs,
     });
+    session.pausedBuzzInRemainingMs = null;
+    this.revealAnswerToModerator(session);
+  }
+
+  /**
+   * The answer to the question just presented, to the moderator's own
+   * socket only, through the same private channel the familiada answer
+   * key uses.
+   */
+  private revealAnswerToModerator(session: GameSession): void {
+    const answerText = this.moderatorAnswerText(session);
+    const questionId = session.activeQuestion?.id;
+
+    if (answerText === null || questionId === undefined) {
+      return;
+    }
+
+    this.server.to(session.moderatorRoomName).emit("moderatorAnswerRevealed", {
+      type: "moderatorAnswerRevealed",
+      sessionCode: session.sessionCode,
+      questionId,
+      answerText,
+    });
+  }
+
+  /** The right answer to the question on screen: a picture's expected answer, or a classic question's correct option. */
+  private moderatorAnswerText(session: GameSession): string | null {
+    if (this.isPictureRound(session)) {
+      return this.pictureOrchestrator.currentAnswerText(session);
+    }
+
+    if (this.isFamiliadaRound(session)) {
+      return null;
+    }
+
+    const answerKey = session.activeQuestion?.answerKey as ClassicQuizAnswerKey | undefined;
+    return answerKey?.options[answerKey.correctOptionIndex] ?? null;
   }
 
   private broadcastPlayerAndTeamScore(

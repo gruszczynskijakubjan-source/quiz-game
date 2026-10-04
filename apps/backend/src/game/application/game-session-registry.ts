@@ -80,6 +80,13 @@ export class GameSession {
    */
   public phaseDeadlineEpochMs: number | null = null;
 
+  /**
+   * How long the buzz-in countdown had left when someone buzzed and it
+   * was paused. Rejecting their answer reopens the buzzer with exactly
+   * this much time, rather than the full timeout again or none at all.
+   */
+  public pausedBuzzInRemainingMs: number | null = null;
+
   /** Set once the round has no more questions to present — lets a rejoining client show the same "round complete" state a still-connected client would see. */
   public roundCompleted = false;
 

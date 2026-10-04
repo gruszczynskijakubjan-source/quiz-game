@@ -98,20 +98,70 @@ export class PictureRevealOrchestratorService {
     }
 
     const currentConfig = this.modeConfigFor(session.activeRound.modeConfig);
-
-    if (currentConfig.revealMode === "timer" && session.pictureRevealStartEpochMs !== null) {
-      const elapsedMs = Date.now() - session.pictureRevealStartEpochMs;
-      const elapsedPercent = (elapsedMs / currentConfig.revealDurationMs) * MAX_REVEAL_PERCENT;
-      session.pictureRevealPercent = Math.round(
-        Math.min(MAX_REVEAL_PERCENT, Math.max(0, elapsedPercent)),
-      );
-    }
+    const wasPaused =
+      currentConfig.revealMode === "timer" && session.pictureRevealStartEpochMs === null;
+    session.pictureRevealPercent = this.currentRevealPercent(session);
 
     const nextConfig = guessThePictureModeConfigSchema.parse({ ...currentConfig, ...patch });
     session.activeRound = { ...session.activeRound, modeConfig: nextConfig };
-    session.pictureRevealStartEpochMs = nextConfig.revealMode === "timer" ? Date.now() : null;
+    // A timer paused for an answer stays paused through a settings change.
+    session.pictureRevealStartEpochMs =
+      nextConfig.revealMode === "timer" && !wasPaused ? Date.now() : null;
 
     return nextConfig;
+  }
+
+  /**
+   * How far the picture is revealed right now. In "timer" mode the
+   * reveal is a base percent plus however long the clock has run since
+   * the anchor; pausing folds the elapsed time into the base and drops
+   * the anchor, which is what lets the reveal stop while someone answers
+   * and carry on from the same point afterwards.
+   */
+  public currentRevealPercent(session: GameSession): number {
+    const modeConfig = this.modeConfigFor(session.activeRound?.modeConfig);
+
+    if (modeConfig.revealMode !== "timer" || session.pictureRevealStartEpochMs === null) {
+      return session.pictureRevealPercent;
+    }
+
+    const elapsedMs = Date.now() - session.pictureRevealStartEpochMs;
+    const elapsedPercent = (elapsedMs / modeConfig.revealDurationMs) * MAX_REVEAL_PERCENT;
+
+    return Math.round(
+      Math.min(MAX_REVEAL_PERCENT, Math.max(0, session.pictureRevealPercent + elapsedPercent)),
+    );
+  }
+
+  /** Freezes a running timer reveal where it is. Returns whether anything changed. */
+  public pauseTimerReveal(session: GameSession): boolean {
+    if (!this.isTimerMode(session) || session.pictureRevealStartEpochMs === null) {
+      return false;
+    }
+
+    session.pictureRevealPercent = this.currentRevealPercent(session);
+    session.pictureRevealStartEpochMs = null;
+    return true;
+  }
+
+  /** Starts a paused timer reveal again from where it stopped. Returns whether anything changed. */
+  public resumeTimerReveal(session: GameSession): boolean {
+    if (!this.isTimerMode(session) || session.pictureRevealStartEpochMs !== null) {
+      return false;
+    }
+
+    session.pictureRevealStartEpochMs = Date.now();
+    return true;
+  }
+
+  public isTimerMode(session: GameSession): boolean {
+    return this.modeConfigFor(session.activeRound?.modeConfig).revealMode === "timer";
+  }
+
+  /** The expected answer to the picture on screen, for the moderator's eyes only. */
+  public currentAnswerText(session: GameSession): string | null {
+    const answerKey = session.activeQuestion?.answerKey as GuessThePictureAnswerKey | undefined;
+    return answerKey?.answer ?? null;
   }
 
   /** Rebuilds the currently-presented picture question's view without mutating state — used to catch a rejoining client up. */

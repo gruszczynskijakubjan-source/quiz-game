@@ -23,6 +23,13 @@ export const buzzerQueueUpdatedEventSchema = z.object({
   type: z.literal("buzzerQueueUpdated"),
   sessionCode: z.string().min(1),
   entries: z.array(buzzerEntrySchema),
+  /**
+   * Players whose answer the moderator rejected on this question. They are
+   * out of the queue and may not buzz again until the next question, and
+   * their screen says so instead of offering a buzzer that would only be
+   * refused.
+   */
+  rejectedPlayerIds: z.array(z.string().min(1)).default([]),
 });
 export type BuzzerQueueUpdatedEvent = z.infer<typeof buzzerQueueUpdatedEventSchema>;
 
@@ -47,6 +54,13 @@ export const questionStateChangedEventSchema = z.object({
    * since there is no deadline to show.
    */
   phaseDeadlineEpochMs: z.number().int().positive().optional(),
+  /**
+   * The server's clock at the moment this was sent. Deadlines are server
+   * times, and a phone's clock can be seconds out from the computer
+   * running the game; clients use this to correct for that instead of
+   * counting down against their own clock.
+   */
+  serverNowEpochMs: z.number().int().positive().optional(),
 });
 export type QuestionStateChangedEvent = z.infer<typeof questionStateChangedEventSchema>;
 
@@ -137,6 +151,8 @@ export const pictureQuestionPresentedEventSchema = z.object({
   revealStepPercent: z.number().int().positive(),
   /** Only meaningful in "timer" mode — the epoch ms clients compute elapsed-vs-revealDurationMs from. */
   revealStartEpochMs: z.number().int().positive().optional(),
+  /** See questionStateChangedEventSchema.serverNowEpochMs. */
+  serverNowEpochMs: z.number().int().positive().optional(),
 });
 export type PictureQuestionPresentedEvent = z.infer<typeof pictureQuestionPresentedEventSchema>;
 
@@ -145,6 +161,15 @@ export const pictureRevealChangedEventSchema = z.object({
   type: z.literal("pictureRevealChanged"),
   sessionCode: z.string().min(1),
   revealPercent: z.number().int().min(0).max(MAX_REVEAL_PERCENT),
+  /**
+   * In "timer" mode the reveal is `revealPercent` plus however far the
+   * clock has run since this moment; null means the timer is paused —
+   * someone has buzzed in and is answering — and the picture holds at
+   * `revealPercent`. Absent in "moderator" mode.
+   */
+  revealStartEpochMs: z.number().int().positive().nullable().optional(),
+  /** See questionStateChangedEventSchema.serverNowEpochMs. */
+  serverNowEpochMs: z.number().int().positive().optional(),
 });
 export type PictureRevealChangedEvent = z.infer<typeof pictureRevealChangedEventSchema>;
 
@@ -298,6 +323,20 @@ export const familiadaAnswerKeyRevealedEventSchema = z.object({
 });
 export type FamiliadaAnswerKeyRevealedEvent = z.infer<typeof familiadaAnswerKeyRevealedEventSchema>;
 
+/**
+ * The answer to the question on screen, sent only to the moderator's own
+ * socket so they can judge a spoken answer without keeping the quiz file
+ * open beside the game: the right option for a classic question, the
+ * expected answer for a picture.
+ */
+export const moderatorAnswerRevealedEventSchema = z.object({
+  type: z.literal("moderatorAnswerRevealed"),
+  sessionCode: z.string().min(1),
+  questionId: z.string().min(1),
+  answerText: z.string().min(1),
+});
+export type ModeratorAnswerRevealedEvent = z.infer<typeof moderatorAnswerRevealedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -316,5 +355,6 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   familiadaQuestionPresentedEventSchema,
   familiadaBoardChangedEventSchema,
   familiadaAnswerKeyRevealedEventSchema,
+  moderatorAnswerRevealedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

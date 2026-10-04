@@ -58,7 +58,11 @@ export interface RejoinedPictureQuestion {
   readonly revealStyle: RevealStyle;
   readonly revealDurationMs: number;
   readonly revealStepPercent: number;
-  /** The moderator-driven reveal's current progress (0-100); irrelevant in "timer" mode, where revealStartEpochMs is what a client interpolates from instead. */
+  /**
+   * How far the picture is revealed (0-100). In "timer" mode this is the
+   * point the clock is counting on from — see revealStartEpochMs — and
+   * the whole reveal when the timer is paused for an answer.
+   */
   readonly revealPercent: number;
   readonly revealStartEpochMs?: number;
   /** Whether the moderator has enlarged this question's image to fill every player's screen. */
@@ -128,4 +132,10 @@ export interface RejoinSessionResult {
   readonly scoreboardVisible: boolean;
   /** Only for the moderator, so a moderator who reconnects can still see and copy it. */
   readonly moderatorSecret: string | null;
+  /** The answer to the question on screen, for the moderator only — see moderatorAnswerRevealedEvent. */
+  readonly moderatorAnswerText: string | null;
+  /** Players rejected on the question in progress — see buzzerQueueUpdatedEvent.rejectedPlayerIds. */
+  readonly rejectedPlayerIds: ReadonlyArray<string>;
+  /** The server's clock when this was answered — see questionStateChangedEvent.serverNowEpochMs. */
+  readonly serverNowEpochMs: number;
 }

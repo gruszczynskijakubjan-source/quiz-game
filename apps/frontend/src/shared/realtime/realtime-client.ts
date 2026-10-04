@@ -1,4 +1,5 @@
 import { io, type Socket } from "socket.io-client";
+import { syncServerClock } from "../time/server-clock.js";
 import {
   CLASSIC_QUIZ_GAME_MODE_ID,
   FAMILIADA_GAME_MODE_ID,
@@ -18,6 +19,8 @@ import type {
   GameEvent,
   JoinSessionPayload,
   JoinSessionResult,
+  PeekSessionPayload,
+  PeekSessionResult,
   LoadQuizPayload,
   LobbyEvent,
   OverrideScorePayload,
@@ -62,8 +65,10 @@ function applyGameEvent(event: GameEvent): void {
   switch (event.type) {
     case "buzzerQueueUpdated":
       store.setBuzzerQueue(event.entries);
+      store.setRejectedPlayerIds(event.rejectedPlayerIds);
       return;
     case "questionStateChanged":
+      syncServerClock(event.serverNowEpochMs);
       store.setQuestionPhase(event.phase, event.phaseDeadlineEpochMs);
       return;
     case "teamScoreUpdated":
@@ -91,11 +96,13 @@ function applyGameEvent(event: GameEvent): void {
       store.setTimerSettings(event);
       return;
     case "pictureQuestionPresented":
+      syncServerClock(event.serverNowEpochMs);
       store.setActiveGameMode(GUESS_THE_PICTURE_GAME_MODE_ID);
       store.setPictureQuestionPresented(event);
       return;
     case "pictureRevealChanged":
-      store.setPictureRevealPercent(event.revealPercent);
+      syncServerClock(event.serverNowEpochMs);
+      store.setPictureRevealPercent(event.revealPercent, event.revealStartEpochMs);
       return;
     case "roundChanged":
       store.setRoundChanged(event.roundIndex, event.totalRounds);
@@ -122,6 +129,9 @@ function applyGameEvent(event: GameEvent): void {
     case "familiadaAnswerKeyRevealed":
       store.setFamiliadaAnswerKeyRevealed(event.answers);
       return;
+    case "moderatorAnswerRevealed":
+      store.setModeratorAnswer(event.questionId, event.answerText);
+      return;
   }
 }
 
@@ -147,6 +157,7 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("familiadaQuestionPresented", applyGameEvent);
   socket.on("familiadaBoardChanged", applyGameEvent);
   socket.on("familiadaAnswerKeyRevealed", applyGameEvent);
+  socket.on("moderatorAnswerRevealed", applyGameEvent);
 
   return socket;
 }
@@ -175,6 +186,14 @@ export function joinSession(
   payload: JoinSessionPayload,
 ): Promise<ActionResult<JoinSessionResult>> {
   return emitAction(socket, "joinSession", payload);
+}
+
+/** The theme and opening mode of a session, for the join form to dress itself before joining. */
+export function peekSession(
+  socket: Socket,
+  payload: PeekSessionPayload,
+): Promise<ActionResult<PeekSessionResult>> {
+  return emitAction(socket, "peekSession", payload);
 }
 
 export function rejoinSession(

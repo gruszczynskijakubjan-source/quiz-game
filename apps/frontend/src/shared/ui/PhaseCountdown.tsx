@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { serverNow } from "../time/server-clock.js";
 import type { QuestionPhase } from "@quiz-game/contracts";
 import { useGameSessionStore } from "../stores/game-session-store.js";
 import { RemainingTimeIndicator } from "./RemainingTimeIndicator.js";
@@ -34,14 +35,14 @@ export function PhaseCountdown(): JSX.Element | null {
   const deadlineEpochMs = useGameSessionStore((state) => state.phaseDeadlineEpochMs);
   const currentQuestionPhase = useGameSessionStore((state) => state.currentQuestionPhase);
   const timerSettings = useGameSessionStore((state) => state.timerSettings);
-  const [nowEpochMs, setNowEpochMs] = useState(() => Date.now());
+  const [nowEpochMs, setNowEpochMs] = useState(() => serverNow());
 
   useEffect(() => {
     if (deadlineEpochMs === null) {
       return;
     }
 
-    const intervalId = setInterval(() => setNowEpochMs(Date.now()), TICK_INTERVAL_MS);
+    const intervalId = setInterval(() => setNowEpochMs(serverNow()), TICK_INTERVAL_MS);
     return () => clearInterval(intervalId);
   }, [deadlineEpochMs]);
 
