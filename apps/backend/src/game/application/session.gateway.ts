@@ -14,6 +14,9 @@ import {
   ERROR_CODES,
   FAMILIADA_GAME_MODE_ID,
   GUESS_THE_PICTURE_GAME_MODE_ID,
+  GUESS_THE_MUSIC_GAME_MODE_ID,
+  musicPlaybackActionSchema,
+  type RejoinedMusicQuestion,
   assignTeamPayloadSchema,
   advancePhasePayloadSchema,
   answerAbcdPayloadSchema,
@@ -84,6 +87,10 @@ import {
   FamiliadaOrchestratorService,
   type PresentedFamiliadaQuestionView,
 } from "./familiada-orchestrator.service.js";
+import {
+  MusicPlaybackOrchestratorService,
+  type PresentedMusicQuestionView,
+} from "./music-playback-orchestrator.service.js";
 import { TimeoutSchedulerService } from "./timeout-scheduler.service.js";
 import type { PlayerScore } from "../domain/score-board.js";
 import { QuestionStateMachine } from "../domain/question-state-machine.js";
@@ -172,6 +179,8 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     @Inject(FamiliadaOrchestratorService)
     private readonly familiadaOrchestrator: FamiliadaOrchestratorService,
     @Inject(TimeoutSchedulerService) private readonly timeoutScheduler: TimeoutSchedulerService,
+    @Inject(MusicPlaybackOrchestratorService)
+    private readonly musicOrchestrator: MusicPlaybackOrchestratorService,
   ) {}
 
   public handleDisconnect(socket: AuthenticatedPlayerSocket): void {
@@ -288,9 +297,15 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
 
       const isPicture = this.isPictureRound(session);
       const isFamiliada = this.isFamiliadaRound(session);
+      const isMusic = this.isMusicRound(session);
+      const isClassic = !isPicture && !isFamiliada && !isMusic;
       const buzzerQueueSnapshot = this.buzzerQueueSnapshot(session);
-      const currentQuestion =
-        isPicture || isFamiliada ? null : this.buildRejoinedQuestion(session, buzzerQueueSnapshot);
+      const currentQuestion = isClassic
+        ? this.buildRejoinedQuestion(session, buzzerQueueSnapshot)
+        : null;
+      const currentMusicQuestion = isMusic
+        ? this.buildRejoinedMusicQuestion(session, buzzerQueueSnapshot, player.role === "moderator")
+        : null;
       const currentPictureQuestion = isPicture
         ? this.buildRejoinedPictureQuestion(session, buzzerQueueSnapshot)
         : null;
@@ -318,13 +333,13 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         role: player.role,
         lobby,
         theme: session.theme,
-        timerSettings:
-          isPicture || isFamiliada
-            ? classicQuizModeConfigSchema.parse({})
-            : this.roundOrchestrator.currentTimerSettings(session),
+        timerSettings: isClassic
+          ? this.roundOrchestrator.currentTimerSettings(session)
+          : classicQuizModeConfigSchema.parse({}),
         currentQuestion,
         currentPictureQuestion,
         currentFamiliadaQuestion,
+        currentMusicQuestion,
         roundCompleted: session.roundCompleted,
         playerScores: session.scoreBoard.snapshot(),
         teamScores,
@@ -448,17 +463,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         status: "active",
       });
 
-      if (this.isPictureRound(session)) {
-        const pictureView = this.pictureOrchestrator.startRound(session);
-        this.presentPictureQuestion(session, pictureView);
-      } else if (this.isFamiliadaRound(session)) {
-        const familiadaView = this.familiadaOrchestrator.startRound(session);
-        this.presentFamiliadaQuestion(session, familiadaView);
-      } else {
-        const view = this.roundOrchestrator.startRound(session);
-        this.broadcastQuestionPresented(session, view);
-        this.presentBuzzInPhase(session);
-      }
+      this.presentFirstQuestionOfRound(session);
 
       return {};
     });
@@ -617,15 +622,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       this.requireModerator(session, this.requirePlayerId(socket));
       this.timeoutScheduler.cancel(session.sessionCode);
 
-      const isPicture = this.isPictureRound(session);
-      const isFamiliada = this.isFamiliadaRound(session);
-      const hasNextQuestion = isPicture
-        ? this.pictureOrchestrator.hasNextQuestion(session)
-        : isFamiliada
-          ? this.familiadaOrchestrator.hasNextQuestion(session)
-          : this.roundOrchestrator.hasNextQuestion(session);
-
-      if (!hasNextQuestion) {
+      if (!this.roundHasNextQuestion(session)) {
         session.roundCompleted = true;
         this.broadcastGameEvent(session, {
           type: "roundCompleted",
@@ -634,19 +631,31 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         return { roundCompleted: true };
       }
 
-      if (isPicture) {
-        const pictureView = this.pictureOrchestrator.advanceToNextQuestion(session);
-        this.presentPictureQuestion(session, pictureView);
-      } else if (isFamiliada) {
-        const familiadaView = this.familiadaOrchestrator.advanceToNextQuestion(session);
-        this.presentFamiliadaQuestion(session, familiadaView);
-      } else {
-        const view = this.roundOrchestrator.advanceToNextQuestion(session);
-        this.broadcastQuestionPresented(session, view);
-        this.presentBuzzInPhase(session);
-      }
+      this.presentNextQuestionOfRound(session);
 
       return { roundCompleted: false };
+    });
+  }
+
+  @SubscribeMessage("moderator.musicPlayback")
+  public handleMusicPlayback(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload = musicPlaybackActionSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      if (!this.isMusicRound(session)) {
+        throw new NoActiveQuestionError();
+      }
+
+      if (this.musicOrchestrator.control(session, payload.action)) {
+        this.broadcastMusicPlaybackChanged(session);
+      }
+
+      return {};
     });
   }
 
@@ -1084,6 +1093,10 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     if (this.isPictureRound(session) && this.pictureOrchestrator.pauseTimerReveal(session)) {
       this.broadcastPictureRevealChanged(session, session.pictureRevealPercent);
     }
+
+    if (this.isMusicRound(session) && this.musicOrchestrator.pauseForAnswer(session)) {
+      this.broadcastMusicPlaybackChanged(session);
+    }
   }
 
   /** Restarts whatever pauseQuestionClocks stopped, from where it stopped. */
@@ -1101,6 +1114,10 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
 
     if (this.isPictureRound(session) && this.pictureOrchestrator.resumeTimerReveal(session)) {
       this.broadcastPictureRevealChanged(session, session.pictureRevealPercent);
+    }
+
+    if (this.isMusicRound(session) && this.musicOrchestrator.resumeAfterAnswer(session)) {
+      this.broadcastMusicPlaybackChanged(session);
     }
   }
 
@@ -1458,17 +1475,139 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       gameModeId,
     });
 
+    this.presentFirstQuestionOfRound(session);
+  }
+
+  /** Presents the active round's first question through whichever orchestrator its game mode calls for. */
+  private presentFirstQuestionOfRound(session: GameSession): void {
     if (this.isPictureRound(session)) {
-      const pictureView = this.pictureOrchestrator.startRound(session);
-      this.presentPictureQuestion(session, pictureView);
+      this.presentPictureQuestion(session, this.pictureOrchestrator.startRound(session));
     } else if (this.isFamiliadaRound(session)) {
-      const familiadaView = this.familiadaOrchestrator.startRound(session);
-      this.presentFamiliadaQuestion(session, familiadaView);
+      this.presentFamiliadaQuestion(session, this.familiadaOrchestrator.startRound(session));
+    } else if (this.isMusicRound(session)) {
+      this.presentMusicQuestion(session, this.musicOrchestrator.startRound(session));
     } else {
       const view = this.roundOrchestrator.startRound(session);
       this.broadcastQuestionPresented(session, view);
       this.presentBuzzInPhase(session);
     }
+  }
+
+  private roundHasNextQuestion(session: GameSession): boolean {
+    if (this.isPictureRound(session)) {
+      return this.pictureOrchestrator.hasNextQuestion(session);
+    }
+    if (this.isFamiliadaRound(session)) {
+      return this.familiadaOrchestrator.hasNextQuestion(session);
+    }
+    if (this.isMusicRound(session)) {
+      return this.musicOrchestrator.hasNextQuestion(session);
+    }
+    return this.roundOrchestrator.hasNextQuestion(session);
+  }
+
+  private presentNextQuestionOfRound(session: GameSession): void {
+    if (this.isPictureRound(session)) {
+      this.presentPictureQuestion(session, this.pictureOrchestrator.advanceToNextQuestion(session));
+    } else if (this.isFamiliadaRound(session)) {
+      this.presentFamiliadaQuestion(
+        session,
+        this.familiadaOrchestrator.advanceToNextQuestion(session),
+      );
+    } else if (this.isMusicRound(session)) {
+      this.presentMusicQuestion(session, this.musicOrchestrator.advanceToNextQuestion(session));
+    } else {
+      const view = this.roundOrchestrator.advanceToNextQuestion(session);
+      this.broadcastQuestionPresented(session, view);
+      this.presentBuzzInPhase(session);
+    }
+  }
+
+  // --- Guess the music ---------------------------------------------------
+
+  /**
+   * Broadcasts a freshly-presented music question, already playing. When
+   * the round plays on the moderator's device only, players get it
+   * without the audio's address, which could give the answer away in its
+   * file name; the moderator's room gets its own copy with it.
+   */
+  private presentMusicQuestion(session: GameSession, view: PresentedMusicQuestionView): void {
+    session.pausedBuzzInRemainingMs = null;
+    const event = {
+      type: "musicQuestionPresented" as const,
+      sessionCode: session.sessionCode,
+      roundId: view.roundId,
+      questionId: view.questionId,
+      audioUrl: view.answerKey.audioUrl,
+      startSeconds: view.answerKey.startSeconds,
+      clipDurationMs: view.modeConfig.clipDurationMs,
+      playOn: view.modeConfig.playOn,
+      questionNumber: view.questionNumber,
+      totalQuestions: view.totalQuestions,
+      playbackOffsetMs: session.musicPlaybackOffsetMs,
+      playbackStartEpochMs: session.musicPlaybackStartEpochMs,
+      serverNowEpochMs: Date.now(),
+    };
+
+    if (view.modeConfig.playOn === "everyone") {
+      this.broadcastGameEvent(session, event);
+    } else {
+      this.server
+        .to(session.realtimeRoomName)
+        .except(session.moderatorRoomName)
+        .emit(event.type, { ...event, audioUrl: null });
+      this.server.to(session.moderatorRoomName).emit(event.type, event);
+    }
+
+    this.broadcastQuestionState(session);
+    this.revealAnswerToModerator(session);
+  }
+
+  private broadcastMusicPlaybackChanged(session: GameSession): void {
+    this.broadcastGameEvent(session, {
+      type: "musicPlaybackChanged",
+      sessionCode: session.sessionCode,
+      playbackOffsetMs: session.musicPlaybackOffsetMs,
+      playbackStartEpochMs: session.musicPlaybackStartEpochMs,
+      serverNowEpochMs: Date.now(),
+    });
+  }
+
+  private buildRejoinedMusicQuestion(
+    session: GameSession,
+    buzzerQueueSnapshot: ReturnType<SessionGateway["buzzerQueueSnapshot"]>,
+    isModerator: boolean,
+  ): RejoinedMusicQuestion | null {
+    const view = this.musicOrchestrator.currentQuestionView(session);
+
+    if (view === null) {
+      return null;
+    }
+
+    const canHearIt = isModerator || view.modeConfig.playOn === "everyone";
+
+    return {
+      roundId: view.roundId,
+      questionId: view.questionId,
+      audioUrl: canHearIt ? view.answerKey.audioUrl : null,
+      startSeconds: view.answerKey.startSeconds,
+      clipDurationMs: view.modeConfig.clipDurationMs,
+      playOn: view.modeConfig.playOn,
+      questionNumber: view.questionNumber,
+      totalQuestions: view.totalQuestions,
+      phase: session.currentQuestion.phase,
+      buzzerQueue: buzzerQueueSnapshot,
+      playbackOffsetMs: session.musicPlaybackOffsetMs,
+      playbackStartEpochMs: session.musicPlaybackStartEpochMs,
+    };
+  }
+
+  private isMusicRound(session: GameSession): boolean {
+    const gameModeId =
+      session.customQuiz?.rounds[session.currentRoundIndex]?.gameModeId ??
+      session.activeRound?.gameModeId;
+
+    return gameModeId === GUESS_THE_MUSIC_GAME_MODE_ID;
   }
 
   /** Single write path for pictureFullscreenEnabled so every caller (the moderator's toggle, and switchRound resetting it) broadcasts the same way. */
@@ -1703,6 +1842,10 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
 
     if (this.isFamiliadaRound(session)) {
       return null;
+    }
+
+    if (this.isMusicRound(session)) {
+      return this.musicOrchestrator.currentAnswerText(session);
     }
 
     const answerKey = session.activeQuestion?.answerKey as ClassicQuizAnswerKey | undefined;

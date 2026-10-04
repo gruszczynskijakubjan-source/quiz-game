@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { revealModeSchema, revealStyleSchema } from "./game-modes/guess-the-picture.js";
+import {
+  musicPlaybackChangedEventSchema,
+  musicQuestionPresentedEventSchema,
+} from "./game-modes/guess-the-music.js";
 import { MAX_FAMILIADA_STRIKES } from "./game-modes/familiada.js";
 import { themeSchema } from "./theme.js";
 
@@ -356,5 +360,7 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   familiadaBoardChangedEventSchema,
   familiadaAnswerKeyRevealedEventSchema,
   moderatorAnswerRevealedEventSchema,
+  musicQuestionPresentedEventSchema,
+  musicPlaybackChangedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

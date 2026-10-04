@@ -2,11 +2,14 @@ import { useState } from "react";
 import {
   CLASSIC_QUIZ_GAME_MODE_ID,
   GUESS_THE_PICTURE_GAME_MODE_ID,
+  GUESS_THE_MUSIC_GAME_MODE_ID,
   astraSignalTheme,
   classicQuizModeConfigSchema,
   guessThePictureModeConfigSchema,
+  guessTheMusicModeConfigSchema,
   type ClassicQuizModeConfig,
   type GuessThePictureModeConfig,
+  type GuessTheMusicModeConfig,
   type Question,
   type Round,
   type Theme,
@@ -17,12 +20,14 @@ import { ClassicQuizQuestionEditor } from "./ClassicQuizQuestionEditor.js";
 import { RoundSettingsEditor } from "./RoundSettingsEditor.js";
 import { PictureQuestionEditor } from "./PictureQuestionEditor.js";
 import { PictureRoundSettingsEditor } from "./PictureRoundSettingsEditor.js";
+import { MusicQuestionEditor, MusicRoundSettingsEditor } from "./MusicRoundEditors.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { exportQuizFile } from "./export-quiz-file.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 
 const FIRST_ROUND_ORDER_INDEX = 0;
 const PICTURE_QUESTION_PROMPT = "Guess the picture";
+const MUSIC_QUESTION_PROMPT = "Guess the music";
 
 function createBlankQuestion(orderIndex: number): Question {
   return {
@@ -39,6 +44,15 @@ function createBlankPictureQuestion(orderIndex: number): Question {
     orderIndex,
     prompt: PICTURE_QUESTION_PROMPT,
     answerKey: { imageUrl: "https://", answer: "" },
+  };
+}
+
+function createBlankMusicQuestion(orderIndex: number): Question {
+  return {
+    id: crypto.randomUUID(),
+    orderIndex,
+    prompt: MUSIC_QUESTION_PROMPT,
+    answerKey: { audioUrl: "https://", startSeconds: 0, answer: "" },
   };
 }
 
@@ -60,6 +74,32 @@ function createBlankPictureRound(): Round {
     modeConfig: guessThePictureModeConfigSchema.parse({}),
     questions: [createBlankPictureQuestion(FIRST_ROUND_ORDER_INDEX)],
   };
+}
+
+function createBlankMusicRound(): Round {
+  return {
+    id: crypto.randomUUID(),
+    gameModeId: GUESS_THE_MUSIC_GAME_MODE_ID,
+    orderIndex: FIRST_ROUND_ORDER_INDEX,
+    modeConfig: guessTheMusicModeConfigSchema.parse({}),
+    questions: [createBlankMusicQuestion(FIRST_ROUND_ORDER_INDEX)],
+  };
+}
+
+function createBlankRoundFor(gameModeId: string): Round {
+  if (gameModeId === GUESS_THE_PICTURE_GAME_MODE_ID) {
+    return createBlankPictureRound();
+  }
+  return gameModeId === GUESS_THE_MUSIC_GAME_MODE_ID ? createBlankMusicRound() : createBlankRound();
+}
+
+function createBlankQuestionFor(gameModeId: string, orderIndex: number): Question {
+  if (gameModeId === GUESS_THE_PICTURE_GAME_MODE_ID) {
+    return createBlankPictureQuestion(orderIndex);
+  }
+  return gameModeId === GUESS_THE_MUSIC_GAME_MODE_ID
+    ? createBlankMusicQuestion(orderIndex)
+    : createBlankQuestion(orderIndex);
 }
 
 /**
@@ -91,6 +131,7 @@ export function QuizCreatorScreen(): JSX.Element {
   }
 
   const isPictureRound = round.gameModeId === GUESS_THE_PICTURE_GAME_MODE_ID;
+  const isMusicRound = round.gameModeId === GUESS_THE_MUSIC_GAME_MODE_ID;
 
   function updateQuestion(index: number, next: Question): void {
     const questions = round.questions.map((question, questionIndex) =>
@@ -100,9 +141,7 @@ export function QuizCreatorScreen(): JSX.Element {
   }
 
   function addQuestion(): void {
-    const nextQuestion = isPictureRound
-      ? createBlankPictureQuestion(round.questions.length)
-      : createBlankQuestion(round.questions.length);
+    const nextQuestion = createBlankQuestionFor(round.gameModeId, round.questions.length);
     setRound({ ...round, questions: [...round.questions, nextQuestion] });
   }
 
@@ -116,16 +155,14 @@ export function QuizCreatorScreen(): JSX.Element {
     });
   }
 
-  function updateModeConfig(modeConfig: ClassicQuizModeConfig | GuessThePictureModeConfig): void {
+  function updateModeConfig(
+    modeConfig: ClassicQuizModeConfig | GuessThePictureModeConfig | GuessTheMusicModeConfig,
+  ): void {
     setRound({ ...round, modeConfig });
   }
 
   function changeRoundMode(gameModeId: string): void {
-    setRound(
-      gameModeId === GUESS_THE_PICTURE_GAME_MODE_ID
-        ? createBlankPictureRound()
-        : createBlankRound(),
-    );
+    setRound(createBlankRoundFor(gameModeId));
   }
 
   function handleExport(): void {
@@ -197,10 +234,19 @@ export function QuizCreatorScreen(): JSX.Element {
               <option value={GUESS_THE_PICTURE_GAME_MODE_ID}>
                 {t("creator.roundModeGuessThePicture")}
               </option>
+              <option value={GUESS_THE_MUSIC_GAME_MODE_ID}>
+                {t("creator.roundModeGuessTheMusic")}
+              </option>
             </select>
           </label>
 
-          {isPictureRound ? (
+          {isMusicRound && (
+            <MusicRoundSettingsEditor
+              modeConfig={round.modeConfig as GuessTheMusicModeConfig}
+              onChange={updateModeConfig}
+            />
+          )}
+          {isMusicRound ? null : isPictureRound ? (
             <PictureRoundSettingsEditor
               modeConfig={round.modeConfig as GuessThePictureModeConfig}
               onChange={updateModeConfig}
@@ -213,7 +259,14 @@ export function QuizCreatorScreen(): JSX.Element {
           )}
 
           {round.questions.map((question, index) =>
-            isPictureRound ? (
+            isMusicRound ? (
+              <MusicQuestionEditor
+                key={question.id}
+                question={question}
+                onChange={(next) => updateQuestion(index, next)}
+                onRemove={() => removeQuestion(index)}
+              />
+            ) : isPictureRound ? (
               <PictureQuestionEditor
                 key={question.id}
                 question={question}

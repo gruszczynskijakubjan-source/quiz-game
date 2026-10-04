@@ -7,6 +7,9 @@ import type {
   LobbyPlayer,
   LobbyState,
   LobbyTeam,
+  MusicPlaybackChangedEvent,
+  MusicPlayOn,
+  MusicQuestionPresentedEvent,
   PictureModeConfigChangedEvent,
   PictureQuestionPresentedEvent,
   PlayerRole,
@@ -26,6 +29,7 @@ import {
   CLASSIC_QUIZ_GAME_MODE_ID,
   FAMILIADA_GAME_MODE_ID,
   GUESS_THE_PICTURE_GAME_MODE_ID,
+  GUESS_THE_MUSIC_GAME_MODE_ID,
 } from "@quiz-game/contracts";
 import {
   clearSessionIdentity,
@@ -90,6 +94,22 @@ export interface PictureQuestion {
   readonly revealStartEpochMs?: number;
 }
 
+export interface MusicQuestion {
+  readonly roundId: string;
+  readonly questionId: string;
+  /** Null when this device does not play the fragment (moderator-only rounds, seen by a player). */
+  readonly audioUrl: string | null;
+  readonly startSeconds: number;
+  readonly clipDurationMs: number;
+  readonly playOn: MusicPlayOn;
+  readonly questionNumber: number;
+  readonly totalQuestions: number;
+  /** The fragment is this many ms in, plus time since playbackStartEpochMs (server clock) while playing. */
+  readonly playbackOffsetMs: number;
+  /** Null means paused. */
+  readonly playbackStartEpochMs: number | null;
+}
+
 export interface FamiliadaQuestion {
   readonly roundId: string;
   readonly questionId: string;
@@ -150,6 +170,8 @@ interface GameSessionState {
   /** Whether the moderator currently has the scoreboard broadcast to every player's screen — mode-agnostic, unlike pictureFullscreen. */
   readonly scoreboardBroadcastVisible: boolean;
   readonly familiadaQuestion: FamiliadaQuestion | null;
+  /** The "guess-the-music" question on screen, if any. */
+  readonly musicQuestion: MusicQuestion | null;
   /** The full board's real text/points, sent only to the moderator's own socket (familiadaAnswerKeyRevealedEvent) — never present for a player. */
   readonly familiadaAnswerKey: ReadonlyArray<FamiliadaBoardSlot> | null;
   /** The moderator's code for getting back into the session from any browser — null for everyone else. */
@@ -183,6 +205,8 @@ interface GameSessionState {
   setSessionOpensWithFamiliada: (opensWithFamiliada: boolean) => void;
   setPictureModeConfig: (event: PictureModeConfigChangedEvent) => void;
   setPictureFullscreen: (enabled: boolean) => void;
+  setMusicQuestionPresented: (event: MusicQuestionPresentedEvent) => void;
+  setMusicPlayback: (event: MusicPlaybackChangedEvent) => void;
   setCustomQuiz: (quiz: Quiz | null) => void;
   setRoundChanged: (roundIndex: number, totalRounds: number) => void;
   setScoreboardBroadcastVisible: (visible: boolean) => void;
@@ -211,6 +235,7 @@ const INITIAL_STATE = {
   timerSettings: classicQuizModeConfigSchema.parse({}),
   activeTheme: astraSignalTheme,
   pictureQuestion: null,
+  musicQuestion: null,
   pictureRevealPercent: 0,
   pictureFullscreen: false,
   customQuiz: null,
@@ -418,6 +443,44 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     set({ pictureFullscreen: enabled });
   },
 
+  setMusicQuestionPresented: (event): void => {
+    set({
+      rejectedPlayerIds: [],
+      musicQuestion: {
+        roundId: event.roundId,
+        questionId: event.questionId,
+        audioUrl: event.audioUrl,
+        startSeconds: event.startSeconds,
+        clipDurationMs: event.clipDurationMs,
+        playOn: event.playOn,
+        questionNumber: event.questionNumber,
+        totalQuestions: event.totalQuestions,
+        playbackOffsetMs: event.playbackOffsetMs,
+        playbackStartEpochMs: event.playbackStartEpochMs,
+      },
+      currentQuestion: null,
+      pictureQuestion: null,
+      currentQuestionPhase: "buzzInPhase",
+      phaseDeadlineEpochMs: null,
+      buzzerQueue: [],
+      roundCompleted: false,
+    });
+  },
+
+  setMusicPlayback: (event): void => {
+    set((state) =>
+      state.musicQuestion === null
+        ? {}
+        : {
+            musicQuestion: {
+              ...state.musicQuestion,
+              playbackOffsetMs: event.playbackOffsetMs,
+              playbackStartEpochMs: event.playbackStartEpochMs,
+            },
+          },
+    );
+  },
+
   setCustomQuiz: (quiz): void => {
     set({ customQuiz: quiz, totalRounds: quiz?.rounds.length ?? 1 });
   },
@@ -576,11 +639,27 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               wrongAnswerCount: result.currentFamiliadaQuestion.wrongAnswerCount,
             },
       familiadaAnswerKey: result.currentFamiliadaQuestion?.moderatorAnswerKey ?? null,
+      musicQuestion:
+        result.currentMusicQuestion === null
+          ? null
+          : {
+              roundId: result.currentMusicQuestion.roundId,
+              questionId: result.currentMusicQuestion.questionId,
+              audioUrl: result.currentMusicQuestion.audioUrl,
+              startSeconds: result.currentMusicQuestion.startSeconds,
+              clipDurationMs: result.currentMusicQuestion.clipDurationMs,
+              playOn: result.currentMusicQuestion.playOn,
+              questionNumber: result.currentMusicQuestion.questionNumber,
+              totalQuestions: result.currentMusicQuestion.totalQuestions,
+              playbackOffsetMs: result.currentMusicQuestion.playbackOffsetMs,
+              playbackStartEpochMs: result.currentMusicQuestion.playbackStartEpochMs,
+            },
       pictureRevealPercent: result.currentPictureQuestion?.revealPercent ?? 0,
       currentQuestionPhase:
         result.currentQuestion?.phase ??
         result.currentPictureQuestion?.phase ??
         result.currentFamiliadaQuestion?.phase ??
+        result.currentMusicQuestion?.phase ??
         null,
       phaseDeadlineEpochMs:
         result.currentQuestion?.phaseDeadlineEpochMs ??
@@ -591,13 +670,9 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
         result.currentQuestion?.buzzerQueue ??
         result.currentPictureQuestion?.buzzerQueue ??
         result.currentFamiliadaQuestion?.buzzerQueue ??
+        result.currentMusicQuestion?.buzzerQueue ??
         [],
-      currentGameModeId:
-        result.currentPictureQuestion !== null
-          ? GUESS_THE_PICTURE_GAME_MODE_ID
-          : result.currentFamiliadaQuestion !== null
-            ? FAMILIADA_GAME_MODE_ID
-            : CLASSIC_QUIZ_GAME_MODE_ID,
+      currentGameModeId: rejoinedGameModeId(result),
       playerScores: result.playerScores,
       teamScores: result.teamScores,
       roundCompleted: result.roundCompleted,
@@ -609,7 +684,9 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
       rejectedPlayerIds: result.rejectedPlayerIds,
       moderatorAnswer: (() => {
         const questionId =
-          result.currentQuestion?.questionId ?? result.currentPictureQuestion?.questionId;
+          result.currentQuestion?.questionId ??
+          result.currentPictureQuestion?.questionId ??
+          result.currentMusicQuestion?.questionId;
         return result.moderatorAnswerText !== null && questionId !== undefined
           ? { questionId, text: result.moderatorAnswerText }
           : null;
@@ -617,3 +694,17 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     });
   },
 }));
+
+/** Which game mode a rejoining client lands in, read off which of the mode-specific questions came back. */
+function rejoinedGameModeId(result: RejoinSessionResult): string {
+  if (result.currentPictureQuestion !== null) {
+    return GUESS_THE_PICTURE_GAME_MODE_ID;
+  }
+  if (result.currentFamiliadaQuestion !== null) {
+    return FAMILIADA_GAME_MODE_ID;
+  }
+  if (result.currentMusicQuestion !== null) {
+    return GUESS_THE_MUSIC_GAME_MODE_ID;
+  }
+  return CLASSIC_QUIZ_GAME_MODE_ID;
+}

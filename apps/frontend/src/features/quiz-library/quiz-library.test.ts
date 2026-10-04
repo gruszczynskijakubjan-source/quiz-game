@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   CLASSIC_QUIZ_GAME_MODE_ID,
   GUESS_THE_PICTURE_GAME_MODE_ID,
+  GUESS_THE_MUSIC_GAME_MODE_ID,
   classicQuizAnswerKeySchema,
+  guessTheMusicAnswerKeySchema,
   guessThePictureAnswerKeySchema,
   quizSchema,
 } from "@quiz-game/contracts";
@@ -12,12 +14,26 @@ const QUESTIONS_PER_QUIZ = 20;
 const PICTURES_PER_ROUND = 10;
 const ANSWER_SLOTS = 4;
 
-const standardEntries = QUIZ_LIBRARY.filter((entry) => entry.id !== "library-familiada");
+const SPECIAL_ENTRY_IDS = new Set(["library-familiada", "library-music-classical"]);
+const standardEntries = QUIZ_LIBRARY.filter((entry) => !SPECIAL_ENTRY_IDS.has(entry.id));
 
 describe("quiz library", () => {
-  it("offers six themed quizzes plus Familiada", () => {
+  it("offers six themed quizzes plus Familiada and a music quiz", () => {
     expect(standardEntries).toHaveLength(6);
     expect(QUIZ_LIBRARY.some((entry) => entry.id === "library-familiada")).toBe(true);
+    expect(QUIZ_LIBRARY.some((entry) => entry.id === "library-music-classical")).toBe(true);
+  });
+
+  it("plays every music fragment from Wikimedia as an mp3, each with an answer", () => {
+    const quiz = QUIZ_LIBRARY.find((entry) => entry.id === "library-music-classical")?.createQuiz();
+    const [round] = quiz?.rounds ?? [];
+
+    expect(round?.gameModeId).toBe(GUESS_THE_MUSIC_GAME_MODE_ID);
+    for (const question of round?.questions ?? []) {
+      const key = guessTheMusicAnswerKeySchema.parse(question.answerKey);
+      expect(key.audioUrl).toMatch(/^https:\/\/upload\.wikimedia\.org\/.+\.mp3$/);
+      expect(key.answer.length).toBeGreaterThan(0);
+    }
   });
 
   it.each(QUIZ_LIBRARY.map((entry) => [entry.title, entry] as const))(

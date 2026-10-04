@@ -4,6 +4,7 @@ import type { LobbyState, PlayerRole } from "./lobby.js";
 import type { Theme } from "./theme.js";
 import type { ClassicQuizModeConfig } from "./game-modes/classic-quiz.js";
 import type { RevealMode, RevealStyle } from "./game-modes/guess-the-picture.js";
+import type { MusicPlayOn } from "./game-modes/guess-the-music.js";
 
 /**
  * Lets a client that lost its socket (closed tab, refresh, dropped Wi-Fi)
@@ -69,6 +70,22 @@ export interface RejoinedPictureQuestion {
   readonly fullscreen: boolean;
 }
 
+export interface RejoinedMusicQuestion {
+  readonly roundId: string;
+  readonly questionId: string;
+  /** Null for players when the round plays on the moderator's device only. */
+  readonly audioUrl: string | null;
+  readonly startSeconds: number;
+  readonly clipDurationMs: number;
+  readonly playOn: MusicPlayOn;
+  readonly questionNumber: number;
+  readonly totalQuestions: number;
+  readonly phase: QuestionPhase;
+  readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
+  readonly playbackOffsetMs: number;
+  readonly playbackStartEpochMs: number | null;
+}
+
 export interface RejoinedFamiliadaQuestion {
   readonly roundId: string;
   readonly questionId: string;
@@ -122,6 +139,8 @@ export interface RejoinSessionResult {
   readonly currentPictureQuestion: RejoinedPictureQuestion | null;
   /** Null unless the active round is familiada and a question is presenting. */
   readonly currentFamiliadaQuestion: RejoinedFamiliadaQuestion | null;
+  /** Null unless the active round is guess-the-music and a question is presenting. */
+  readonly currentMusicQuestion: RejoinedMusicQuestion | null;
   readonly roundCompleted: boolean;
   readonly playerScores: ReadonlyArray<RejoinedPlayerScore>;
   readonly teamScores: ReadonlyArray<RejoinedTeamScore>;

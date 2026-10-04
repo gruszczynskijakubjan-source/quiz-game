@@ -5,3 +5,4 @@
 import "./classic-quiz/index.js";
 import "./guess-the-picture/index.js";
 import "./familiada/index.js";
+import "./guess-the-music/index.js";

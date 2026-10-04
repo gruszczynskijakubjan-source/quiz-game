@@ -115,6 +115,33 @@ function createPictureQuiz(revealMode: "timer" | "moderator"): Quiz {
   };
 }
 
+function createMusicQuiz(): Quiz {
+  return {
+    id: "music-quiz-1",
+    title: "Music Round",
+    rounds: [
+      {
+        id: "music-round-1",
+        gameModeId: "guess-the-music",
+        orderIndex: 0,
+        modeConfig: { clipDurationMs: 20_000, playOn: "moderator" },
+        questions: [
+          {
+            id: "mq1",
+            orderIndex: 0,
+            prompt: "Guess the tune",
+            answerKey: {
+              audioUrl: "https://example.com/beethoven-fifth.ogg",
+              startSeconds: 12,
+              answer: "Beethoven, V Symfonia",
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
 function createFamiliadaQuiz(): Quiz {
   return {
     id: "familiada-quiz-1",
@@ -297,6 +324,62 @@ describe("SessionGateway (integration)", () => {
     // Hiding the buzzer is not the same as refusing the buzz.
     const observerBuzz = await emitWithAck(observerSocket, "buzz");
     expect(observerBuzz.ok).toBe(false);
+  });
+
+  it("plays a music fragment, keeps its address from players, and stops it while someone answers", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+      quiz: createMusicQuiz(),
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    const hostPresented = waitForEvent(hostSocket, "musicQuestionPresented");
+    const playerPresented = waitForEvent(playerSocket, "musicQuestionPresented");
+    const answer = waitForEvent(hostSocket, "moderatorAnswerRevealed");
+    await emitWithAck(hostSocket, "startGame");
+
+    expect(await hostPresented).toMatchObject({
+      audioUrl: "https://example.com/beethoven-fifth.ogg",
+      startSeconds: 12,
+      clipDurationMs: 20_000,
+    });
+    const forPlayer = (await playerPresented) as {
+      audioUrl: string | null;
+      playbackStartEpochMs: number | null;
+    };
+    expect(forPlayer.audioUrl).toBeNull();
+    expect(typeof forPlayer.playbackStartEpochMs).toBe("number");
+    expect(await answer).toMatchObject({ answerText: "Beethoven, V Symfonia" });
+
+    const paused = waitForEvent(hostSocket, "musicPlaybackChanged");
+    await emitWithAck(playerSocket, "buzz");
+    expect(await paused).toMatchObject({ playbackStartEpochMs: null });
+
+    const resumed = waitForEvent(hostSocket, "musicPlaybackChanged");
+    await emitWithAck(hostSocket, "moderator.resolveBuzz", {
+      playerId: joined.playerId,
+      outcome: "incorrect",
+    });
+    const resumedEvent = (await resumed) as { playbackStartEpochMs: number | null };
+    expect(typeof resumedEvent.playbackStartEpochMs).toBe("number");
+
+    const stopped = waitForEvent(hostSocket, "musicPlaybackChanged");
+    const pause = await emitWithAck(hostSocket, "moderator.musicPlayback", { action: "pause" });
+    expect(pause.ok).toBe(true);
+    expect(await stopped).toMatchObject({ playbackStartEpochMs: null });
+
+    const playerTry = await emitWithAck(playerSocket, "moderator.musicPlayback", {
+      action: "play",
+    });
+    expect(playerTry.ok).toBe(false);
   });
 
   it("takes a rejected player out of the question and reopens the buzzer once nobody is left", async () => {

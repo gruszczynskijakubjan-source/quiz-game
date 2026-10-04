@@ -6,6 +6,7 @@ import { SessionLifecycleService } from "./session-lifecycle.service.js";
 import { RoundOrchestratorService } from "./round-orchestrator.service.js";
 import { PictureRevealOrchestratorService } from "./picture-reveal-orchestrator.service.js";
 import { FamiliadaOrchestratorService } from "./familiada-orchestrator.service.js";
+import { MusicPlaybackOrchestratorService } from "./music-playback-orchestrator.service.js";
 import { TimeoutSchedulerService } from "./timeout-scheduler.service.js";
 import { SessionGateway } from "./session.gateway.js";
 
@@ -56,6 +57,7 @@ function createGatewayHarness(): {
     pictureOrchestrator,
     familiadaOrchestrator,
     scheduler,
+    new MusicPlaybackOrchestratorService(),
   );
   (gateway as unknown as { server: Server }).server = fakeServer;
 

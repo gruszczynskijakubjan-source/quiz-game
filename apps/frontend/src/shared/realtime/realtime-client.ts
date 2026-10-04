@@ -4,6 +4,8 @@ import {
   CLASSIC_QUIZ_GAME_MODE_ID,
   FAMILIADA_GAME_MODE_ID,
   GUESS_THE_PICTURE_GAME_MODE_ID,
+  GUESS_THE_MUSIC_GAME_MODE_ID,
+  type MusicPlaybackActionPayload,
 } from "@quiz-game/contracts";
 import type {
   ActionResult,
@@ -132,6 +134,15 @@ function applyGameEvent(event: GameEvent): void {
     case "moderatorAnswerRevealed":
       store.setModeratorAnswer(event.questionId, event.answerText);
       return;
+    case "musicQuestionPresented":
+      syncServerClock(event.serverNowEpochMs);
+      store.setActiveGameMode(GUESS_THE_MUSIC_GAME_MODE_ID);
+      store.setMusicQuestionPresented(event);
+      return;
+    case "musicPlaybackChanged":
+      syncServerClock(event.serverNowEpochMs);
+      store.setMusicPlayback(event);
+      return;
   }
 }
 
@@ -158,6 +169,8 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("familiadaBoardChanged", applyGameEvent);
   socket.on("familiadaAnswerKeyRevealed", applyGameEvent);
   socket.on("moderatorAnswerRevealed", applyGameEvent);
+  socket.on("musicQuestionPresented", applyGameEvent);
+  socket.on("musicPlaybackChanged", applyGameEvent);
 
   return socket;
 }
@@ -293,6 +306,13 @@ export function setPictureFullscreen(
   payload: SetPictureFullscreenPayload,
 ): Promise<ActionResult> {
   return emitAction(socket, "moderator.setPictureFullscreen", payload);
+}
+
+export function controlMusicPlayback(
+  socket: Socket,
+  payload: MusicPlaybackActionPayload,
+): Promise<ActionResult> {
+  return emitAction(socket, "moderator.musicPlayback", payload);
 }
 
 // --- Familiada -----------------------------------------------------------

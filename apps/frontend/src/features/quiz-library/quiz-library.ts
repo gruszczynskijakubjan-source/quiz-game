@@ -16,6 +16,7 @@ import { fantasyQuiz } from "./quizzes/fantasy.js";
 import { cinemaQuiz } from "./quizzes/cinema.js";
 import { programmingQuiz } from "./quizzes/programming.js";
 import { generalQuiz } from "./quizzes/general.js";
+import { CLASSICAL_MUSIC_FRAGMENT_COUNT, createClassicalMusicQuiz } from "./quizzes/music.js";
 
 /**
  * The predefined quizzes a moderator can start a game with, or swap to
@@ -57,6 +58,13 @@ export const QUIZ_LIBRARY: ReadonlyArray<LibraryEntry> = [
   libraryEntry(cinemaQuiz, themeFor(COLD_CASE_FILES_THEME_ID)),
   libraryEntry(programmingQuiz, astraSignalTheme),
   libraryEntry(generalQuiz, astraSignalTheme),
+  {
+    id: "library-music-classical",
+    title: "Zgadnij melodię: klasyka",
+    summary: `${CLASSICAL_MUSIC_FRAGMENT_COUNT} fragmentów muzyki klasycznej · 30 s na utwór`,
+    theme: themeFor(CHRONICLE_THEME_ID),
+    createQuiz: createClassicalMusicQuiz,
+  },
   {
     id: "library-familiada",
     title: "Familiada",

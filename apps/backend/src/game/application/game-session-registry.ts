@@ -96,6 +96,14 @@ export class GameSession {
   /** The "guess-the-picture" mode's "timer" reveal start time, so a rejoining client can compute how far the reveal has progressed. Null outside that mode/reveal style. */
   public pictureRevealStartEpochMs: number | null = null;
 
+  /** The "guess-the-music" fragment's position: this many ms in, plus time since musicPlaybackStartEpochMs while playing (null = paused). */
+  public musicPlaybackOffsetMs = 0;
+
+  public musicPlaybackStartEpochMs: number | null = null;
+
+  /** Whether it was someone buzzing in that stopped the fragment, so a rejection plays it on but a moderator's pause stays put. */
+  public musicPausedForAnswer = false;
+
   /** The "familiada" mode's board state — which slots are revealed, how many strikes the controlling team has taken, who has control, and whether the other team is on their one steal attempt. Reset every time a new question begins. */
   public familiadaRevealedAnswerIndices: number[] = [];
   public familiadaStrikes = 0;

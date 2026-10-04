@@ -1,4 +1,8 @@
-import { CLASSIC_QUIZ_GAME_MODE_ID, GUESS_THE_PICTURE_GAME_MODE_ID } from "@quiz-game/contracts";
+import {
+  CLASSIC_QUIZ_GAME_MODE_ID,
+  GUESS_THE_MUSIC_GAME_MODE_ID,
+  GUESS_THE_PICTURE_GAME_MODE_ID,
+} from "@quiz-game/contracts";
 import { useGameSessionStore } from "../stores/game-session-store.js";
 import { useRealtimeSocket } from "../realtime/realtime-socket-context.js";
 import { switchRound } from "../realtime/realtime-client.js";
@@ -51,6 +55,8 @@ function modeLabel(gameModeId: string, t: TFunction): string {
       return t("creator.roundModeClassicQuiz");
     case GUESS_THE_PICTURE_GAME_MODE_ID:
       return t("creator.roundModeGuessThePicture");
+    case GUESS_THE_MUSIC_GAME_MODE_ID:
+      return t("creator.roundModeGuessTheMusic");
     default:
       return gameModeId;
   }
