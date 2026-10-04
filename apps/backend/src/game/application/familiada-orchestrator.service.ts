@@ -36,6 +36,7 @@ export interface FamiliadaBoardState {
   readonly stealTeamId: string | null;
   readonly isOpponentConferring: boolean;
   readonly isResolved: boolean;
+  readonly stealOutcome: "won" | "missed" | null;
 }
 
 /**
@@ -145,6 +146,7 @@ export class FamiliadaOrchestratorService {
         !session.familiadaIsStealPhase &&
         !session.familiadaPotAwarded,
       isResolved: session.familiadaPotAwarded,
+      stealOutcome: session.familiadaStealOutcome,
     };
   }
 
@@ -250,10 +252,12 @@ export class FamiliadaOrchestratorService {
     session.familiadaCurrentAnswererPlayerId = null;
 
     if (answerIndex === null || session.familiadaRevealedAnswerIndices.includes(answerIndex)) {
+      session.familiadaStealOutcome = "missed";
       return { correct: false };
     }
 
     this.revealAnswer(session, answerIndex);
+    session.familiadaStealOutcome = "won";
     return { correct: true };
   }
 
@@ -400,6 +404,7 @@ export class FamiliadaOrchestratorService {
     session.familiadaFaceoffAttemptedPlayerIds = [];
     session.familiadaStealTeamId = null;
     session.familiadaPotAwarded = false;
+    session.familiadaStealOutcome = null;
 
     const answerKey = this.answerKeyFor(question.answerKey);
 

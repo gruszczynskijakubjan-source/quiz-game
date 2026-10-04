@@ -191,6 +191,27 @@ export const FAMILIADA_STAGE_STYLES = `
   font-size: clamp(1.1rem, 3vw, 1.7rem);
 }
 
+/* A missed steal: one X the height of all three lamps together. */
+.fam-strike--big {
+  height: calc(var(--fam-module-h) * 3 + 0.7rem);
+}
+
+.fam-strike--big .fam-dots {
+  font-size: clamp(3.4rem, 9vw, 5.6rem);
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  .fam-strike--big {
+    width: calc(var(--fam-module-w) * 3 + 0.7rem);
+    height: var(--fam-module-h);
+  }
+
+  .fam-strike--big .fam-dots {
+    font-size: clamp(1.6rem, 6vw, 2.4rem);
+  }
+}
+
 /* --- The board ----------------------------------------------------- */
 
 .fam-board {

@@ -109,6 +109,7 @@ export class GameSession {
    * happens after that, and must not pay it a second time.
    */
   public familiadaPotAwarded = false;
+  public familiadaStealOutcome: "won" | "missed" | null = null;
 
   private lastActivityAtEpochMs: number;
 

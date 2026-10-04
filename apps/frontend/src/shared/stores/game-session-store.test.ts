@@ -300,6 +300,7 @@ describe("useGameSessionStore", () => {
       stealTeamId: null,
       isOpponentConferring: false,
       isResolved: false,
+      stealOutcome: null,
     });
 
     expect(useGameSessionStore.getState().familiadaQuestion).toMatchObject({

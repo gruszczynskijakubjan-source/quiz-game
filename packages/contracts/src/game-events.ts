@@ -277,6 +277,8 @@ export const familiadaBoardChangedEventSchema = z.object({
   isOpponentConferring: z.boolean(),
   /** Set once the question's pot has been awarded, so the moderator knows only the mop-up is left. */
   isResolved: z.boolean(),
+  /** How the single steal attempt went, once it has been judged — a miss is shown as one big X across the stealing side's lamps. */
+  stealOutcome: z.enum(["won", "missed"]).nullable(),
 });
 export type FamiliadaBoardChangedEvent = z.infer<typeof familiadaBoardChangedEventSchema>;
 

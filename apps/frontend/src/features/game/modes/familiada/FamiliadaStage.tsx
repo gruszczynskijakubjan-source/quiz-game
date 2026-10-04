@@ -82,9 +82,9 @@ export function FamiliadaStage({
 
         {/* The strike lamps flank the board, one tower each side, as on the set. */}
         <div className="fam-board-row">
-          <StrikeTower strikes={question.strikes} />
+          <StrikeTower {...towerStateFor(question, teams, "left")} />
           <FamiliadaBoard question={question} />
-          <StrikeTower strikes={question.strikes} />
+          <StrikeTower {...towerStateFor(question, teams, "right")} />
         </div>
 
         {podiums.length > 0 && (
@@ -118,22 +118,58 @@ export function FamiliadaStage({
   );
 }
 
+type TowerSide = "left" | "right";
+
+interface TowerState {
+  readonly lit: number;
+  readonly isStealMiss: boolean;
+}
+
 /**
- * One side's strike lamps. Both towers show the same count rather than a
- * count each: a strike belongs to the question, not to a side, and the
- * set's two towers are a mirrored pair for the room to read from either
- * angle.
+ * Each tower belongs to one team — the first team on the roster on the
+ * left, the second on the right — and only lights for that team's own
+ * misses, as on the set. The team working the board collects its X's one
+ * at a time; the other side gets a single attempt, so its miss is one big
+ * X across all three lamps at once rather than a count.
+ *
+ * Without teams there is still a side holding the board and a side trying
+ * to steal it, so the board-holder takes the left tower and the stealer
+ * the right.
  */
-function StrikeTower({ strikes }: { readonly strikes: number }): JSX.Element {
+function towerStateFor(
+  question: FamiliadaQuestion,
+  teams: ReadonlyArray<LobbyTeam>,
+  side: TowerSide,
+): TowerState {
+  const teamIdOnSide = teams[side === "left" ? 0 : 1]?.teamId ?? null;
+  const holdsBoard =
+    teams.length === 0 ? side === "left" : teamIdOnSide === question.controllingTeamId;
+  const isStealer = teams.length === 0 ? side === "right" : teamIdOnSide === question.stealTeamId;
+
+  return {
+    lit: holdsBoard && question.controllingPlayerId !== null ? question.strikes : 0,
+    isStealMiss: isStealer && question.stealOutcome === "missed",
+  };
+}
+
+function StrikeTower({ lit, isStealMiss }: TowerState): JSX.Element {
   return (
     <div className="fam-strike-tower" aria-hidden="true">
-      {Array.from({ length: MAX_FAMILIADA_STRIKES }, (_unused, index) => (
-        <span key={index} className={`fam-strike${index < strikes ? " fam-strike--lit" : ""}`}>
+      {isStealMiss ? (
+        <span className="fam-strike fam-strike--lit fam-strike--big">
           <span className="fam-glow">
             <span className="fam-dots">X</span>
           </span>
         </span>
-      ))}
+      ) : (
+        Array.from({ length: MAX_FAMILIADA_STRIKES }, (_unused, index) => (
+          <span key={index} className={`fam-strike${index < lit ? " fam-strike--lit" : ""}`}>
+            <span className="fam-glow">
+              <span className="fam-dots">X</span>
+            </span>
+          </span>
+        ))
+      )}
     </div>
   );
 }
@@ -191,23 +227,34 @@ function buildPodiums({
  */
 function useStrikeFlash(question: FamiliadaQuestion): string | null {
   const [flashKey, setFlashKey] = useState<string | null>(null);
-  const seenRef = useRef<{ questionId: string; strikes: number } | null>(null);
+  const seenRef = useRef<{
+    questionId: string;
+    strikes: number;
+    stealOutcome: FamiliadaQuestion["stealOutcome"];
+  } | null>(null);
   const audioPlayer = useAudioPlayer();
 
   useEffect(() => {
     const seen = seenRef.current;
-    seenRef.current = { questionId: question.questionId, strikes: question.strikes };
+    seenRef.current = {
+      questionId: question.questionId,
+      strikes: question.strikes,
+      stealOutcome: question.stealOutcome,
+    };
 
     if (seen === null || seen.questionId !== question.questionId) {
       setFlashKey(null);
       return;
     }
 
-    if (question.strikes > seen.strikes) {
-      setFlashKey(`${question.questionId}:${question.strikes}`);
+    // A missed steal is a miss too, even though it adds no strike.
+    const stealJustMissed = question.stealOutcome === "missed" && seen.stealOutcome !== "missed";
+
+    if (question.strikes > seen.strikes || stealJustMissed) {
+      setFlashKey(`${question.questionId}:${question.strikes}:${question.stealOutcome ?? ""}`);
       audioPlayer.play("wrongAnswer");
     }
-  }, [question.questionId, question.strikes, audioPlayer]);
+  }, [question.questionId, question.strikes, question.stealOutcome, audioPlayer]);
 
   return flashKey;
 }

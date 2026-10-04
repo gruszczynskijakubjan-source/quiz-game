@@ -108,6 +108,7 @@ export interface FamiliadaQuestion {
   readonly stealTeamId: string | null;
   readonly isOpponentConferring: boolean;
   readonly isResolved: boolean;
+  readonly stealOutcome: "won" | "missed" | null;
 }
 
 interface GameSessionState {
@@ -401,6 +402,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
         stealTeamId: null,
         isOpponentConferring: false,
         isResolved: false,
+        stealOutcome: null,
       },
       currentQuestionPhase: "buzzInPhase",
       phaseDeadlineEpochMs: null,
@@ -428,6 +430,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               stealTeamId: event.stealTeamId,
               isOpponentConferring: event.isOpponentConferring,
               isResolved: event.isResolved,
+              stealOutcome: event.stealOutcome,
             },
     }));
   },
@@ -513,6 +516,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               stealTeamId: result.currentFamiliadaQuestion.stealTeamId,
               isOpponentConferring: result.currentFamiliadaQuestion.isOpponentConferring,
               isResolved: result.currentFamiliadaQuestion.isResolved,
+              stealOutcome: result.currentFamiliadaQuestion.stealOutcome,
             },
       familiadaAnswerKey: result.currentFamiliadaQuestion?.moderatorAnswerKey ?? null,
       pictureRevealPercent: result.currentPictureQuestion?.revealPercent ?? 0,

@@ -75,6 +75,7 @@ export interface RejoinedFamiliadaQuestion {
   readonly stealTeamId: string | null;
   readonly isOpponentConferring: boolean;
   readonly isResolved: boolean;
+  readonly stealOutcome: "won" | "missed" | null;
   /** Only populated for the rejoining player when they're the moderator — see familiadaAnswerKeyRevealedEvent. */
   readonly moderatorAnswerKey: ReadonlyArray<FamiliadaBoardSlot> | null;
 }
