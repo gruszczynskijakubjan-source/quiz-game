@@ -189,6 +189,9 @@ export const FAMILIADA_STAGE_STYLES = `
 
 .fam-strike .fam-dots {
   font-size: clamp(1.1rem, 3vw, 1.7rem);
+  /* Tracking adds space after every glyph, including the last, which
+     pushed a lone X off-centre in its lamp. */
+  letter-spacing: 0;
 }
 
 /* A missed steal: one X the height of all three lamps together. */

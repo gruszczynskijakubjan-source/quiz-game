@@ -2,6 +2,9 @@ import type { ThemeSoundTokens } from "@quiz-game/contracts";
 
 export type SoundEventName = keyof ThemeSoundTokens;
 
+/** How long a cue asked for before its sound pack loaded may still be played once it arrives. */
+const PENDING_EVENT_MAX_AGE_MS = 4000;
+
 const BACKGROUND_MUSIC_VOLUME = 0.35;
 /** How much of the loop's start/end is faded in/out so the seam where it wraps back to the beginning isn't an audible jump cut. */
 const BACKGROUND_LOOP_FADE_SECONDS = 2;
@@ -52,9 +55,12 @@ export class ThemeAudioPlayer implements AudioPlayer {
   private hasUnlocked = false;
   private muted = false;
 
+  private pendingEvent: { eventName: SoundEventName; requestedAtMs: number } | null = null;
+
   public constructor(private sounds: ThemeSoundTokens) {}
 
   public updateSounds(sounds: ThemeSoundTokens): void {
+    this.playPendingEventIfStillFresh(sounds);
     const backgroundChanged = sounds.background !== this.sounds.background;
     this.sounds = sounds;
 
@@ -90,6 +96,32 @@ export class ThemeAudioPlayer implements AudioPlayer {
     this.playBackgroundLoop();
   }
 
+  private playPendingEventIfStillFresh(sounds: ThemeSoundTokens): void {
+    const pending = this.pendingEvent;
+
+    if (pending === null) {
+      return;
+    }
+
+    // Late is fine; much later is not — a sting arriving after the moment
+    // it belonged to is worse than none.
+    if (Date.now() - pending.requestedAtMs > PENDING_EVENT_MAX_AGE_MS) {
+      this.pendingEvent = null;
+      return;
+    }
+
+    // A theme switch passes through an empty set of sounds on its way to
+    // the new pack (the old pack is cleared before the new one resolves),
+    // so a cue still missing here may yet arrive — keep waiting for it.
+    if (sounds[pending.eventName] === undefined) {
+      return;
+    }
+
+    this.pendingEvent = null;
+    this.sounds = sounds;
+    this.play(pending.eventName);
+  }
+
   public play(eventName: SoundEventName): void {
     if (this.muted) {
       return;
@@ -98,6 +130,11 @@ export class ThemeAudioPlayer implements AudioPlayer {
     const url = this.sounds[eventName];
 
     if (url === undefined) {
+      // Sound packs load lazily, so the cue that opens a mode can be asked
+      // for a moment before that mode's pack has arrived. Hold on to it
+      // briefly rather than dropping it — updateSounds plays it if the
+      // pack lands in time.
+      this.pendingEvent = { eventName, requestedAtMs: Date.now() };
       return;
     }
 

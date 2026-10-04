@@ -55,6 +55,46 @@ describe("ThemeAudioPlayer", () => {
     expect(constructedAudios).toHaveLength(1);
   });
 
+  it("plays a cue asked for just before its sound pack arrived", () => {
+    const player = new ThemeAudioPlayer({});
+    player.unlock();
+
+    player.play("gameIntro");
+    player.updateSounds({ gameIntro: "https://example.com/intro.mp3" });
+
+    expect(constructedAudios.some((audio) => audio.src === "https://example.com/intro.mp3")).toBe(
+      true,
+    );
+  });
+
+  it("keeps waiting through the empty set a theme switch passes through", () => {
+    const player = new ThemeAudioPlayer({ buzzIn: "https://example.com/old-pack.mp3" });
+    player.unlock();
+
+    player.play("gameIntro");
+    player.updateSounds({});
+    player.updateSounds({ gameIntro: "https://example.com/intro.mp3" });
+
+    expect(constructedAudios.some((audio) => audio.src === "https://example.com/intro.mp3")).toBe(
+      true,
+    );
+  });
+
+  it("drops a cue whose sound pack arrived too late to belong to it", () => {
+    vi.useFakeTimers();
+    const player = new ThemeAudioPlayer({});
+    player.unlock();
+
+    player.play("gameIntro");
+    vi.advanceTimersByTime(10_000);
+    player.updateSounds({ gameIntro: "https://example.com/intro.mp3" });
+
+    expect(constructedAudios.some((audio) => audio.src === "https://example.com/intro.mp3")).toBe(
+      false,
+    );
+    vi.useRealTimers();
+  });
+
   it("plays the configured URL for a sound event", () => {
     const player = new ThemeAudioPlayer({ buzzIn: "https://example.com/buzz.mp3" });
 
