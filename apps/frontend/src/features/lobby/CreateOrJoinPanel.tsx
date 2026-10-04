@@ -18,6 +18,7 @@ import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 import { DemoQuizButton } from "../../shared/ui/DemoQuizButton.js";
+import { ToggleSwitch } from "../../shared/ui/ToggleSwitch.js";
 import { importQuizFile } from "./import-quiz-file.js";
 import { createDemoPictureQuiz } from "./demo-picture-quiz.js";
 import { createDemoFamiliadaQuiz } from "./demo-familiada-quiz.js";
@@ -221,19 +222,6 @@ export function CreateOrJoinPanel(): JSX.Element {
         </Field>
       )}
 
-      {mode === "join" && (
-        <label
-          style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem" }}
-        >
-          <input
-            type="checkbox"
-            checked={joinAsObserver}
-            onChange={(event) => setJoinAsObserver(event.target.checked)}
-          />
-          {t("createJoin.joinAsObserver")}
-        </label>
-      )}
-
       <Field label={t("createJoin.yourName")}>
         <input
           value={displayName}
@@ -242,6 +230,15 @@ export function CreateOrJoinPanel(): JSX.Element {
           style={inputStyle}
         />
       </Field>
+
+      {mode === "join" && (
+        <ToggleSwitch
+          checked={joinAsObserver}
+          onChange={setJoinAsObserver}
+          label={t("createJoin.joinAsObserver")}
+          hint={t("createJoin.joinAsObserverHint")}
+        />
+      )}
 
       {mode === "create" && (
         <Field label={t("createJoin.quizFile")}>
