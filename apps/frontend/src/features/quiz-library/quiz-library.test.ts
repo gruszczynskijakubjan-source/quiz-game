@@ -60,7 +60,7 @@ describe("quiz library", () => {
   );
 
   it.each(standardEntries.map((entry) => [entry.title, entry] as const))(
-    "%s pictures are self-contained images, so they work offline",
+    "%s pictures are photos from Wikimedia Commons",
     (_title, entry) => {
       const pictureQuestions = entry
         .createQuiz()
@@ -69,7 +69,7 @@ describe("quiz library", () => {
 
       for (const question of pictureQuestions) {
         const key = guessThePictureAnswerKeySchema.parse(question.answerKey);
-        expect(key.imageUrl.startsWith("data:image/svg+xml")).toBe(true);
+        expect(key.imageUrl).toMatch(/^https:\/\/[a-z]+\.wikimedia\.org\//);
       }
     },
   );

@@ -23,7 +23,8 @@ export interface LibraryQuestion {
 }
 
 export interface LibraryPicture {
-  readonly emoji: string;
+  /** A photo on Wikimedia Commons, under a free licence — see picture-credits.md. */
+  readonly imageUrl: string;
   readonly answer: string;
 }
 
@@ -36,9 +37,9 @@ export function q(
   return { prompt, correct, wrong };
 }
 
-/** One picture: the emoji drawn on the card, and what counts as a right guess. */
-export function p(emoji: string, answer: string): LibraryPicture {
-  return { emoji, answer };
+/** One picture: the photo to reveal, and what counts as a right guess. */
+export function p(imageUrl: string, answer: string): LibraryPicture {
+  return { imageUrl, answer };
 }
 
 export interface LibraryQuizDefinition {
@@ -47,8 +48,6 @@ export interface LibraryQuizDefinition {
   readonly questions: ReadonlyArray<LibraryQuestion>;
   readonly blurPictures: ReadonlyArray<LibraryPicture>;
   readonly mosaicPictures: ReadonlyArray<LibraryPicture>;
-  /** Two background colours for the picture cards, in the quiz's theme's mood. */
-  readonly pictureBackdrop: readonly [string, string];
 }
 
 const ANSWER_SLOTS = 4;
@@ -69,27 +68,6 @@ function toAnswerKey(question: LibraryQuestion, position: number): ClassicQuizAn
   return { options, correctOptionIndex };
 }
 
-/**
- * A picture card as an inline SVG: one large emoji on a two-tone
- * gradient. Inline rather than a link to a photo so the quiz works on a
- * LAN with no internet, can never go stale, and carries no third-party
- * image rights. The emoji is drawn by whatever emoji font the viewing
- * device has, so it looks native on every phone.
- */
-function pictureCard(emoji: string, [from, to]: readonly [string, string]): string {
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">` +
-    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
-    `<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/>` +
-    `</linearGradient></defs>` +
-    `<rect width="800" height="600" fill="url(#g)"/>` +
-    `<text x="400" y="320" text-anchor="middle" dominant-baseline="middle" font-size="380" ` +
-    `font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">${emoji}</text>` +
-    `</svg>`;
-
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
 function pictureRound(
   definition: LibraryQuizDefinition,
   revealStyle: RevealStyle,
@@ -106,7 +84,7 @@ function pictureRound(
       orderIndex: index,
       prompt: PICTURE_PROMPT,
       answerKey: {
-        imageUrl: pictureCard(picture.emoji, definition.pictureBackdrop),
+        imageUrl: picture.imageUrl,
         answer: picture.answer,
       } satisfies GuessThePictureAnswerKey,
     })),

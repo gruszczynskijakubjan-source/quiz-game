@@ -4,7 +4,6 @@ import { p, q, type LibraryQuizDefinition } from "../define-library-quiz.js";
 export const fantasyQuiz: LibraryQuizDefinition = {
   id: "library-fantasy",
   title: "Fantasy",
-  pictureBackdrop: ["#efe4c8", "#8a6f3e"],
   questions: [
     // Łatwe
     q("Kto napisał „Władcę Pierścieni”?", "J.R.R. Tolkien", [
@@ -91,27 +90,87 @@ export const fantasyQuiz: LibraryQuizDefinition = {
     q("W którym roku ukazał się „Hobbit” Tolkiena?", "1937", ["1954", "1925", "1949"]),
   ],
   blurPictures: [
-    p("🐉", "Smok"),
-    p("💍", "Pierścień"),
-    p("🧝", "Elf"),
-    p("🦄", "Jednorożec"),
-    p("🧙", "Czarodziej"),
-    p("🏰", "Zamek"),
-    p("🐺", "Wilk (szkoła wiedźminów)"),
-    p("👑", "Korona"),
-    p("🧌", "Troll"),
-    p("🧚", "Wróżka"),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Sculpture_of_a_dragon_in_Yongdusan_Park.jpg/960px-Sculpture_of_a_dragon_in_Yongdusan_Park.jpg",
+      "Smok",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Roman_ring-IMG_4686.jpg/960px-Roman_ring-IMG_4686.jpg",
+      "Pierścień",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Hobbit_holes_reflected_in_water.jpg/960px-Hobbit_holes_reflected_in_water.jpg",
+      "Domek hobbita (Hobbiton)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Gm%C3%BCnd-Einhorn-3.jpg/960px-Gm%C3%BCnd-Einhorn-3.jpg",
+      "Jednorożec",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/2016-02-20_Crystal_Ball_%28Wuppertal_hilft_2016%29_026.jpg/960px-2016-02-20_Crystal_Ball_%28Wuppertal_hilft_2016%29_026.jpg",
+      "Kryształowa kula",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Neuschwanstein_Castle_2024.jpg/960px-Neuschwanstein_Castle_2024.jpg",
+      "Zamek",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Scandinavian_grey_wolf_Canis_lupus.jpg/960px-Scandinavian_grey_wolf_Canis_lupus.jpg",
+      "Wilk (szkoła wiedźminów)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Die_britischen_Royal_Crown_Jewels.png/960px-Die_britischen_Royal_Crown_Jewels.png",
+      "Korona",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Troles%2C_%C3%85lesund%2C_Noruega%2C_2019-09-01%2C_DD_89.jpg/960px-Troles%2C_%C3%85lesund%2C_Noruega%2C_2019-09-01%2C_DD_89.jpg",
+      "Troll",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Fly_Agaric_mushroom_2.jpg/960px-Fly_Agaric_mushroom_2.jpg",
+      "Muchomor (las z baśni)",
+    ),
   ],
   mosaicPictures: [
-    p("🗡️", "Miecz"),
-    p("🏹", "Łuk (Legolas)"),
-    p("🧜", "Syrena"),
-    p("🌋", "Wulkan (Góra Przeznaczenia)"),
-    p("🛡️", "Tarcza"),
-    p("🧛", "Wampir"),
-    p("🌲", "Las (Fangorn)"),
-    p("🧞", "Dżin"),
-    p("🔥", "Ogień"),
-    p("📜", "Zwój"),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Sword_and_Scabbard_MET_sf1999-94b-ds1.jpg/960px-Sword_and_Scabbard_MET_sf1999-94b-ds1.jpg",
+      "Miecz",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Giuliano-Faletti-Guillaume-Quetel-Butts-Shiloh-Terni2022-3D-longbow.jpg/960px-Giuliano-Faletti-Guillaume-Quetel-Butts-Shiloh-Terni2022-3D-longbow.jpg",
+      "Łuk (Legolas)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/The_Mermaid_statue.jpg/960px-The_Mermaid_statue.jpg",
+      "Syrena",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/001_Volcano_eruption_of_Litli-Hr%C3%BAtur_in_Iceland_in_2023_Photo_by_Giles_Laurent.jpg/960px-001_Volcano_eruption_of_Litli-Hr%C3%BAtur_in_Iceland_in_2023_Photo_by_Giles_Laurent.jpg",
+      "Wulkan (Góra Przeznaczenia)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Dresden%2C_R%C3%BCstkammer_%28Dezember_2023%29.jpg/960px-Dresden%2C_R%C3%BCstkammer_%28Dezember_2023%29.jpg",
+      "Rycerz w zbroi",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Bat_%28Flying_Fox_%3F%29_%282209076299%29.jpg/960px-Bat_%28Flying_Fox_%3F%29_%282209076299%29.jpg",
+      "Nietoperz (wampir)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Fanal_%28Madeira%2C_Portugal%29%2C_Lorbeerwald_--_2025_--_1532.jpg/960px-Fanal_%28Madeira%2C_Portugal%29%2C_Lorbeerwald_--_2025_--_1532.jpg",
+      "Las (Fangorn)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Brass_Nilavilakku_Kerala_Oil_Lamp.jpg/960px-Brass_Nilavilakku_Kerala_Oil_Lamp.jpg",
+      "Lampa (dżin)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Campfire_flames_at_night.jpg/960px-Campfire_flames_at_night.jpg",
+      "Ogień",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Megillat_Ester_scroll_-_Jewish_Museum_and_Tolerance_Center.jpg/960px-Megillat_Ester_scroll_-_Jewish_Museum_and_Tolerance_Center.jpg",
+      "Zwój",
+    ),
   ],
 };

@@ -4,7 +4,6 @@ import { p, q, type LibraryQuizDefinition } from "../define-library-quiz.js";
 export const programmingQuiz: LibraryQuizDefinition = {
   id: "library-programming",
   title: "Programowanie",
-  pictureBackdrop: ["#0b1020", "#1c5a6b"],
   questions: [
     // Łatwe
     q("Co oznacza skrót HTML?", "HyperText Markup Language", [
@@ -71,27 +70,87 @@ export const programmingQuiz: LibraryQuizDefinition = {
     ),
   ],
   blurPictures: [
-    p("🐍", "Wąż (Python)"),
-    p("☕", "Kawa (Java)"),
-    p("🦀", "Krab (Rust)"),
-    p("🐧", "Pingwin (Linux)"),
-    p("🐳", "Wieloryb (Docker)"),
-    p("🐛", "Robak (bug)"),
-    p("💾", "Dyskietka (zapisz)"),
-    p("⌨️", "Klawiatura"),
-    p("🖱️", "Myszka"),
-    p("🦊", "Lis (Firefox)"),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Python-regius-kopf-k%C3%B6nigspython.jpg/960px-Python-regius-kopf-k%C3%B6nigspython.jpg",
+      "Wąż (Python)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Espresso_Coffee_01.jpg/960px-Espresso_Coffee_01.jpg",
+      "Kawa (Java)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Christmas_Island_Red_Crab.jpg/960px-Christmas_Island_Red_Crab.jpg",
+      "Krab (Rust)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Penguin_in_Antarctica_jumping_out_of_the_water.jpg/960px-Penguin_in_Antarctica_jumping_out_of_the_water.jpg",
+      "Pingwin (Linux)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Humpback_whale_%28Megaptera_novaeangliae%29_calf_Moorea_2.jpg/960px-Humpback_whale_%28Megaptera_novaeangliae%29_calf_Moorea_2.jpg",
+      "Wieloryb (Docker)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Close-up_view_of_a_bioluminescent_beetle_Elateroidea.jpg/960px-Close-up_view_of_a_bioluminescent_beetle_Elateroidea.jpg",
+      "Robak (bug)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/2023_Dyskietki_Verbatim_DataLifePlus.jpg/960px-2023_Dyskietki_Verbatim_DataLifePlus.jpg",
+      "Dyskietka (zapisz)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Backlit_keyboard.jpg/960px-Backlit_keyboard.jpg",
+      "Klawiatura",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Arcoxia_Mini_Optical_Mouse_-_optical_mouse_sensor_C1165-2350.jpg/960px-Arcoxia_Mini_Optical_Mouse_-_optical_mouse_sensor_C1165-2350.jpg",
+      "Myszka",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Red_Fox_drinking_from_a_lake_in_Gennevilliers%2C_France.jpg/960px-Red_Fox_drinking_from_a_lake_in_Gennevilliers%2C_France.jpg",
+      "Lis (Firefox)",
+    ),
   ],
   mosaicPictures: [
-    p("🐘", "Słoń (PHP / PostgreSQL)"),
-    p("☁️", "Chmura (cloud)"),
-    p("🔒", "Kłódka (bezpieczeństwo)"),
-    p("🤖", "Robot (AI)"),
-    p("🖥️", "Monitor"),
-    p("⚛️", "Atom (React)"),
-    p("🔑", "Klucz (klucz API)"),
-    p("🍎", "Jabłko (Apple)"),
-    p("💡", "Żarówka (pomysł)"),
-    p("📡", "Antena"),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/African_bush_elephants_%28Loxodonta_africana%29_female_with_six-week-old_baby.jpg/960px-African_bush_elephants_%28Loxodonta_africana%29_female_with_six-week-old_baby.jpg",
+      "Słoń (PHP / PostgreSQL)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Cumulus_humilis_-_39.jpg/960px-Cumulus_humilis_-_39.jpg",
+      "Chmura (cloud)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Love_padlocks_on_the_Butchers%27_Bridge_%28Ljubljana%29.jpg/960px-Love_padlocks_on_the_Butchers%27_Bridge_%28Ljubljana%29.jpg",
+      "Kłódka (bezpieczeństwo)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/SIFY_Gachibowli_Hyderabad_India_Nov22_A7C_04695.jpg/960px-SIFY_Gachibowli_Hyderabad_India_Nov22_A7C_04695.jpg",
+      "Serwerownia",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/EIZO_Foris_FG2421_VGA_computer_monitor_displaying_test_pattern.png/960px-EIZO_Foris_FG2421_VGA_computer_monitor_displaying_test_pattern.png",
+      "Monitor",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Western_Digital_WD93044A_PCB_top_view.jpg/960px-Western_Digital_WD93044A_PCB_top_view.jpg",
+      "Płytka drukowana",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Hoyt%27s_A_bunch_of_keys_polished_up_to_date._LCCN2014636414.jpg/960px-Hoyt%27s_A_bunch_of_keys_polished_up_to_date._LCCN2014636414.jpg",
+      "Klucze (klucz API)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Kullu_Valley%2C_Vashisht%2C_Manali%2C_Apples%2C_India.jpg/960px-Kullu_Valley%2C_Vashisht%2C_Manali%2C_Apples%2C_India.jpg",
+      "Jabłko (Apple)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Lamp_with_lit_incandescent_light_bulb_and_black_background.jpg/960px-Lamp_with_lit_incandescent_light_bulb_and_black_background.jpg",
+      "Żarówka (pomysł)",
+    ),
+    p(
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Observatorio_espacial_ALMA%2C_Atacama%2C_Chile%2C_2016-02-06%2C_DD_10.JPG/960px-Observatorio_espacial_ALMA%2C_Atacama%2C_Chile%2C_2016-02-06%2C_DD_10.JPG",
+      "Antena",
+    ),
   ],
 };
