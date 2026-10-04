@@ -1,5 +1,11 @@
 import { useId, useRef, useState, type DragEvent } from "react";
 
+/** How strongly the accent tints the zone in each state, in percent. */
+const TINT_DRAGGING = 16;
+const TINT_ACTIVE = 8;
+const TINT_FILLED = 5;
+const TINT_ICON = 14;
+
 /**
  * A file picker you can drop a file onto as well as click. The browser's
  * own file input is a grey button and a "no file chosen" label that
@@ -28,6 +34,8 @@ export function FileDropZone({
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
   function acceptsFile(file: File): boolean {
     return accept
@@ -51,38 +59,63 @@ export function FileDropZone({
   }
 
   const isFilled = fileName !== null;
+  const isActive = isDragging || isHovered || isFocused;
+  const look = zoneLook({ isDragging, isActive, isFilled });
 
   return (
     <label
       htmlFor={inputId}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onDragEnter={(event) => {
+        event.preventDefault();
+        setIsDragging(true);
+      }}
       onDragOver={(event) => {
         event.preventDefault();
         setIsDragging(true);
       }}
-      onDragLeave={() => setIsDragging(false)}
+      onDragLeave={(event) => {
+        // Leaving for one of the zone's own children is not leaving the zone.
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setIsDragging(false);
+        }
+      }}
       onDrop={handleDrop}
       style={{
         position: "relative",
         display: "grid",
         justifyItems: "center",
-        gap: "0.3rem",
-        padding: "1.1rem 1rem",
-        borderRadius: "12px",
-        border: `1.5px dashed ${
-          isDragging || isFilled ? "var(--theme-accent)" : "var(--theme-ink-muted)"
-        }`,
-        background: isDragging
-          ? "color-mix(in srgb, var(--theme-accent) 14%, transparent)"
-          : isFilled
-            ? "color-mix(in srgb, var(--theme-accent) 6%, transparent)"
-            : "transparent",
+        gap: "0.35rem",
+        padding: "1.25rem 1rem",
+        borderRadius: "14px",
+        border: `1.5px dashed ${look.border}`,
+        background: look.background,
+        boxShadow: isFocused
+          ? "0 0 0 3px color-mix(in srgb, var(--theme-accent) 25%, transparent)"
+          : "none",
+        transform: isDragging ? "scale(1.015)" : "scale(1)",
         textAlign: "center",
         cursor: "pointer",
-        transition: "background 150ms ease, border-color 150ms ease",
+        transition:
+          "background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease",
       }}
     >
-      <span aria-hidden="true" style={{ fontSize: "1.5rem", lineHeight: 1 }}>
-        {isFilled ? "📄" : "⬆️"}
+      <span
+        aria-hidden="true"
+        style={{
+          display: "grid",
+          placeItems: "center",
+          width: "2.6rem",
+          height: "2.6rem",
+          borderRadius: "50%",
+          color: look.icon,
+          background: look.iconBackground,
+          transform: isDragging ? "translateY(-3px)" : "translateY(0)",
+          transition: "color 160ms ease, background 160ms ease, transform 160ms ease",
+        }}
+      >
+        {isFilled ? <FileIcon /> : <UploadIcon />}
       </span>
       <span style={{ fontSize: "0.88rem", fontWeight: 600 }}>{isFilled ? fileName : title}</span>
       <span style={{ fontSize: "0.75rem", color: "var(--theme-ink-muted)" }}>{hint}</span>
@@ -101,6 +134,8 @@ export function FileDropZone({
           // Clearing lets the same file be picked again after a fix.
           event.target.value = "";
         }}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
         style={{
           position: "absolute",
           width: "1px",
@@ -111,4 +146,92 @@ export function FileDropZone({
       />
     </label>
   );
+}
+
+/** Line icons drawn in the current text colour, so they follow the zone's state. */
+function UploadIcon(): JSX.Element {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 15V4" />
+      <path d="m7 9 5-5 5 5" />
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </svg>
+  );
+}
+
+function FileIcon(): JSX.Element {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5" />
+      <path d="m9 14 2 2 4-4" />
+    </svg>
+  );
+}
+
+interface ZoneLook {
+  readonly border: string;
+  readonly background: string;
+  readonly icon: string;
+  readonly iconBackground: string;
+}
+
+/**
+ * The zone's colours for its current state, strongest first: a file being
+ * dragged over it, then hover or keyboard focus, then holding a file,
+ * then resting.
+ */
+function zoneLook({
+  isDragging,
+  isActive,
+  isFilled,
+}: {
+  readonly isDragging: boolean;
+  readonly isActive: boolean;
+  readonly isFilled: boolean;
+}): ZoneLook {
+  const accentTint = (percent: number): string =>
+    `color-mix(in srgb, var(--theme-accent) ${percent}%, transparent)`;
+
+  if (!isActive && !isFilled) {
+    return {
+      border: "color-mix(in srgb, var(--theme-ink-muted) 70%, transparent)",
+      background: "transparent",
+      icon: "var(--theme-ink-muted)",
+      iconBackground: "color-mix(in srgb, var(--theme-ink) 6%, transparent)",
+    };
+  }
+
+  let backgroundPercent = TINT_FILLED;
+
+  if (isDragging) {
+    backgroundPercent = TINT_DRAGGING;
+  } else if (isActive) {
+    backgroundPercent = TINT_ACTIVE;
+  }
+
+  return {
+    border: "var(--theme-accent)",
+    background: accentTint(backgroundPercent),
+    icon: "var(--theme-accent)",
+    iconBackground: accentTint(TINT_ICON),
+  };
 }
