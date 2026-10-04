@@ -48,23 +48,23 @@ function AppShell(): JSX.Element {
   const localIdentity = useGameSessionStore((state) => state.localIdentity);
   const activeTheme = useGameSessionStore((state) => state.activeTheme);
   const currentGameModeId = useGameSessionStore((state) => state.currentGameModeId);
-  const resolvedThemeSounds = useResolvedThemeSounds(activeTheme);
-  const sessionCode = useGameSessionStore((state) => state.sessionCode);
-  const { t } = useTranslation();
-
   /**
    * Familiada takes the page over. Its board is an imitation of a
    * specific display, and leaving the header and buttons in the
    * moderator's chosen theme framed that board in, say, Astra Signal's
    * teal — the set read as an embedded widget rather than as the screen.
    *
-   * Only what is seen is swapped. The session's own theme stays put in
-   * the store, so it comes back untouched when the moderator loads a
-   * different quiz, and the soundtrack keeps playing from it rather than
-   * cutting out for a mode that ships no audio of its own.
+   * The session's own theme stays put in the store, so it comes back
+   * untouched when the moderator loads a different quiz. The audio
+   * follows what is on screen rather than what is in the store, because
+   * the mode brings its own cues — and no background loop, since the show
+   * scores its moments and leaves the rest of the room quiet.
    */
   const presentedTheme =
     currentGameModeId === FAMILIADA_GAME_MODE_ID ? familiadaStageTheme : activeTheme;
+  const resolvedThemeSounds = useResolvedThemeSounds(presentedTheme);
+  const sessionCode = useGameSessionStore((state) => state.sessionCode);
+  const { t } = useTranslation();
 
   useEffect(() => {
     const connectedSocket = connectRealtimeClient(BACKEND_URL);

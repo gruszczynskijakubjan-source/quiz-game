@@ -43,6 +43,16 @@ export const themeSoundTokensSchema = z.object({
    */
   buttonPress: z.string().url().optional(),
   /**
+   * The sting that opens the game, played once as the first question goes
+   * up. Separate from questionIntro because a show's title music is not
+   * the same cue as the one between rounds — playing the long one before
+   * every question would be unbearable, and the short one at the start
+   * would be an anticlimax.
+   */
+  gameIntro: z.string().url().optional(),
+  /** The shorter sting before every question after the first. */
+  questionIntro: z.string().url().optional(),
+  /**
    * A looping background track for the whole session — the one sound
    * token that isn't a one-shot event cue, so the Audio Player treats it
    * differently (loop, lower volume, started once unlocked rather than

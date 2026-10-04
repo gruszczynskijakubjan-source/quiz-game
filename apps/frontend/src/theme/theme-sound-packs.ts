@@ -17,9 +17,12 @@ const soundPackLoaders: Record<string, () => Promise<{ default: ThemeSoundTokens
   "champions-league": () => import("./sound-packs/champions-league.js"),
   "cold-case-files": () => import("./sound-packs/cold-case-files.js"),
   "wizarding-academy": () => import("./sound-packs/wizarding-academy.js"),
+  // Keyed by the Familiada set's own palette id, since the mode swaps the
+  // page onto it while it runs (familiada-stage-theme.ts).
+  "familiada-stage": () => import("./sound-packs/familiada.js"),
 };
 
-/** Null for a theme id with no registered pack — a custom quiz's own uploaded theme, or a built-in one (like familiada-classic) that ships no audio of its own. */
+/** Null for a theme id with no registered pack — a custom quiz's own uploaded theme, for instance. */
 export async function loadThemeSoundPack(themeId: string): Promise<ThemeSoundTokens | null> {
   const loader = soundPackLoaders[themeId];
 

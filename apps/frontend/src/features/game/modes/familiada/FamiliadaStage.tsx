@@ -7,6 +7,7 @@ import type {
   TeamScore,
 } from "../../../../shared/stores/game-session-store.js";
 import { useTranslation } from "../../../../i18n/i18n-context.js";
+import { useAudioPlayer } from "../../../../shared/audio/audio-context.js";
 import { FamiliadaBoard } from "./FamiliadaBoard.js";
 import { FAMILIADA_STAGE_STYLES } from "./familiada-stage-styles.js";
 
@@ -43,6 +44,7 @@ export function FamiliadaStage({
 }): JSX.Element {
   const { t } = useTranslation();
   const strikeFlashKey = useStrikeFlash(question);
+  useQuestionIntroSound(question);
   const podiums = buildPodiums({ players, teams, playerScores, teamScores });
   const answerer = players.find((player) => player.playerId === question.currentAnswererPlayerId);
   const turnNotice = question.isOpponentConferring
@@ -136,6 +138,9 @@ function StrikeTower({ strikes }: { readonly strikes: number }): JSX.Element {
   );
 }
 
+/** Question numbers are 1-based, so the opening question is the one that gets the title music. */
+const FIRST_QUESTION_NUMBER = 1;
+
 interface Podium {
   readonly id: string;
   readonly name: string;
@@ -187,6 +192,7 @@ function buildPodiums({
 function useStrikeFlash(question: FamiliadaQuestion): string | null {
   const [flashKey, setFlashKey] = useState<string | null>(null);
   const seenRef = useRef<{ questionId: string; strikes: number } | null>(null);
+  const audioPlayer = useAudioPlayer();
 
   useEffect(() => {
     const seen = seenRef.current;
@@ -199,8 +205,55 @@ function useStrikeFlash(question: FamiliadaQuestion): string | null {
 
     if (question.strikes > seen.strikes) {
       setFlashKey(`${question.questionId}:${question.strikes}`);
+      audioPlayer.play("wrongAnswer");
     }
-  }, [question.questionId, question.strikes]);
+  }, [question.questionId, question.strikes, audioPlayer]);
 
   return flashKey;
+}
+
+/**
+ * The sting that opens a question: the long title music before the first
+ * one, the short one before each of the rest.
+ *
+ * On a fresh mount it only plays if the board is untouched. Mounting is
+ * not the same as the question starting — someone reconnecting, or just
+ * switching to the game tab, mounts this in the middle of a question, and
+ * announcing it at them then would be announcing something that already
+ * happened.
+ */
+function useQuestionIntroSound(question: FamiliadaQuestion): void {
+  const seenQuestionIdRef = useRef<string | null>(null);
+  const audioPlayer = useAudioPlayer();
+
+  useEffect(() => {
+    const seenQuestionId = seenQuestionIdRef.current;
+
+    if (seenQuestionId === question.questionId) {
+      return;
+    }
+
+    const isFirstMount = seenQuestionId === null;
+    seenQuestionIdRef.current = question.questionId;
+
+    const isUntouched =
+      question.revealedAnswers.length === 0 &&
+      question.strikes === 0 &&
+      question.controllingPlayerId === null;
+
+    if (isFirstMount && !isUntouched) {
+      return;
+    }
+
+    audioPlayer.play(
+      question.questionNumber === FIRST_QUESTION_NUMBER ? "gameIntro" : "questionIntro",
+    );
+  }, [
+    question.questionId,
+    question.questionNumber,
+    question.revealedAnswers.length,
+    question.strikes,
+    question.controllingPlayerId,
+    audioPlayer,
+  ]);
 }

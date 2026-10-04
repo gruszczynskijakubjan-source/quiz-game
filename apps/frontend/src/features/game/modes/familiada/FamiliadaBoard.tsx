@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../../../i18n/i18n-context.js";
+import { useAudioPlayer } from "../../../../shared/audio/audio-context.js";
 import type { FamiliadaQuestion } from "../../../../shared/stores/game-session-store.js";
 
 /**
@@ -86,6 +87,7 @@ export function FamiliadaBoard({
 function useFreshlyRevealed(question: FamiliadaQuestion): ReadonlySet<number> {
   const [freshIndices, setFreshIndices] = useState<ReadonlySet<number>>(() => new Set());
   const seenRef = useRef<{ questionId: string; indices: ReadonlySet<number> } | null>(null);
+  const audioPlayer = useAudioPlayer();
 
   useEffect(() => {
     const current = new Set(question.revealedAnswers.map((slot) => slot.index));
@@ -101,8 +103,15 @@ function useFreshlyRevealed(question: FamiliadaQuestion): ReadonlySet<number> {
 
     if (fresh.size > 0) {
       setFreshIndices(fresh);
+
+      // One cue per reveal, not one per slot — and none at all once the
+      // question is decided, because the mop-up turns over everything
+      // nobody reached, which is the opposite of a correct answer.
+      if (!question.isResolved) {
+        audioPlayer.play("correctAnswer");
+      }
     }
-  }, [question.questionId, question.revealedAnswers]);
+  }, [question.questionId, question.revealedAnswers, question.isResolved, audioPlayer]);
 
   return freshIndices;
 }
