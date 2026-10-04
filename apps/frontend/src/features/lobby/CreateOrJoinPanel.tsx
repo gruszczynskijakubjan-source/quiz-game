@@ -43,6 +43,9 @@ export function CreateOrJoinPanel(): JSX.Element {
   const [abcdOpensAutomatically, setAbcdOpensAutomatically] = useState(
     DEFAULT_MODE_CONFIG.abcdOpensAutomatically,
   );
+  const [abcdClosesAutomatically, setAbcdClosesAutomatically] = useState(
+    DEFAULT_MODE_CONFIG.abcdClosesAutomatically,
+  );
   const [buzzInTimeoutSeconds, setBuzzInTimeoutSeconds] = useState(
     DEFAULT_MODE_CONFIG.buzzInTimeoutMs / MS_PER_SECOND,
   );
@@ -139,6 +142,7 @@ export function CreateOrJoinPanel(): JSX.Element {
       setCustomQuiz(uploadedQuiz);
       void updateTimerSettings(socket, {
         abcdOpensAutomatically,
+        abcdClosesAutomatically,
         buzzInTimeoutMs: buzzInTimeoutSeconds * MS_PER_SECOND,
         abcdTimeoutMs: abcdTimeoutSeconds * MS_PER_SECOND,
         scope: "allQuestions",
@@ -252,6 +256,12 @@ export function CreateOrJoinPanel(): JSX.Element {
             label={t("timerSettings.autoOpenAbcd")}
             hint={t("timerSettings.autoOpenAbcdHint")}
           />
+          <ToggleSwitch
+            checked={abcdClosesAutomatically}
+            onChange={setAbcdClosesAutomatically}
+            label={t("timerSettings.autoCloseAbcd")}
+            hint={t("timerSettings.autoCloseAbcdHint")}
+          />
           <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
             <DurationStepper
               label={t("timerSettings.buzzInTimeout")}
@@ -263,6 +273,7 @@ export function CreateOrJoinPanel(): JSX.Element {
               label={t("timerSettings.abcdTimeout")}
               value={abcdTimeoutSeconds}
               onChange={setAbcdTimeoutSeconds}
+              disabled={!abcdClosesAutomatically}
             />
           </div>
         </div>
