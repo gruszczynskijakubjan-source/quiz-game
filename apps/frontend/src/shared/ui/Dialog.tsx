@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslation } from "../../i18n/i18n-context.js";
 
@@ -35,7 +36,11 @@ export function Dialog({
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [isOpen, onClose]);
 
-  return (
+  // Rendered into <body>, not where the Dialog sits in the tree: an
+  // ancestor with a transform (the lobby panel's entrance animation, for
+  // one) becomes the containing block for `position: fixed`, which shrank
+  // the dialog to that panel and let its text show through.
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -98,6 +103,7 @@ export function Dialog({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

@@ -18,6 +18,7 @@ import { DurationStepper } from "../../shared/ui/DurationStepper.js";
 import { importQuizFile } from "./import-quiz-file.js";
 import { Dialog } from "../../shared/ui/Dialog.js";
 import { QuizLibraryList } from "../quiz-library/QuizLibraryList.js";
+import { familiadaStageTheme } from "../game/modes/familiada/familiada-stage-theme.js";
 import type { LibraryEntry } from "../quiz-library/quiz-library.js";
 import { consumeJoinCodeFromUrl } from "../../app/join-link.js";
 
@@ -89,6 +90,7 @@ export function CreateOrJoinPanel(): JSX.Element {
     setUploadedTheme(result.theme);
     setSelectedLibraryId(null);
     setUploadedFileName(file.name);
+    setActiveTheme(result.theme);
   }
 
   function handleLibrarySelected(entry: LibraryEntry): void {
@@ -98,6 +100,10 @@ export function CreateOrJoinPanel(): JSX.Element {
     setSelectedLibraryId(entry.id);
     setUploadedFileName(null);
     setIsLibraryOpen(false);
+    // Dress the lobby in the chosen quiz's theme straight away, so the
+    // choice is visible before the session even exists. Familiada has no
+    // theme of its own and shows its set's palette instead.
+    setActiveTheme(entry.theme ?? familiadaStageTheme);
   }
 
   /**

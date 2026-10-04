@@ -29,8 +29,6 @@ export interface LibraryEntry {
   readonly id: string;
   readonly title: string;
   readonly summary: string;
-  /** Emoji shown on the entry's card in the picker. */
-  readonly icon: string;
   readonly theme: Theme | null;
   readonly createQuiz: () => Quiz;
 }
@@ -42,29 +40,27 @@ function themeFor(themeId: string): Theme {
   return findBuiltInTheme(themeId) ?? astraSignalTheme;
 }
 
-function libraryEntry(definition: LibraryQuizDefinition, icon: string, theme: Theme): LibraryEntry {
+function libraryEntry(definition: LibraryQuizDefinition, theme: Theme): LibraryEntry {
   return {
     id: definition.id,
     title: definition.title,
     summary: STANDARD_SUMMARY,
-    icon,
     theme,
     createQuiz: () => buildLibraryQuiz(definition),
   };
 }
 
 export const QUIZ_LIBRARY: ReadonlyArray<LibraryEntry> = [
-  libraryEntry(harryPotterQuiz, "⚡", themeFor(WIZARDING_ACADEMY_THEME_ID)),
-  libraryEntry(gamesQuiz, "🎮", themeFor(NEON_ARCADE_THEME_ID)),
-  libraryEntry(fantasyQuiz, "🐉", themeFor(CHRONICLE_THEME_ID)),
-  libraryEntry(cinemaQuiz, "🎬", themeFor(COLD_CASE_FILES_THEME_ID)),
-  libraryEntry(programmingQuiz, "💻", astraSignalTheme),
-  libraryEntry(generalQuiz, "🌍", astraSignalTheme),
+  libraryEntry(harryPotterQuiz, themeFor(WIZARDING_ACADEMY_THEME_ID)),
+  libraryEntry(gamesQuiz, themeFor(NEON_ARCADE_THEME_ID)),
+  libraryEntry(fantasyQuiz, themeFor(CHRONICLE_THEME_ID)),
+  libraryEntry(cinemaQuiz, themeFor(COLD_CASE_FILES_THEME_ID)),
+  libraryEntry(programmingQuiz, astraSignalTheme),
+  libraryEntry(generalQuiz, astraSignalTheme),
   {
     id: "library-familiada",
     title: "Familiada",
     summary: "5 pytań ankietowych · pojedynek, przejęcie, studio teleturnieju",
-    icon: "📺",
     theme: null,
     createQuiz: createDemoFamiliadaQuiz,
   },

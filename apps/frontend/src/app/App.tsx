@@ -52,6 +52,16 @@ function AppShell(): JSX.Element {
   const activeTheme = useGameSessionStore((state) => state.activeTheme);
   const currentGameModeId = useGameSessionStore((state) => state.currentGameModeId);
   /**
+   * A session whose quiz starts with Familiada already wears its set in
+   * the waiting room, so the moderator sees what they picked rather than
+   * the default theme until the first question.
+   */
+  const quizOpensWithFamiliada = useGameSessionStore(
+    (state) =>
+      state.sessionStatus === "lobby" &&
+      state.customQuiz?.rounds[0]?.gameModeId === FAMILIADA_GAME_MODE_ID,
+  );
+  /**
    * Familiada takes the page over. Its board is an imitation of a
    * specific display, and leaving the header and buttons in the
    * moderator's chosen theme framed that board in, say, Astra Signal's
@@ -64,7 +74,9 @@ function AppShell(): JSX.Element {
    * scores its moments and leaves the rest of the room quiet.
    */
   const presentedTheme =
-    currentGameModeId === FAMILIADA_GAME_MODE_ID ? familiadaStageTheme : activeTheme;
+    currentGameModeId === FAMILIADA_GAME_MODE_ID || quizOpensWithFamiliada
+      ? familiadaStageTheme
+      : activeTheme;
   const resolvedThemeSounds = useResolvedThemeSounds(presentedTheme);
   const sessionCode = useGameSessionStore((state) => state.sessionCode);
   const { t } = useTranslation();

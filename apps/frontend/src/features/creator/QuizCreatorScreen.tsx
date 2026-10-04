@@ -11,7 +11,7 @@ import {
   type Round,
   type Theme,
 } from "@quiz-game/contracts";
-import { ThemeProvider } from "../../theme/theme-provider.js";
+import { ThemeScope } from "../../theme/theme-provider.js";
 import { ThemeEditorForm } from "./ThemeEditorForm.js";
 import { ClassicQuizQuestionEditor } from "./ClassicQuizQuestionEditor.js";
 import { RoundSettingsEditor } from "./RoundSettingsEditor.js";
@@ -142,7 +142,7 @@ export function QuizCreatorScreen(): JSX.Element {
   }
 
   return (
-    <ThemeProvider theme={theme}>
+    <ThemeScope theme={theme} style={{ minHeight: "100%" }}>
       <div
         style={{
           maxWidth: "48rem",
@@ -248,6 +248,6 @@ export function QuizCreatorScreen(): JSX.Element {
           )}
         </section>
       </div>
-    </ThemeProvider>
+    </ThemeScope>
   );
 }
