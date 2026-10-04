@@ -21,11 +21,12 @@ import { TestModeScreen } from "../features/test-mode/TestModeScreen.js";
 import { ScoreboardOverlay } from "../shared/ui/ScoreboardOverlay.js";
 import { LocaleProvider, useTranslation } from "../i18n/i18n-context.js";
 import { SUPPORTED_LOCALES, type Locale } from "../i18n/translations.js";
+import { defaultBackendUrl } from "./network-origin.js";
 import "../theme/theme-tokens.css";
 
 type Screen = "lobby" | "game" | "creator" | "scores" | "test-mode";
 
-const BACKEND_URL = import.meta.env["VITE_BACKEND_URL"] ?? "http://localhost:3000";
+const BACKEND_URL = import.meta.env["VITE_BACKEND_URL"] ?? defaultBackendUrl();
 const DISABLED_NAV_LINK_OPACITY = 0.4;
 
 /**
