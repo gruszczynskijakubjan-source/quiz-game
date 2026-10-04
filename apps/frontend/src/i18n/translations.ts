@@ -111,9 +111,10 @@ const translations = {
     "lobby.observerTag": "observer",
     "game.questionCounter": "Question {current} / {total}",
     "game.isAnswering": "{name} is answering…",
+    "familiada.teamAnswering": "Answering: team {team}",
     "familiada.sum": "Total",
     "familiada.faceoffOpen": "Face-off — whoever buzzed first answers",
-    "familiada.faceoffPassedTo": "Passed to {team} — a player who has not tried yet",
+    "familiada.faceoffPassedTo": "Passed to {team} — their next player answers",
     "familiada.faceoffExhausted": "Everyone has had their face-off attempt.",
     "familiada.answeringNow": "{name} is answering — confirm it or record a strike",
     "familiada.opponentConferring": "Two strikes — the other team may confer now",
@@ -134,6 +135,7 @@ const translations = {
     "roundSwitcher.round": "Round",
 
     "loadQuizControl.label": "Load a different quiz",
+    "common.close": "Close",
 
     "audio.mute": "Mute",
     "audio.unmute": "Unmute",
@@ -319,6 +321,7 @@ const translations = {
     "lobby.observerTag": "obserwator",
     "game.questionCounter": "Pytanie {current} / {total}",
     "game.isAnswering": "Odpowiada {name}…",
+    "familiada.teamAnswering": "Odpowiada drużyna: {team}",
     "familiada.sum": "Suma",
     "familiada.faceoffOpen": "Pojedynek — odpowiada ten, kto zgłosił się pierwszy",
     "familiada.faceoffPassedTo":
@@ -343,6 +346,7 @@ const translations = {
     "roundSwitcher.round": "Runda",
 
     "loadQuizControl.label": "Wczytaj inny quiz",
+    "common.close": "Zamknij",
 
     "audio.mute": "Wycisz",
     "audio.unmute": "Włącz dźwięk",

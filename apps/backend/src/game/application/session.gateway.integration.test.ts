@@ -1118,6 +1118,51 @@ describe("SessionGateway (integration)", () => {
       });
     });
 
+    it("keeps the face-off going round both sides until someone lands an answer", async () => {
+      const hostSocket = connectClient();
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+        quiz: createFamiliadaQuiz(),
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      const firstSocket = connectClient();
+      const first = await emitWithAck<JoinSessionResult>(firstSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Kuba",
+      });
+      if (!first.ok) throw new Error("joinSession failed");
+
+      const secondSocket = connectClient();
+      const second = await emitWithAck<JoinSessionResult>(secondSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Ola",
+      });
+      if (!second.ok) throw new Error("joinSession failed");
+
+      await emitWithAck(hostSocket, "startGame");
+      await emitWithAck<{ arrivalRank: number }>(firstSocket, "buzz");
+
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: first.playerId,
+        answerIndex: null,
+      });
+
+      // Everyone has now tried once; the duel does not run out, it comes
+      // back round to the first player, and every miss is counted.
+      const afterSecondMiss = waitForEvent(hostSocket, "familiadaBoardChanged");
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: second.playerId,
+        answerIndex: null,
+      });
+      expect(await afterSecondMiss).toMatchObject({
+        controllingPlayerId: null,
+        strikes: 0,
+        currentAnswererPlayerId: first.playerId,
+        wrongAnswerCount: 2,
+      });
+    });
+
     it("rotates the turn through the controlling team and flags the opponents' conference at two strikes", async () => {
       const hostSocket = connectClient();
       const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {

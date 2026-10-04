@@ -1,6 +1,5 @@
 import { motion } from "framer-motion";
 import { BuzzerButton } from "../../../../shared/ui/BuzzerButton.js";
-import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
 import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
@@ -59,6 +58,7 @@ export function FamiliadaPlayerView(): JSX.Element {
       teams={teams}
       playerScores={playerScores}
       teamScores={teamScores}
+      buzzerQueue={buzzerQueue}
     >
       <motion.div
         initial={{ opacity: 0 }}
@@ -92,8 +92,6 @@ export function FamiliadaPlayerView(): JSX.Element {
             {t("familiada.inControl", { name: controllingPlayer.displayName })}
           </p>
         )}
-
-        <CurrentResponderBanner buzzerQueue={buzzerQueue} />
 
         {phase === "buzzInPhase" && question.controllingPlayerId === null && (
           <BuzzerButton

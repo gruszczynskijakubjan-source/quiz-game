@@ -1237,6 +1237,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       isOpponentConferring: board.isOpponentConferring,
       isResolved: board.isResolved,
       stealOutcome: board.stealOutcome,
+      wrongAnswerCount: board.wrongAnswerCount,
     });
   }
 
@@ -1277,6 +1278,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       isOpponentConferring: board.isOpponentConferring,
       isResolved: board.isResolved,
       stealOutcome: board.stealOutcome,
+      wrongAnswerCount: board.wrongAnswerCount,
       moderatorAnswerKey: isModerator ? this.familiadaOrchestrator.fullAnswerKey(session) : null,
     };
   }

@@ -301,6 +301,7 @@ describe("useGameSessionStore", () => {
       isOpponentConferring: false,
       isResolved: false,
       stealOutcome: null,
+      wrongAnswerCount: 0,
     });
 
     expect(useGameSessionStore.getState().familiadaQuestion).toMatchObject({

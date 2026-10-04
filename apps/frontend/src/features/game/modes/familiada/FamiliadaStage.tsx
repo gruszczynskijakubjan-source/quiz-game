@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { LobbyPlayer, LobbyTeam } from "@quiz-game/contracts";
+import type { BuzzerEntry, LobbyPlayer, LobbyTeam } from "@quiz-game/contracts";
 import { MAX_FAMILIADA_STRIKES } from "@quiz-game/contracts";
 import type {
   FamiliadaQuestion,
@@ -33,6 +33,7 @@ export function FamiliadaStage({
   teams,
   playerScores,
   teamScores,
+  buzzerQueue,
   children,
 }: {
   readonly question: FamiliadaQuestion;
@@ -40,18 +41,28 @@ export function FamiliadaStage({
   readonly teams: ReadonlyArray<LobbyTeam>;
   readonly playerScores: ReadonlyArray<PlayerScore>;
   readonly teamScores: ReadonlyArray<TeamScore>;
+  readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
   readonly children?: ReactNode;
 }): JSX.Element {
   const { t } = useTranslation();
   const strikeFlashKey = useStrikeFlash(question);
   useQuestionIntroSound(question);
   const podiums = buildPodiums({ players, teams, playerScores, teamScores });
-  const answerer = players.find((player) => player.playerId === question.currentAnswererPlayerId);
+  /*
+   * On the set the room is told which team is answering, never which
+   * person: the duel is between families, and naming the individual on
+   * the big screen puts one player on the spot in front of everyone. The
+   * moderator still sees the name in their own panel. Before anyone has
+   * been judged the turn is whoever buzzed first.
+   */
+  const answererId = question.currentAnswererPlayerId ?? buzzerQueue[0]?.playerId ?? null;
+  const answeringTeamId = players.find((player) => player.playerId === answererId)?.teamId ?? null;
+  const answeringTeamName = teams.find((team) => team.teamId === answeringTeamId)?.teamName;
   const turnNotice = question.isOpponentConferring
     ? t("familiada.opponentConferring")
-    : answerer === undefined
+    : answeringTeamName === undefined || question.isResolved
       ? null
-      : t("familiada.waitingOn", { name: answerer.displayName });
+      : t("familiada.teamAnswering", { team: answeringTeamName });
 
   return (
     <div className="fam-stage">
@@ -227,19 +238,14 @@ function buildPodiums({
  */
 function useStrikeFlash(question: FamiliadaQuestion): string | null {
   const [flashKey, setFlashKey] = useState<string | null>(null);
-  const seenRef = useRef<{
-    questionId: string;
-    strikes: number;
-    stealOutcome: FamiliadaQuestion["stealOutcome"];
-  } | null>(null);
+  const seenRef = useRef<{ questionId: string; wrongAnswerCount: number } | null>(null);
   const audioPlayer = useAudioPlayer();
 
   useEffect(() => {
     const seen = seenRef.current;
     seenRef.current = {
       questionId: question.questionId,
-      strikes: question.strikes,
-      stealOutcome: question.stealOutcome,
+      wrongAnswerCount: question.wrongAnswerCount,
     };
 
     if (seen === null || seen.questionId !== question.questionId) {
@@ -247,14 +253,14 @@ function useStrikeFlash(question: FamiliadaQuestion): string | null {
       return;
     }
 
-    // A missed steal is a miss too, even though it adds no strike.
-    const stealJustMissed = question.stealOutcome === "missed" && seen.stealOutcome !== "missed";
-
-    if (question.strikes > seen.strikes || stealJustMissed) {
-      setFlashKey(`${question.questionId}:${question.strikes}:${question.stealOutcome ?? ""}`);
+    // Every miss is announced — a face-off miss and a missed steal as
+    // much as a strike — even though only strikes are counted on the
+    // board. The server counts them all, so none is missed here.
+    if (question.wrongAnswerCount > seen.wrongAnswerCount) {
+      setFlashKey(`${question.questionId}:${question.wrongAnswerCount}`);
       audioPlayer.play("wrongAnswer");
     }
-  }, [question.questionId, question.strikes, question.stealOutcome, audioPlayer]);
+  }, [question.questionId, question.wrongAnswerCount, audioPlayer]);
 
   return flashKey;
 }

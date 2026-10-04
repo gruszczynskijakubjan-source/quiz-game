@@ -279,6 +279,8 @@ export const familiadaBoardChangedEventSchema = z.object({
   isResolved: z.boolean(),
   /** How the single steal attempt went, once it has been judged — a miss is shown as one big X across the stealing side's lamps. */
   stealOutcome: z.enum(["won", "missed"]).nullable(),
+  /** Every wrong answer this question, of any kind — goes up by one each time the room should hear a miss. */
+  wrongAnswerCount: z.number().int().nonnegative(),
 });
 export type FamiliadaBoardChangedEvent = z.infer<typeof familiadaBoardChangedEventSchema>;
 

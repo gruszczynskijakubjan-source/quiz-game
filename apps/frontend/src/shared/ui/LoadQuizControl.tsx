@@ -21,8 +21,18 @@ const THEMED_DEMO_QUIZZES = createThemedDemoQuizzes();
  * both the same way moderator.switchRound does). Always available to the
  * moderator, unlike RoundSwitcher, which only appears once a multi-round
  * quiz is already active.
+ *
+ * Lives in LoadQuizDialog, opened from the moderator's top bar, rather
+ * than inside each mode's host view: it is a session-level action, and
+ * in the game panel it pushed the controls the moderator actually needs
+ * mid-question further down the screen.
  */
-export function LoadQuizControl(): JSX.Element | null {
+export function LoadQuizControl({
+  onLoaded,
+}: {
+  /** Called once a quiz has actually been swapped in — the dialog uses it to close itself. */
+  readonly onLoaded?: () => void;
+} = {}): JSX.Element | null {
   const setCustomQuiz = useGameSessionStore((state) => state.setCustomQuiz);
   const socket = useRealtimeSocket();
   const { t } = useTranslation();
@@ -53,6 +63,7 @@ export function LoadQuizControl(): JSX.Element | null {
     }
 
     setCustomQuiz(result.quiz);
+    onLoaded?.();
   }
 
   async function handleThemedDemoSelected(entry: ThemedDemoQuiz): Promise<void> {
@@ -69,6 +80,7 @@ export function LoadQuizControl(): JSX.Element | null {
     }
 
     setCustomQuiz(entry.quiz);
+    onLoaded?.();
   }
 
   /**
@@ -97,13 +109,20 @@ export function LoadQuizControl(): JSX.Element | null {
     }
 
     setCustomQuiz(quiz);
+    onLoaded?.();
   }
 
   return (
     <div style={{ display: "grid", gap: "0.35rem" }}>
       <label
         className="text-mono"
-        style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.75rem" }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: "0.5rem",
+          fontSize: "0.75rem",
+        }}
       >
         {t("loadQuizControl.label")}
         <input

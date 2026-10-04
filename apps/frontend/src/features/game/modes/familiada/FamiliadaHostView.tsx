@@ -3,7 +3,6 @@ import { motion } from "framer-motion";
 import { PrimaryButton } from "../../../../shared/ui/PrimaryButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
 import { RoundSwitcher } from "../../../../shared/ui/RoundSwitcher.js";
-import { LoadQuizControl } from "../../../../shared/ui/LoadQuizControl.js";
 import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { ManualScoreAward } from "../../../../shared/ui/ManualScoreAward.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
@@ -145,14 +144,14 @@ export function FamiliadaHostView(): JSX.Element {
   const canClose = phase === "buzzInPhase" || phase === "moderatorResolution";
 
   /**
-   * Everyone still eligible to take a face-off attempt: the side the pass
-   * has reached, minus anyone who has already had theirs. Before the first
-   * miss the pass sits with nobody in particular, so the whole room is
-   * eligible and the buzz order decides.
+   * Everyone who can take the next face-off attempt: the side the pass has
+   * reached, every member of it — sides alternate until somebody lands
+   * one, so nobody is used up. Before the first miss the pass sits with
+   * nobody in particular, so the whole room is eligible and the buzz
+   * order decides. The engine preselects whose turn it is.
    */
   const faceoffCandidates = players
     .filter((player) => player.role === "player")
-    .filter((player) => !question.faceoffAttemptedPlayerIds.includes(player.playerId))
     .filter(
       (player) => question.faceoffTeamId === null || player.teamId === question.faceoffTeamId,
     );
@@ -184,6 +183,7 @@ export function FamiliadaHostView(): JSX.Element {
       teams={teams}
       playerScores={playerScores}
       teamScores={teamScores}
+      buzzerQueue={buzzerQueue}
     >
       <motion.div
         initial={{ opacity: 0 }}
@@ -199,7 +199,6 @@ export function FamiliadaHostView(): JSX.Element {
         </p>
 
         <RoundSwitcher />
-        <LoadQuizControl />
 
         <CurrentResponderBanner buzzerQueue={buzzerQueue} />
 

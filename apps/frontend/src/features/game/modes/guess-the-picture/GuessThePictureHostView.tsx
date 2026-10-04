@@ -5,7 +5,6 @@ import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBa
 import { PictureReveal } from "../../../../shared/ui/PictureReveal.js";
 import { PictureRevealSettingsPanel } from "../../../../shared/ui/PictureRevealSettingsPanel.js";
 import { RoundSwitcher } from "../../../../shared/ui/RoundSwitcher.js";
-import { LoadQuizControl } from "../../../../shared/ui/LoadQuizControl.js";
 import { PictureRevealCountdown } from "./PictureRevealCountdown.js";
 import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
 import { ManualScoreAward } from "../../../../shared/ui/ManualScoreAward.js";
@@ -132,7 +131,6 @@ export function GuessThePictureHostView(): JSX.Element {
       </div>
 
       <RoundSwitcher />
-      <LoadQuizControl />
       <PictureRevealSettingsPanel />
 
       <PictureReveal

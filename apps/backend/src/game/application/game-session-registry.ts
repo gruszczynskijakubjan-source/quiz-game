@@ -110,6 +110,13 @@ export class GameSession {
    */
   public familiadaPotAwarded = false;
   public familiadaStealOutcome: "won" | "missed" | null = null;
+  /**
+   * Every wrong answer this question — face-off misses, strikes and a
+   * missed steal alike. Only strikes are counted on the board, but the
+   * room should hear every miss, and this is what tells clients one
+   * just happened.
+   */
+  public familiadaWrongAnswerCount = 0;
 
   private lastActivityAtEpochMs: number;
 

@@ -37,6 +37,7 @@ export interface FamiliadaBoardState {
   readonly isOpponentConferring: boolean;
   readonly isResolved: boolean;
   readonly stealOutcome: "won" | "missed" | null;
+  readonly wrongAnswerCount: number;
 }
 
 /**
@@ -147,6 +148,7 @@ export class FamiliadaOrchestratorService {
         !session.familiadaPotAwarded,
       isResolved: session.familiadaPotAwarded,
       stealOutcome: session.familiadaStealOutcome,
+      wrongAnswerCount: session.familiadaWrongAnswerCount,
     };
   }
 
@@ -170,26 +172,27 @@ export class FamiliadaOrchestratorService {
    *
    * The buzz-in only decides who speaks first; from then on a miss passes
    * the question across to the other side rather than reopening the
-   * buzzer, and nobody gets a second attempt. A miss costs no strike —
-   * strikes only count against a team that already has the board.
+   * buzzer, alternating until somebody lands one. Each side goes round its
+   * own members in turn and starts again once everyone has spoken, so a
+   * team of any size can keep the duel going for as long as it takes. A
+   * miss costs no strike — strikes only count against a team that already
+   * has the board.
    *
-   * `chainExhausted` means the pass ran out of players who had not already
-   * tried, which is the one way the face-off can end with nobody in
-   * control.
+   * `chainExhausted` is only ever true when the side the question passes
+   * to has nobody on it at all.
    */
   public resolveFaceoffAttempt(
     session: GameSession,
     playerId: string,
     answerIndex: number | null,
   ): { readonly correct: boolean; readonly chainExhausted: boolean } {
-    if (!session.familiadaFaceoffAttemptedPlayerIds.includes(playerId)) {
-      session.familiadaFaceoffAttemptedPlayerIds = [
-        ...session.familiadaFaceoffAttemptedPlayerIds,
-        playerId,
-      ];
-    }
+    session.familiadaFaceoffAttemptedPlayerIds = [
+      ...session.familiadaFaceoffAttemptedPlayerIds,
+      playerId,
+    ];
 
     if (answerIndex === null) {
+      session.familiadaWrongAnswerCount += 1;
       const passedToTeamId = this.otherTeamId(session, this.teamIdOf(session, playerId));
       session.familiadaFaceoffTeamId = passedToTeamId;
       session.familiadaCurrentAnswererPlayerId = this.nextFaceoffCandidate(session, passedToTeamId);
@@ -230,6 +233,7 @@ export class FamiliadaOrchestratorService {
    */
   public strike(session: GameSession): { readonly strikes: number; readonly stealOpened: boolean } {
     session.familiadaStrikes = Math.min(MAX_FAMILIADA_STRIKES, session.familiadaStrikes + 1);
+    session.familiadaWrongAnswerCount += 1;
     const stealOpened = session.familiadaStrikes >= MAX_FAMILIADA_STRIKES;
     session.familiadaIsStealPhase = stealOpened;
 
@@ -253,6 +257,7 @@ export class FamiliadaOrchestratorService {
 
     if (answerIndex === null || session.familiadaRevealedAnswerIndices.includes(answerIndex)) {
       session.familiadaStealOutcome = "missed";
+      session.familiadaWrongAnswerCount += 1;
       return { correct: false };
     }
 
@@ -326,12 +331,24 @@ export class FamiliadaOrchestratorService {
     return players.filter((player) => player.teamId === teamId).map((player) => player.playerId);
   }
 
+  /**
+   * Whoever on that side is next round after the last of them to speak in
+   * this face-off. Attempts are a log in order, so the latest one from the
+   * side is where its rotation stands.
+   */
   private nextFaceoffCandidate(session: GameSession, teamId: string | null): string | null {
-    const untried = this.eligiblePlayerIds(session, teamId).filter(
-      (playerId) => !session.familiadaFaceoffAttemptedPlayerIds.includes(playerId),
-    );
+    const members = this.eligiblePlayerIds(session, teamId);
 
-    return untried[0] ?? null;
+    if (members.length === 0) {
+      return null;
+    }
+
+    const lastFromSide = [...session.familiadaFaceoffAttemptedPlayerIds]
+      .reverse()
+      .find((playerId) => members.includes(playerId));
+    const index = lastFromSide === undefined ? -1 : members.indexOf(lastFromSide);
+
+    return members[(index + 1) % members.length] ?? null;
   }
 
   private firstEligibleMemberOf(session: GameSession, teamId: string | null): string | null {
@@ -405,6 +422,7 @@ export class FamiliadaOrchestratorService {
     session.familiadaStealTeamId = null;
     session.familiadaPotAwarded = false;
     session.familiadaStealOutcome = null;
+    session.familiadaWrongAnswerCount = 0;
 
     const answerKey = this.answerKeyFor(question.answerKey);
 
