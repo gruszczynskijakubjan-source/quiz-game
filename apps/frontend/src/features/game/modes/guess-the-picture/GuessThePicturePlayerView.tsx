@@ -55,7 +55,10 @@ export function GuessThePicturePlayerView(): JSX.Element {
     <>
       <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem" }}>
         <p className="text-mono text-muted" style={{ fontSize: "0.75rem", margin: 0 }}>
-          Question {question.questionNumber} / {question.totalQuestions}
+          {t("game.questionCounter", {
+            current: String(question.questionNumber),
+            total: String(question.totalQuestions),
+          })}
         </p>
         <PictureRevealCountdown />
       </div>

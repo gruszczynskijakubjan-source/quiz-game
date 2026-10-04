@@ -119,8 +119,11 @@ export function GuessThePictureHostView(): JSX.Element {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <p className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-          Question {question.questionNumber} / {question.totalQuestions} ·{" "}
-          {Math.round(revealPercent)}%
+          {t("game.questionCounter", {
+            current: String(question.questionNumber),
+            total: String(question.totalQuestions),
+          })}{" "}
+          · {Math.round(revealPercent)}%
         </p>
         <PictureRevealCountdown />
         <PrimaryButton onClick={() => void handleToggleFullscreen()}>

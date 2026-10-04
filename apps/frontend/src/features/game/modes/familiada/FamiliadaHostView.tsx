@@ -192,7 +192,10 @@ export function FamiliadaHostView(): JSX.Element {
         style={{ padding: "1.5rem", display: "grid", gap: "1.25rem" }}
       >
         <p className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-          Question {question.questionNumber} / {question.totalQuestions}
+          {t("game.questionCounter", {
+            current: String(question.questionNumber),
+            total: String(question.totalQuestions),
+          })}
         </p>
 
         <RoundSwitcher />

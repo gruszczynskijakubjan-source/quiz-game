@@ -103,7 +103,11 @@ export function ClassicQuizHostView(): JSX.Element {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <p className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
-          Question {question.questionNumber} / {question.totalQuestions} · {phaseLabel(phase, t)}
+          {t("game.questionCounter", {
+            current: String(question.questionNumber),
+            total: String(question.totalQuestions),
+          })}{" "}
+          · {phaseLabel(phase, t)}
         </p>
         <PhaseCountdown />
       </div>

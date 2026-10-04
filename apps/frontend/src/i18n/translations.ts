@@ -1,7 +1,13 @@
 export const SUPPORTED_LOCALES = ["en", "pl"] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
-export const DEFAULT_LOCALE: Locale = "en";
+/**
+ * Polish first: the game is played in Polish rooms, and a phone joining
+ * from the QR code has never been here before, so it has no saved choice
+ * and lands on this. Anyone who picks English keeps it (i18n-context.tsx
+ * remembers the choice per browser).
+ */
+export const DEFAULT_LOCALE: Locale = "pl";
 
 /**
  * Flat, per-locale dictionary — every user-facing string is one key, looked
@@ -102,6 +108,8 @@ const translations = {
     "createJoin.joinAsObserver": "Join as an observer (watch only, no buzzer)",
     "playerView.observing": "You are watching as an observer.",
     "lobby.observerTag": "observer",
+    "game.questionCounter": "Question {current} / {total}",
+    "game.isAnswering": "{name} is answering…",
     "familiada.sum": "Total",
     "familiada.faceoffOpen": "Face-off — whoever buzzed first answers",
     "familiada.faceoffPassedTo": "Passed to {team} — a player who has not tried yet",
@@ -307,6 +315,8 @@ const translations = {
     "createJoin.joinAsObserver": "Dołącz jako obserwator (tylko oglądanie, bez zgłaszania się)",
     "playerView.observing": "Oglądasz jako obserwator.",
     "lobby.observerTag": "obserwator",
+    "game.questionCounter": "Pytanie {current} / {total}",
+    "game.isAnswering": "Odpowiada {name}…",
     "familiada.sum": "Suma",
     "familiada.faceoffOpen": "Pojedynek — odpowiada ten, kto zgłosił się pierwszy",
     "familiada.faceoffPassedTo":

@@ -66,7 +66,10 @@ export function FamiliadaPlayerView(): JSX.Element {
         style={{ display: "grid", gap: "1.25rem", justifyItems: "center" }}
       >
         <p className="text-mono text-muted" style={{ fontSize: "0.75rem", margin: 0 }}>
-          Question {question.questionNumber} / {question.totalQuestions}
+          {t("game.questionCounter", {
+            current: String(question.questionNumber),
+            total: String(question.totalQuestions),
+          })}
         </p>
 
         {question.currentAnswererPlayerId === localPlayerId && (

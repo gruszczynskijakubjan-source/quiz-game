@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { BuzzerEntry } from "@quiz-game/contracts";
 import { getAnimationPreset } from "../../theme/animation-presets.js";
 import { useActiveTheme } from "../../theme/theme-provider.js";
+import { useTranslation } from "../../i18n/i18n-context.js";
 
 /**
  * Shown to every player and the host alike once someone buzzes in — the
@@ -17,6 +18,7 @@ export function CurrentResponderBanner({
   readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
 }): JSX.Element | null {
   const theme = useActiveTheme();
+  const { t } = useTranslation();
   const currentResponder = buzzerQueue[0];
 
   return (
@@ -41,7 +43,7 @@ export function CurrentResponderBanner({
             margin: "0 auto",
           }}
         >
-          {currentResponder.playerDisplayName} is answering…
+          {t("game.isAnswering", { name: currentResponder.playerDisplayName })}
         </motion.div>
       )}
     </AnimatePresence>
