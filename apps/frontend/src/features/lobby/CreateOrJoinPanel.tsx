@@ -1,13 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import {
-  classicQuizModeConfigSchema,
-  guessThePictureModeConfigSchema,
-  type Quiz,
-  type RevealMode,
-  type RevealStyle,
-  type Theme,
-} from "@quiz-game/contracts";
+import { classicQuizModeConfigSchema, type Quiz, type Theme } from "@quiz-game/contracts";
 import {
   createSession,
   joinSession,
@@ -17,19 +10,16 @@ import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context
 import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
-import { DemoQuizButton } from "../../shared/ui/DemoQuizButton.js";
 import { ToggleSwitch } from "../../shared/ui/ToggleSwitch.js";
 import { importQuizFile } from "./import-quiz-file.js";
-import { createDemoPictureQuiz } from "./demo-picture-quiz.js";
-import { createDemoFamiliadaQuiz } from "./demo-familiada-quiz.js";
-import { createThemedDemoQuizzes, type ThemedDemoQuiz } from "./themed-demo-quizzes.js";
+import { Dialog } from "../../shared/ui/Dialog.js";
+import { QuizLibraryList } from "../quiz-library/QuizLibraryList.js";
+import type { LibraryEntry } from "../quiz-library/quiz-library.js";
 import { consumeJoinCodeFromUrl } from "../../app/join-link.js";
 
-const THEMED_DEMO_QUIZZES = createThemedDemoQuizzes();
 const JOIN_CODE_MAX_LENGTH = 4;
 const MS_PER_SECOND = 1000;
 const DEFAULT_MODE_CONFIG = classicQuizModeConfigSchema.parse({});
-const DEFAULT_PICTURE_MODE_CONFIG = guessThePictureModeConfigSchema.parse({});
 
 /**
  * The pre-lobby step from docs/00-assumptions.md §3.2: the first player to
@@ -45,6 +35,8 @@ export function CreateOrJoinPanel(): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [uploadedQuiz, setUploadedQuiz] = useState<Quiz | null>(null);
   const [uploadedTheme, setUploadedTheme] = useState<Theme | null>(null);
+  const [selectedLibraryId, setSelectedLibraryId] = useState<string | null>(null);
+  const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [abcdOpensAutomatically, setAbcdOpensAutomatically] = useState(
     DEFAULT_MODE_CONFIG.abcdOpensAutomatically,
   );
@@ -54,16 +46,6 @@ export function CreateOrJoinPanel(): JSX.Element {
   const [abcdTimeoutSeconds, setAbcdTimeoutSeconds] = useState(
     DEFAULT_MODE_CONFIG.abcdTimeoutMs / MS_PER_SECOND,
   );
-  const [pictureRevealMode, setPictureRevealMode] = useState<RevealMode>(
-    DEFAULT_PICTURE_MODE_CONFIG.revealMode,
-  );
-  const [pictureRevealDurationSeconds, setPictureRevealDurationSeconds] = useState(
-    DEFAULT_PICTURE_MODE_CONFIG.revealDurationMs / MS_PER_SECOND,
-  );
-  const [pictureRevealStepPercent, setPictureRevealStepPercent] = useState(
-    DEFAULT_PICTURE_MODE_CONFIG.revealStepPercent,
-  );
-
   const socket = useRealtimeSocket();
   const setLocalIdentity = useGameSessionStore((state) => state.setLocalIdentity);
   const applyLobbyState = useGameSessionStore((state) => state.applyLobbyState);
@@ -93,30 +75,15 @@ export function CreateOrJoinPanel(): JSX.Element {
     setError(null);
     setUploadedQuiz(result.quiz);
     setUploadedTheme(result.theme);
+    setSelectedLibraryId(null);
   }
 
-  function handleUseDemoPictureQuiz(revealStyle: RevealStyle): void {
+  function handleLibrarySelected(entry: LibraryEntry): void {
     setError(null);
-    setUploadedQuiz(
-      createDemoPictureQuiz(revealStyle, {
-        revealMode: pictureRevealMode,
-        revealDurationMs: pictureRevealDurationSeconds * MS_PER_SECOND,
-        revealStepPercent: pictureRevealStepPercent,
-      }),
-    );
-    setUploadedTheme(null);
-  }
-
-  function handleUseDemoFamiliadaQuiz(): void {
-    setError(null);
-    setUploadedQuiz(createDemoFamiliadaQuiz());
-    setUploadedTheme(null);
-  }
-
-  function handleUseThemedDemo(entry: ThemedDemoQuiz): void {
-    setError(null);
-    setUploadedQuiz(entry.quiz);
+    setUploadedQuiz(entry.createQuiz());
     setUploadedTheme(entry.theme);
+    setSelectedLibraryId(entry.id);
+    setIsLibraryOpen(false);
   }
 
   async function handleSubmit(): Promise<void> {
@@ -241,6 +208,21 @@ export function CreateOrJoinPanel(): JSX.Element {
       )}
 
       {mode === "create" && (
+        <div style={{ display: "grid", gap: "0.4rem" }}>
+          <PrimaryButton onClick={() => setIsLibraryOpen(true)}>
+            {t("createJoin.chooseQuiz")}
+          </PrimaryButton>
+          <Dialog
+            isOpen={isLibraryOpen}
+            title={t("createJoin.chooseQuiz")}
+            onClose={() => setIsLibraryOpen(false)}
+          >
+            <QuizLibraryList onSelect={handleLibrarySelected} selectedId={selectedLibraryId} />
+          </Dialog>
+        </div>
+      )}
+
+      {mode === "create" && (
         <Field label={t("createJoin.quizFile")}>
           <input
             type="file"
@@ -259,94 +241,7 @@ export function CreateOrJoinPanel(): JSX.Element {
               {t("createJoin.quizFileLoaded", { title: uploadedQuiz.title })}
             </span>
           )}
-          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-            <DemoQuizButton
-              label={t("createJoin.tryPictureDemoBlur")}
-              onClick={() => handleUseDemoPictureQuiz("blur")}
-            />
-            <DemoQuizButton
-              label={t("createJoin.tryPictureDemoMosaic")}
-              onClick={() => handleUseDemoPictureQuiz("mosaic")}
-            />
-            <DemoQuizButton
-              label={t("createJoin.tryFamiliadaDemo")}
-              onClick={handleUseDemoFamiliadaQuiz}
-            />
-          </div>
-          <span className="text-mono" style={{ fontSize: "0.7rem", opacity: 0.6 }}>
-            {t("createJoin.tryThemedDemosHint")}
-          </span>
-          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-            {THEMED_DEMO_QUIZZES.map((entry) => (
-              <DemoQuizButton
-                key={entry.theme.id}
-                label={t("createJoin.tryThemedDemo", { theme: entry.theme.displayName })}
-                onClick={() => handleUseThemedDemo(entry)}
-              />
-            ))}
-          </div>
         </Field>
-      )}
-
-      {mode === "create" && (
-        <div
-          className="text-mono"
-          style={{
-            display: "grid",
-            gap: "0.6rem",
-            padding: "1rem",
-            borderRadius: "8px",
-            border: "1px solid var(--theme-ink-muted)",
-            fontSize: "0.8rem",
-          }}
-        >
-          <span style={{ opacity: 0.7 }}>{t("createJoin.pictureRevealSettingsHint")}</span>
-          <div role="radiogroup" style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-              <input
-                type="radio"
-                name="picture-reveal-mode-pregame"
-                checked={pictureRevealMode === "timer"}
-                onChange={() => setPictureRevealMode("timer")}
-              />
-              {t("pictureRevealSettings.modeTimer")}
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-              <input
-                type="radio"
-                name="picture-reveal-mode-pregame"
-                checked={pictureRevealMode === "moderator"}
-                onChange={() => setPictureRevealMode("moderator")}
-              />
-              {t("pictureRevealSettings.modeModerator")}
-            </label>
-          </div>
-          <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-            <label style={{ display: "grid", gap: "0.25rem" }}>
-              <span>{t("pictureRevealSettings.duration")}</span>
-              <input
-                type="number"
-                min={1}
-                value={pictureRevealDurationSeconds}
-                disabled={pictureRevealMode !== "timer"}
-                onChange={(event) => setPictureRevealDurationSeconds(Number(event.target.value))}
-                style={{ width: "5rem" }}
-              />
-            </label>
-            <label style={{ display: "grid", gap: "0.25rem" }}>
-              <span>{t("pictureRevealSettings.step")}</span>
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={pictureRevealStepPercent}
-                disabled={pictureRevealMode !== "moderator"}
-                onChange={(event) => setPictureRevealStepPercent(Number(event.target.value))}
-                style={{ width: "5rem" }}
-              />
-            </label>
-          </div>
-        </div>
       )}
 
       {mode === "create" && (

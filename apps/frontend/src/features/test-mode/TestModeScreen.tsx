@@ -1,52 +1,49 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import {
-  BUILT_IN_THEMES,
-  CLASSIC_QUIZ_GAME_MODE_ID,
-  FAMILIADA_GAME_MODE_ID,
-  GUESS_THE_PICTURE_GAME_MODE_ID,
-  findBuiltInTheme,
+  guessThePictureModeConfigSchema,
   type Quiz,
+  type RevealMode,
+  type RevealStyle,
+  type Theme,
 } from "@quiz-game/contracts";
 import { createSession, updateTimerSettings } from "../../shared/realtime/realtime-client.js";
 import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context.js";
 import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
+import { DemoQuizButton } from "../../shared/ui/DemoQuizButton.js";
 import { JoinQrCode } from "../../shared/ui/JoinQrCode.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 import { createDemoPictureQuiz } from "../lobby/demo-picture-quiz.js";
 import { createDemoFamiliadaQuiz } from "../lobby/demo-familiada-quiz.js";
+import { createThemedDemoQuizzes } from "../lobby/themed-demo-quizzes.js";
 
-type TestGameMode =
-  | typeof CLASSIC_QUIZ_GAME_MODE_ID
-  | typeof GUESS_THE_PICTURE_GAME_MODE_ID
-  | typeof FAMILIADA_GAME_MODE_ID;
-
-/** Classic-quiz has no frontend demo-quiz builder of its own — omitting `quiz` plays the backend's built-in demo round (apps/backend/src/game/domain/demo-round.ts), same as CreateOrJoinPanel's "leave blank" convention. */
-function quizForMode(mode: TestGameMode): Quiz | undefined {
-  switch (mode) {
-    case CLASSIC_QUIZ_GAME_MODE_ID:
-      return undefined;
-    case GUESS_THE_PICTURE_GAME_MODE_ID:
-      return createDemoPictureQuiz("blur");
-    case FAMILIADA_GAME_MODE_ID:
-      return createDemoFamiliadaQuiz();
-  }
-}
+const THEMED_DEMO_QUIZZES = createThemedDemoQuizzes();
+const MS_PER_SECOND = 1000;
+const MAX_PERCENT = 100;
+const DEFAULT_PICTURE_MODE_CONFIG = guessThePictureModeConfigSchema.parse({});
 
 /**
- * A dev/QA harness: pick any built-in theme x game-mode combination and
- * start a real session for it in one click, with a QR code / "open as
- * player" shortcut right below so the moderator and player views can both
- * be clicked through quickly — without hand-filling CreateOrJoinPanel's
- * form or juggling a second browser tab's join flow for every combination.
- * Still a real session (same createSession call CreateOrJoinPanel makes),
- * just pre-wired for fast iteration rather than a "real" game.
+ * Quick ways to try each mode and theme: every button here starts a test
+ * session straight away, which the moderator can begin alone, with a QR
+ * code and an "open as player" shortcut right below so both views can be
+ * clicked through. These used to sit on the lobby's create form, where
+ * they crowded out the real choice of what to play; the lobby now offers
+ * the predefined quizzes instead, and the try-outs live here.
+ *
+ * The picture-round settings apply to the two picture demos only.
  */
 export function TestModeScreen(): JSX.Element {
-  const [gameMode, setGameMode] = useState<TestGameMode>(CLASSIC_QUIZ_GAME_MODE_ID);
-  const [themeId, setThemeId] = useState(BUILT_IN_THEMES[0]?.id ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pictureRevealMode, setPictureRevealMode] = useState<RevealMode>(
+    DEFAULT_PICTURE_MODE_CONFIG.revealMode,
+  );
+  const [pictureRevealDurationSeconds, setPictureRevealDurationSeconds] = useState(
+    DEFAULT_PICTURE_MODE_CONFIG.revealDurationMs / MS_PER_SECOND,
+  );
+  const [pictureRevealStepPercent, setPictureRevealStepPercent] = useState(
+    DEFAULT_PICTURE_MODE_CONFIG.revealStepPercent,
+  );
 
   const socket = useRealtimeSocket();
   const sessionCode = useGameSessionStore((state) => state.sessionCode);
@@ -58,7 +55,7 @@ export function TestModeScreen(): JSX.Element {
   const setTestSession = useGameSessionStore((state) => state.setTestSession);
   const { t } = useTranslation();
 
-  async function handleStart(): Promise<void> {
+  async function startTestSession(quiz: Quiz, theme: Theme | null): Promise<void> {
     if (socket === null) {
       setError(t("createJoin.errorNotConnected"));
       return;
@@ -68,14 +65,11 @@ export function TestModeScreen(): JSX.Element {
     setIsSubmitting(true);
     leaveSession();
 
-    const theme = findBuiltInTheme(themeId);
-    const quiz = quizForMode(gameMode);
     const displayName = t("testMode.moderatorName");
-
     const result = await createSession(socket, {
       displayName,
-      ...(quiz !== undefined ? { quiz } : {}),
-      ...(theme !== undefined ? { theme } : {}),
+      quiz,
+      ...(theme !== null ? { theme } : {}),
     });
 
     setIsSubmitting(false);
@@ -92,9 +86,17 @@ export function TestModeScreen(): JSX.Element {
     });
     applyLobbyState(result.lobby);
     setActiveTheme(result.theme);
-    setCustomQuiz(quiz ?? null);
+    setCustomQuiz(quiz);
     setTestSession(true);
     void updateTimerSettings(socket, { scope: "allQuestions" });
+  }
+
+  function pictureDemo(revealStyle: RevealStyle): Quiz {
+    return createDemoPictureQuiz(revealStyle, {
+      revealMode: pictureRevealMode,
+      revealDurationMs: pictureRevealDurationSeconds * MS_PER_SECOND,
+      revealStepPercent: pictureRevealStepPercent,
+    });
   }
 
   function handleOpenAsPlayer(): void {
@@ -110,7 +112,7 @@ export function TestModeScreen(): JSX.Element {
     <div
       className="surface"
       style={{
-        maxWidth: "30rem",
+        maxWidth: "36rem",
         margin: "3rem auto",
         padding: "2rem",
         display: "grid",
@@ -124,45 +126,99 @@ export function TestModeScreen(): JSX.Element {
         {t("testMode.description")}
       </p>
 
-      <label style={{ display: "grid", gap: "0.3rem" }}>
-        <span className="text-mono" style={{ fontSize: "0.7rem" }}>
-          {t("testMode.gameMode")}
-        </span>
-        <select
-          value={gameMode}
-          onChange={(event) => setGameMode(event.target.value as TestGameMode)}
-          style={selectStyle}
-        >
-          <option value={CLASSIC_QUIZ_GAME_MODE_ID}>{t("testMode.modeClassicQuiz")}</option>
-          <option value={GUESS_THE_PICTURE_GAME_MODE_ID}>
-            {t("testMode.modeGuessThePicture")}
-          </option>
-          <option value={FAMILIADA_GAME_MODE_ID}>{t("testMode.modeFamiliada")}</option>
-        </select>
-      </label>
+      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+        <DemoQuizButton
+          label={t("createJoin.tryPictureDemoBlur")}
+          onClick={() => void startTestSession(pictureDemo("blur"), null)}
+        />
+        <DemoQuizButton
+          label={t("createJoin.tryPictureDemoMosaic")}
+          onClick={() => void startTestSession(pictureDemo("mosaic"), null)}
+        />
+        <DemoQuizButton
+          label={t("createJoin.tryFamiliadaDemo")}
+          onClick={() => void startTestSession(createDemoFamiliadaQuiz(), null)}
+        />
+      </div>
 
-      <label style={{ display: "grid", gap: "0.3rem" }}>
-        <span className="text-mono" style={{ fontSize: "0.7rem" }}>
-          {t("testMode.theme")}
-        </span>
-        <select
-          value={themeId}
-          onChange={(event) => setThemeId(event.target.value)}
-          style={selectStyle}
-        >
-          {BUILT_IN_THEMES.map((theme) => (
-            <option key={theme.id} value={theme.id}>
-              {theme.displayName}
-            </option>
-          ))}
-        </select>
-      </label>
+      <span className="text-mono" style={{ fontSize: "0.7rem", opacity: 0.6 }}>
+        {t("createJoin.tryThemedDemosHint")}
+      </span>
+      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+        {THEMED_DEMO_QUIZZES.map((entry) => (
+          <DemoQuizButton
+            key={entry.theme.id}
+            label={t("createJoin.tryThemedDemo", { theme: entry.theme.displayName })}
+            onClick={() => void startTestSession(entry.quiz, entry.theme)}
+          />
+        ))}
+      </div>
 
+      <div
+        className="text-mono"
+        style={{
+          display: "grid",
+          gap: "0.6rem",
+          padding: "1rem",
+          borderRadius: "8px",
+          border: "1px solid var(--theme-ink-muted)",
+          fontSize: "0.8rem",
+        }}
+      >
+        <span style={{ opacity: 0.7 }}>{t("createJoin.pictureRevealSettingsHint")}</span>
+        <div role="radiogroup" style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+            <input
+              type="radio"
+              name="test-picture-reveal-mode"
+              checked={pictureRevealMode === "timer"}
+              onChange={() => setPictureRevealMode("timer")}
+            />
+            {t("pictureRevealSettings.modeTimer")}
+          </label>
+          <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+            <input
+              type="radio"
+              name="test-picture-reveal-mode"
+              checked={pictureRevealMode === "moderator"}
+              onChange={() => setPictureRevealMode("moderator")}
+            />
+            {t("pictureRevealSettings.modeModerator")}
+          </label>
+        </div>
+        <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+          <label style={{ display: "grid", gap: "0.25rem" }}>
+            <span>{t("pictureRevealSettings.duration")}</span>
+            <input
+              type="number"
+              min={1}
+              value={pictureRevealDurationSeconds}
+              disabled={pictureRevealMode !== "timer"}
+              onChange={(event) => setPictureRevealDurationSeconds(Number(event.target.value))}
+              style={{ width: "5rem" }}
+            />
+          </label>
+          <label style={{ display: "grid", gap: "0.25rem" }}>
+            <span>{t("pictureRevealSettings.step")}</span>
+            <input
+              type="number"
+              min={1}
+              max={MAX_PERCENT}
+              value={pictureRevealStepPercent}
+              disabled={pictureRevealMode !== "moderator"}
+              onChange={(event) => setPictureRevealStepPercent(Number(event.target.value))}
+              style={{ width: "5rem" }}
+            />
+          </label>
+        </div>
+      </div>
+
+      {isSubmitting && (
+        <p className="text-muted" style={{ fontSize: "0.8rem", margin: 0 }}>
+          {t("testMode.starting")}
+        </p>
+      )}
       {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}
-
-      <PrimaryButton onClick={() => void handleStart()} disabled={isSubmitting}>
-        {t("testMode.start")}
-      </PrimaryButton>
 
       {sessionCode !== null && (
         <div
@@ -184,11 +240,3 @@ export function TestModeScreen(): JSX.Element {
     </div>
   );
 }
-
-const selectStyle: CSSProperties = {
-  padding: "0.55rem 0.7rem",
-  borderRadius: "8px",
-  border: "1px solid var(--theme-ink-muted)",
-  background: "transparent",
-  color: "var(--theme-ink)",
-};

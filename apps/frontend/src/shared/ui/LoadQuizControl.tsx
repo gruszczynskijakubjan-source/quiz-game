@@ -3,15 +3,9 @@ import { useGameSessionStore } from "../stores/game-session-store.js";
 import { useRealtimeSocket } from "../realtime/realtime-socket-context.js";
 import { loadQuiz } from "../realtime/realtime-client.js";
 import { importQuizFile } from "../../features/lobby/import-quiz-file.js";
-import {
-  createThemedDemoQuizzes,
-  type ThemedDemoQuiz,
-} from "../../features/lobby/themed-demo-quizzes.js";
-import { createDemoFamiliadaQuiz } from "../../features/lobby/demo-familiada-quiz.js";
+import { QuizLibraryList } from "../../features/quiz-library/QuizLibraryList.js";
+import type { LibraryEntry } from "../../features/quiz-library/quiz-library.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
-import { DemoQuizButton } from "./DemoQuizButton.js";
-
-const THEMED_DEMO_QUIZZES = createThemedDemoQuizzes();
 
 /**
  * Lets the moderator swap the session to an entirely different quiz —
@@ -66,42 +60,23 @@ export function LoadQuizControl({
     onLoaded?.();
   }
 
-  async function handleThemedDemoSelected(entry: ThemedDemoQuiz): Promise<void> {
-    if (socket === null) {
-      return;
-    }
-
-    setError(null);
-    const loadResult = await loadQuiz(socket, { quiz: entry.quiz, theme: entry.theme });
-
-    if (!loadResult.ok) {
-      setError(loadResult.message);
-      return;
-    }
-
-    setCustomQuiz(entry.quiz);
-    onLoaded?.();
-  }
-
   /**
-   * Familiada needs its own button rather than a row in the themed list:
-   * it renders its own set instead of the active theme, so it has no
-   * theme to be listed under, and dropping it from that list left no way
-   * to reach the show once a session was already running.
-   *
-   * The load carries no theme, which leaves the session's current one in
-   * place. Nothing of it shows while familiada is up, but switching away
-   * afterwards then lands back on the theme the moderator chose rather
-   * than on whatever familiada happened to bring with it.
+   * A library quiz carries its own theme, except Familiada, which brings
+   * its own set. Loading that one without a theme leaves the session's
+   * current theme in place, so switching away from Familiada afterwards
+   * lands back on what the moderator had chosen.
    */
-  async function handleFamiliadaDemoSelected(): Promise<void> {
+  async function handleLibrarySelected(entry: LibraryEntry): Promise<void> {
     if (socket === null) {
       return;
     }
 
     setError(null);
-    const quiz = createDemoFamiliadaQuiz();
-    const loadResult = await loadQuiz(socket, { quiz });
+    const quiz = entry.createQuiz();
+    const loadResult = await loadQuiz(socket, {
+      quiz,
+      ...(entry.theme !== null ? { theme: entry.theme } : {}),
+    });
 
     if (!loadResult.ok) {
       setError(loadResult.message);
@@ -113,7 +88,7 @@ export function LoadQuizControl({
   }
 
   return (
-    <div style={{ display: "grid", gap: "0.35rem" }}>
+    <div style={{ display: "grid", gap: "0.9rem" }}>
       <label
         className="text-mono"
         style={{
@@ -139,19 +114,7 @@ export function LoadQuizControl({
           }}
         />
       </label>
-      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-        {THEMED_DEMO_QUIZZES.map((entry) => (
-          <DemoQuizButton
-            key={entry.theme.id}
-            label={t("createJoin.tryThemedDemo", { theme: entry.theme.displayName })}
-            onClick={() => void handleThemedDemoSelected(entry)}
-          />
-        ))}
-        <DemoQuizButton
-          label={t("createJoin.tryFamiliadaDemo")}
-          onClick={() => void handleFamiliadaDemoSelected()}
-        />
-      </div>
+      <QuizLibraryList onSelect={(entry) => void handleLibrarySelected(entry)} />
       {error !== null && (
         <p role="alert" style={{ fontSize: "0.75rem", color: "#e2504f", margin: 0 }}>
           {error}
