@@ -209,6 +209,56 @@ describe("SessionGateway (integration)", () => {
     expect(joined.lobby.players).toHaveLength(2);
   });
 
+  it("puts the moderator back in their seat with the host code, from a fresh connection", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+    expect(created.moderatorSecret).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+    // The browser was closed: a new connection with no playerId at all.
+    const returningSocket = connectClient();
+
+    const wrongCode = await emitWithAck<RejoinSessionResult>(returningSocket, "rejoinSession", {
+      sessionCode: created.sessionCode,
+      moderatorSecret: "AAAA-AAAA",
+    });
+    expect(wrongCode.ok).toBe(false);
+
+    // Typed carelessly — lower case, no dash — it still has to match.
+    const reclaimed = await emitWithAck<RejoinSessionResult>(returningSocket, "rejoinSession", {
+      sessionCode: created.sessionCode,
+      moderatorSecret: created.moderatorSecret.toLowerCase().replace("-", " "),
+    });
+    if (!reclaimed.ok) throw new Error("reclaim failed");
+    expect(reclaimed.role).toBe("moderator");
+    expect(reclaimed.playerId).toBe(created.playerId);
+    expect(reclaimed.moderatorSecret).toBe(created.moderatorSecret);
+  });
+
+  it("never sends the host code to a player who rejoins", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    const rejoined = await emitWithAck<RejoinSessionResult>(connectClient(), "rejoinSession", {
+      sessionCode: created.sessionCode,
+      playerId: joined.playerId,
+    });
+    if (!rejoined.ok) throw new Error("rejoin failed");
+    expect(rejoined.moderatorSecret).toBeNull();
+  });
+
   it("refuses an observer's buzz and lets one join a session already in progress", async () => {
     const hostSocket = connectClient();
     const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {

@@ -68,7 +68,7 @@ import {
   type UpdateTimerSettingsPayload,
 } from "@quiz-game/contracts";
 import { GameSessionRegistry, GameSession } from "./game-session-registry.js";
-import { SessionLifecycleService } from "./session-lifecycle.service.js";
+import { SessionLifecycleService, moderatorSecretMatches } from "./session-lifecycle.service.js";
 import {
   RoundOrchestratorService,
   type PresentedQuestionView,
@@ -213,6 +213,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         playerId: moderatorPlayerId,
         lobby: session.lobby.toLobbyState(session.sessionCode),
         theme: session.theme,
+        moderatorSecret: session.moderatorSecret,
       };
     });
   }
@@ -249,7 +250,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     return this.runAction(() => {
       const payload: RejoinSessionPayload = rejoinSessionPayloadSchema.parse(rawPayload);
       const session = this.sessionRegistry.getByCode(payload.sessionCode);
-      const player = session.lobby.getPlayer(payload.playerId);
+      const player = session.lobby.getPlayer(this.resolveRejoiningPlayerId(session, payload));
 
       if (player === undefined) {
         throw Object.assign(new Error("No such player in this session."), {
@@ -306,8 +307,35 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         currentRoundIndex: session.currentRoundIndex,
         totalRounds: session.customQuiz?.rounds.length ?? 1,
         scoreboardVisible: session.scoreboardBroadcastVisible,
+        moderatorSecret: player.role === "moderator" ? session.moderatorSecret : null,
       };
     });
+  }
+
+  /**
+   * Which seat a rejoin is for. A moderator code that matches puts the
+   * caller in the moderator's seat; one that does not is refused outright
+   * rather than falling back to the playerId, so a wrong code is reported
+   * as exactly that.
+   */
+  private resolveRejoiningPlayerId(session: GameSession, payload: RejoinSessionPayload): string {
+    if (payload.moderatorSecret !== undefined) {
+      if (!moderatorSecretMatches(session.moderatorSecret, payload.moderatorSecret)) {
+        throw Object.assign(new Error("That moderator code does not match this session."), {
+          code: ERROR_CODES.WRONG_MODERATOR_SECRET,
+        });
+      }
+
+      const moderator = session.lobby
+        .toLobbyState(session.sessionCode)
+        .players.find((entry) => entry.role === "moderator");
+
+      if (moderator !== undefined) {
+        return moderator.playerId;
+      }
+    }
+
+    return payload.playerId ?? "";
   }
 
   @SubscribeMessage("leaveSession")

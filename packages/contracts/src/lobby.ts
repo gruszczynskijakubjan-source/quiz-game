@@ -101,6 +101,12 @@ export interface CreateSessionResult {
   readonly lobby: LobbyState;
   /** The session's active theme — the uploaded quiz's theme if one was given at creation, otherwise the default (astra-signal). */
   readonly theme: Theme;
+  /**
+   * The moderator's way back in: entered with the session code, it
+   * reclaims the moderator seat from any browser, even after this one has
+   * been closed. Shown only to the moderator.
+   */
+  readonly moderatorSecret: string;
 }
 
 export interface JoinSessionResult {

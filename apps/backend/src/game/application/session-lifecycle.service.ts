@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import {
   ERROR_CODES,
@@ -76,6 +76,7 @@ export class SessionLifecycleService {
     const moderatorPlayerId = randomUUID();
 
     session.lobby.addPlayer(moderatorPlayerId, hostDisplayName, "moderator");
+    session.moderatorSecret = generateModeratorSecret();
 
     if (uploadedQuiz !== undefined) {
       session.customQuiz = uploadedQuiz;
@@ -159,4 +160,43 @@ export class SessionLifecycleService {
 
     throw new JoinCodeExhaustionError();
   }
+}
+
+/**
+ * No 0/O, 1/I/L or 2/Z: the code is read off a screen and typed back in,
+ * often by someone in a hurry, so characters that look alike are left out.
+ */
+const MODERATOR_SECRET_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXY3456789";
+const MODERATOR_SECRET_GROUP_LENGTH = 4;
+const MODERATOR_SECRET_GROUPS = 2;
+
+/**
+ * Eight characters in two groups (e.g. "K7QM-4XWD"): about 4·10¹¹
+ * combinations, far beyond guessing over a game's length, and still
+ * short enough to jot down or read aloud.
+ */
+function generateModeratorSecret(): string {
+  return Array.from({ length: MODERATOR_SECRET_GROUPS }, () =>
+    Array.from(
+      { length: MODERATOR_SECRET_GROUP_LENGTH },
+      () => MODERATOR_SECRET_ALPHABET[randomInt(MODERATOR_SECRET_ALPHABET.length)],
+    ).join(""),
+  ).join("-");
+}
+
+/** Ignores case, spaces and the dash, so however the code is typed back it still matches. */
+function normalizeModeratorSecret(secret: string): string {
+  return secret.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+/**
+ * Whether a typed code matches the session's. Compared in constant time
+ * so the response time leaks nothing about how many characters were
+ * right.
+ */
+export function moderatorSecretMatches(expected: string, given: string): boolean {
+  const expectedBytes = Buffer.from(normalizeModeratorSecret(expected));
+  const givenBytes = Buffer.from(normalizeModeratorSecret(given));
+
+  return expectedBytes.length === givenBytes.length && timingSafeEqual(expectedBytes, givenBytes);
 }

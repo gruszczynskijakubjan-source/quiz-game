@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
+import type { Socket } from "socket.io-client";
 import { classicQuizModeConfigSchema, type Quiz, type Theme } from "@quiz-game/contracts";
 import {
   createSession,
   joinSession,
+  rejoinSession,
   updateTimerSettings,
 } from "../../shared/realtime/realtime-client.js";
 import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context.js";
@@ -33,6 +35,8 @@ export function CreateOrJoinPanel(): JSX.Element {
   const [displayName, setDisplayName] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [joinAsObserver, setJoinAsObserver] = useState(false);
+  const [isReclaimingModerator, setIsReclaimingModerator] = useState(false);
+  const [moderatorSecretInput, setModeratorSecretInput] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadedQuiz, setUploadedQuiz] = useState<Quiz | null>(null);
@@ -57,6 +61,8 @@ export function CreateOrJoinPanel(): JSX.Element {
   const applyLobbyState = useGameSessionStore((state) => state.applyLobbyState);
   const setActiveTheme = useGameSessionStore((state) => state.setActiveTheme);
   const setCustomQuiz = useGameSessionStore((state) => state.setCustomQuiz);
+  const setModeratorSecret = useGameSessionStore((state) => state.setModeratorSecret);
+  const hydrateFromRejoin = useGameSessionStore((state) => state.hydrateFromRejoin);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -94,7 +100,45 @@ export function CreateOrJoinPanel(): JSX.Element {
     setIsLibraryOpen(false);
   }
 
+  /**
+   * Back into the moderator's seat with the session code and the
+   * moderator code, from any browser. The server answers exactly as it
+   * does for an ordinary reconnect, so the rest of the app picks up where
+   * the game is without knowing how the moderator got back.
+   */
+  async function handleReclaimModerator(): Promise<void> {
+    if (socket === null) {
+      setError(t("createJoin.errorNotConnected"));
+      return;
+    }
+
+    if (joinCode.trim() === "" || moderatorSecretInput.trim() === "") {
+      setError(t("createJoin.errorReclaimIncomplete"));
+      return;
+    }
+
+    setError(null);
+    setIsSubmitting(true);
+    const result = await rejoinSession(socket, {
+      sessionCode: joinCode.trim().toUpperCase(),
+      moderatorSecret: moderatorSecretInput.trim(),
+    });
+    setIsSubmitting(false);
+
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+
+    hydrateFromRejoin(result);
+  }
+
   async function handleSubmit(): Promise<void> {
+    if (mode === "join" && isReclaimingModerator) {
+      await handleReclaimModerator();
+      return;
+    }
+
     const trimmedName = displayName.trim();
 
     if (trimmedName.length === 0) {
@@ -110,19 +154,19 @@ export function CreateOrJoinPanel(): JSX.Element {
     setError(null);
     setIsSubmitting(true);
 
-    const result =
-      mode === "create"
-        ? await createSession(socket, {
-            displayName: trimmedName,
-            ...(uploadedQuiz !== null ? { quiz: uploadedQuiz } : {}),
-            ...(uploadedTheme !== null ? { theme: uploadedTheme } : {}),
-          })
-        : await joinSession(socket, {
-            sessionCode: joinCode.trim().toUpperCase(),
-            displayName: trimmedName,
-            asObserver: joinAsObserver,
-          });
+    if (mode === "create") {
+      await createAsModerator(socket, trimmedName);
+    } else {
+      await joinAsPlayer(socket, trimmedName);
+    }
+  }
 
+  async function createAsModerator(connectedSocket: Socket, trimmedName: string): Promise<void> {
+    const result = await createSession(connectedSocket, {
+      displayName: trimmedName,
+      ...(uploadedQuiz !== null ? { quiz: uploadedQuiz } : {}),
+      ...(uploadedTheme !== null ? { theme: uploadedTheme } : {}),
+    });
     setIsSubmitting(false);
 
     if (!result.ok) {
@@ -133,21 +177,41 @@ export function CreateOrJoinPanel(): JSX.Element {
     setLocalIdentity(result.lobby.sessionCode, {
       playerId: result.playerId,
       displayName: trimmedName,
-      role: mode === "create" ? "moderator" : joinAsObserver ? "observer" : "player",
+      role: "moderator",
     });
     applyLobbyState(result.lobby);
     setActiveTheme(result.theme);
+    setModeratorSecret(result.moderatorSecret);
+    setCustomQuiz(uploadedQuiz);
+    void updateTimerSettings(connectedSocket, {
+      abcdOpensAutomatically,
+      abcdClosesAutomatically,
+      buzzInTimeoutMs: buzzInTimeoutSeconds * MS_PER_SECOND,
+      abcdTimeoutMs: abcdTimeoutSeconds * MS_PER_SECOND,
+      scope: "allQuestions",
+    });
+  }
 
-    if (mode === "create") {
-      setCustomQuiz(uploadedQuiz);
-      void updateTimerSettings(socket, {
-        abcdOpensAutomatically,
-        abcdClosesAutomatically,
-        buzzInTimeoutMs: buzzInTimeoutSeconds * MS_PER_SECOND,
-        abcdTimeoutMs: abcdTimeoutSeconds * MS_PER_SECOND,
-        scope: "allQuestions",
-      });
+  async function joinAsPlayer(connectedSocket: Socket, trimmedName: string): Promise<void> {
+    const result = await joinSession(connectedSocket, {
+      sessionCode: joinCode.trim().toUpperCase(),
+      displayName: trimmedName,
+      asObserver: joinAsObserver,
+    });
+    setIsSubmitting(false);
+
+    if (!result.ok) {
+      setError(result.message);
+      return;
     }
+
+    setLocalIdentity(result.lobby.sessionCode, {
+      playerId: result.playerId,
+      displayName: trimmedName,
+      role: joinAsObserver ? "observer" : "player",
+    });
+    applyLobbyState(result.lobby);
+    setActiveTheme(result.theme);
   }
 
   return (
@@ -198,16 +262,35 @@ export function CreateOrJoinPanel(): JSX.Element {
         </Field>
       )}
 
-      <Field label={t("createJoin.yourName")}>
-        <input
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-          placeholder={t("createJoin.namePlaceholder")}
-          className="ui-field"
-        />
-      </Field>
+      {mode === "join" && isReclaimingModerator && (
+        <Field label={t("createJoin.moderatorSecret")}>
+          <input
+            value={moderatorSecretInput}
+            onChange={(event) => setModeratorSecretInput(event.target.value)}
+            placeholder="K7QM-4XWD"
+            className="ui-field"
+            autoComplete="off"
+            style={{
+              textTransform: "uppercase",
+              letterSpacing: "0.15em",
+              fontFamily: "var(--theme-font-mono)",
+            }}
+          />
+        </Field>
+      )}
 
-      {mode === "join" && (
+      {!(mode === "join" && isReclaimingModerator) && (
+        <Field label={t("createJoin.yourName")}>
+          <input
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            placeholder={t("createJoin.namePlaceholder")}
+            className="ui-field"
+          />
+        </Field>
+      )}
+
+      {mode === "join" && !isReclaimingModerator && (
         <ToggleSwitch
           checked={joinAsObserver}
           onChange={setJoinAsObserver}
@@ -282,8 +365,35 @@ export function CreateOrJoinPanel(): JSX.Element {
       {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}
 
       <PrimaryButton onClick={() => void handleSubmit()} disabled={isSubmitting}>
-        {mode === "create" ? t("createJoin.createButton") : t("createJoin.joinButton")}
+        {mode === "create"
+          ? t("createJoin.createButton")
+          : isReclaimingModerator
+            ? t("createJoin.reclaimButton")
+            : t("createJoin.joinButton")}
       </PrimaryButton>
+
+      {mode === "join" && (
+        <button
+          type="button"
+          className="ui-focusable"
+          onClick={() => {
+            setIsReclaimingModerator((current) => !current);
+            setError(null);
+          }}
+          style={{
+            justifySelf: "center",
+            border: "none",
+            background: "transparent",
+            color: "var(--theme-ink-muted)",
+            font: "inherit",
+            fontSize: "0.8rem",
+            textDecoration: "underline",
+            cursor: "pointer",
+          }}
+        >
+          {isReclaimingModerator ? t("createJoin.reclaimBack") : t("createJoin.reclaimLink")}
+        </button>
+      )}
     </motion.div>
   );
 }

@@ -11,6 +11,7 @@ import { useRealtimeSocket } from "../../shared/realtime/realtime-socket-context
 import { useGameSessionStore } from "../../shared/stores/game-session-store.js";
 import { JoinQrCode } from "../../shared/ui/JoinQrCode.js";
 import { PrimaryButton } from "../../shared/ui/PrimaryButton.js";
+import { ModeratorSecretCard } from "../../shared/ui/ModeratorSecret.js";
 import { TimerSettingsPanel } from "../../shared/ui/TimerSettingsPanel.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
 
@@ -285,6 +286,7 @@ function ModeratorControls({
       <h3 className="text-mono" style={{ fontSize: "0.75rem", margin: 0, opacity: 0.7 }}>
         {t("waitingRoom.hostControls")}
       </h3>
+      <ModeratorSecretCard />
       <div style={{ display: "flex", gap: "0.5rem" }}>
         <input
           value={teamName}

@@ -14,10 +14,22 @@ import type { RevealMode, RevealStyle } from "./game-modes/guess-the-picture.js"
  * hold onto the playerId it was issued at createSession/joinSession time
  * (persisted client-side) and present it back here.
  */
-export const rejoinSessionPayloadSchema = z.object({
-  sessionCode: z.string().trim().min(1),
-  playerId: z.string().min(1),
-});
+/**
+ * Gets back into a session after a refresh or a dropped connection.
+ * Normally the browser still holds its playerId; `moderatorSecret` is the
+ * fallback for the one person who cannot be locked out — a moderator who
+ * closed the whole browser, or switched to another device, and so has no
+ * playerId left — and puts them straight back in as the moderator.
+ */
+export const rejoinSessionPayloadSchema = z
+  .object({
+    sessionCode: z.string().trim().min(1),
+    playerId: z.string().min(1).optional(),
+    moderatorSecret: z.string().trim().min(1).optional(),
+  })
+  .refine((payload) => payload.playerId !== undefined || payload.moderatorSecret !== undefined, {
+    message: "Either playerId or moderatorSecret is required.",
+  });
 export type RejoinSessionPayload = z.infer<typeof rejoinSessionPayloadSchema>;
 
 export interface RejoinedQuestion {
@@ -114,4 +126,6 @@ export interface RejoinSessionResult {
   readonly totalRounds: number;
   /** Whether the moderator currently has the scoreboard broadcast to every player's screen. */
   readonly scoreboardVisible: boolean;
+  /** Only for the moderator, so a moderator who reconnects can still see and copy it. */
+  readonly moderatorSecret: string | null;
 }

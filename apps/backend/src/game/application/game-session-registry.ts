@@ -25,6 +25,9 @@ export class GameSession {
   public readonly scoreBoard = new ScoreBoard();
   public connectedPlayerCount = 0;
 
+  /** The moderator's reclaim code — see CreateSessionResult.moderatorSecret. Set once, when the session is created. */
+  public moderatorSecret = "";
+
   /** Set once the moderator starts the round; null before that. */
   public activeRound: Round | null = null;
   public activeQuestionIndex = NO_ACTIVE_QUESTION_INDEX;

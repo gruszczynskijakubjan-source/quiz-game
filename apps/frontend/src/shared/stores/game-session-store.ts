@@ -151,6 +151,8 @@ interface GameSessionState {
   readonly familiadaQuestion: FamiliadaQuestion | null;
   /** The full board's real text/points, sent only to the moderator's own socket (familiadaAnswerKeyRevealedEvent) — never present for a player. */
   readonly familiadaAnswerKey: ReadonlyArray<FamiliadaBoardSlot> | null;
+  /** The moderator's code for getting back into the session from any browser — null for everyone else. */
+  readonly moderatorSecret: string | null;
   /** Set by TestModeScreen right after creating a session — lets WaitingRoom's moderator controls skip the "wait for a second player" gate so every feature is clickable solo. */
   readonly isTestSession: boolean;
 
@@ -178,6 +180,7 @@ interface GameSessionState {
   setFamiliadaBoardChanged: (event: FamiliadaBoardChangedEvent) => void;
   setFamiliadaAnswerKeyRevealed: (answers: ReadonlyArray<FamiliadaBoardSlot>) => void;
   setTestSession: (isTestSession: boolean) => void;
+  setModeratorSecret: (moderatorSecret: string | null) => void;
   hydrateFromRejoin: (result: RejoinSessionResult) => void;
 }
 
@@ -206,6 +209,7 @@ const INITIAL_STATE = {
   scoreboardBroadcastVisible: false,
   familiadaQuestion: null,
   familiadaAnswerKey: null,
+  moderatorSecret: null,
   isTestSession: false,
 } as const;
 
@@ -442,6 +446,10 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
     set({ familiadaAnswerKey: answers });
   },
 
+  setModeratorSecret: (moderatorSecret): void => {
+    set({ moderatorSecret });
+  },
+
   setTestSession: (isTestSession): void => {
     set({ isTestSession });
   },
@@ -552,6 +560,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
       currentRoundIndex: result.currentRoundIndex,
       totalRounds: result.totalRounds,
       scoreboardBroadcastVisible: result.scoreboardVisible,
+      moderatorSecret: result.moderatorSecret,
     });
   },
 }));

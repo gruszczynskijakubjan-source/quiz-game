@@ -14,6 +14,7 @@ import { ScoreCelebrationEffect } from "../shared/ui/ScoreCelebrationEffect.js";
 import { MuteToggle } from "../shared/ui/MuteToggle.js";
 import { ThemeSwitcher } from "../shared/ui/ThemeSwitcher.js";
 import { LoadQuizDialog } from "../shared/ui/LoadQuizDialog.js";
+import { ModeratorSecretButton } from "../shared/ui/ModeratorSecret.js";
 import { LobbyScreen } from "../features/lobby/LobbyScreen.js";
 import { GameScreen } from "../features/game/GameScreen.js";
 import { QuizCreatorScreen } from "../features/creator/QuizCreatorScreen.js";
@@ -152,6 +153,7 @@ function AppShell(): JSX.Element {
             />
             {sessionCode !== null && <SessionCodeBadge sessionCode={sessionCode} />}
             {sessionCode !== null && localIdentity?.role === "moderator" && <LoadQuizDialog />}
+            <ModeratorSecretButton />
             <ThemeSwitcher />
             <MuteToggle />
             <LanguageSwitcher />
