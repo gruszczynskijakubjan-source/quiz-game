@@ -16,6 +16,9 @@ export function ModeratorSecretCard(): JSX.Element | null {
   const sessionCode = useGameSessionStore((state) => state.sessionCode);
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
+  // Hidden until asked for: the waiting room is often on a projector or a
+  // shared screen, and anyone who reads this code can take the game over.
+  const [isRevealed, setIsRevealed] = useState(false);
 
   if (moderatorSecret === null) {
     return null;
@@ -53,10 +56,36 @@ export function ModeratorSecretCard(): JSX.Element | null {
       <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
         <span
           className="text-mono"
-          style={{ fontSize: "1.4rem", fontWeight: 700, letterSpacing: "0.12em" }}
+          aria-label={isRevealed ? moderatorSecret : t("moderatorSecret.hiddenLabel")}
+          style={{
+            fontSize: "1.4rem",
+            fontWeight: 700,
+            letterSpacing: "0.12em",
+            filter: isRevealed ? "none" : "blur(7px)",
+            userSelect: isRevealed ? "text" : "none",
+            transition: "filter 200ms ease",
+          }}
         >
-          {moderatorSecret}
+          {/* Placeholder characters while hidden, so the blur hides nothing real. */}
+          {isRevealed ? moderatorSecret : "XXXX-XXXX"}
         </span>
+        <button
+          type="button"
+          className="ui-focusable"
+          onClick={() => setIsRevealed((current) => !current)}
+          style={{
+            padding: "0.35rem 0.8rem",
+            borderRadius: "8px",
+            border: "1px solid var(--theme-ink-muted)",
+            background: "transparent",
+            color: "var(--theme-ink)",
+            font: "inherit",
+            fontSize: "0.78rem",
+            cursor: "pointer",
+          }}
+        >
+          {isRevealed ? t("moderatorSecret.hide") : t("moderatorSecret.show")}
+        </button>
         <button
           type="button"
           className="ui-focusable"

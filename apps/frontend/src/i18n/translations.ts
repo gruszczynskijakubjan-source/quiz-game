@@ -148,6 +148,9 @@ const translations = {
     "moderatorSecret.hint":
       "Keep it safe. If you close the browser, choose “Join a game”, enter session {code} and this code to take over the game again.",
     "moderatorSecret.copy": "Copy",
+    "moderatorSecret.show": "Show",
+    "moderatorSecret.hide": "Hide",
+    "moderatorSecret.hiddenLabel": "Host code hidden",
     "moderatorSecret.copied": "Copied",
     "moderatorSecret.button": "Host code",
     "createJoin.quizFileDropTitle": "Drop a quiz file here or click to browse",
@@ -377,6 +380,9 @@ const translations = {
     "moderatorSecret.hint":
       "Zachowaj go. Jeśli zamkniesz przeglądarkę, wybierz „Dołącz do gry”, wpisz sesję {code} i ten kod, aby odzyskać prowadzenie gry.",
     "moderatorSecret.copy": "Kopiuj",
+    "moderatorSecret.show": "Pokaż",
+    "moderatorSecret.hide": "Ukryj",
+    "moderatorSecret.hiddenLabel": "Kod prowadzącego ukryty",
     "moderatorSecret.copied": "Skopiowano",
     "moderatorSecret.button": "Kod prowadzącego",
     "createJoin.quizFileDropTitle": "Upuść tu plik quizu albo kliknij, aby wybrać",
