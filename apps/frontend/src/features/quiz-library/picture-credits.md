@@ -165,3 +165,11 @@ Ludwig ► https://w | CC BY 3.0 |
 | Händel – Alleluja (Mesjasz) | [Handel - messiah - 44 hallelujah.ogg](https://commons.wikimedia.org/wiki/File:Handel_-_messiah_-_44_hallelujah.ogg) | Composer: Georg Friedrich Händel; Performed by: MIT Concert Choir; Directed by W | CC BY-SA 2.0 |
 | Chopin – Walc minutowy | [Muriel-Nguyen-Xuan-Chopin-valse-opus64-1.ogg](https://commons.wikimedia.org/wiki/File:Muriel-Nguyen-Xuan-Chopin-valse-opus64-1.ogg) | Frédéric Chopin | CC BY-SA 4.0 |
 | Saint-Saëns – Łabędź | [JOHN MICHEL CELLO-SAINT SAENS CARNIVAL OF ANIMALS THE SWAN.ogg](https://commons.wikimedia.org/wiki/File:JOHN_MICHEL_CELLO-SAINT_SAENS_CARNIVAL_OF_ANIMALS_THE_SWAN.ogg) | Camille Saint-Saëns | CC BY-SA 3.0 |
+
+## Familiada
+
+The Familiada boards are real Family Feud survey results (100 people per
+question) from the ProtoQA dataset by UMass Amherst IESL —
+[github.com/iesl/protoqa-data](https://github.com/iesl/protoqa-data),
+licensed CC BY 4.0. The questions and answers are translated into Polish;
+the points are unchanged.

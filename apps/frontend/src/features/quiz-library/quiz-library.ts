@@ -8,7 +8,6 @@ import {
   type Quiz,
   type Theme,
 } from "@quiz-game/contracts";
-import { createDemoFamiliadaQuiz } from "../lobby/demo-familiada-quiz.js";
 import { buildLibraryQuiz, type LibraryQuizDefinition } from "./define-library-quiz.js";
 import { harryPotterQuiz } from "./quizzes/harry-potter.js";
 import { gamesQuiz } from "./quizzes/games.js";
@@ -17,6 +16,7 @@ import { cinemaQuiz } from "./quizzes/cinema.js";
 import { programmingQuiz } from "./quizzes/programming.js";
 import { generalQuiz } from "./quizzes/general.js";
 import { CLASSICAL_MUSIC_FRAGMENT_COUNT, createClassicalMusicQuiz } from "./quizzes/music.js";
+import { FAMILIADA_BOARD_COUNT, createFamiliadaLibraryQuiz } from "./quizzes/familiada.js";
 
 /**
  * The predefined quizzes a moderator can start a game with, or swap to
@@ -69,8 +69,8 @@ export const QUIZ_LIBRARY: ReadonlyArray<LibraryEntry> = [
   {
     id: "library-familiada",
     title: "Familiada",
-    summary: "5 pytań ankietowych · pojedynek, przejęcie, studio teleturnieju",
+    summary: `${FAMILIADA_BOARD_COUNT} prawdziwych ankiet z teleturnieju · losowa kolejność`,
     theme: null,
-    createQuiz: createDemoFamiliadaQuiz,
+    createQuiz: () => createFamiliadaLibraryQuiz(),
   },
 ];

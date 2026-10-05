@@ -6,14 +6,19 @@ import {
   classicQuizAnswerKeySchema,
   guessTheMusicAnswerKeySchema,
   guessThePictureAnswerKeySchema,
+  familiadaAnswerKeySchema,
   quizSchema,
 } from "@quiz-game/contracts";
 import { QUIZ_LIBRARY } from "./quiz-library.js";
+import { createFamiliadaLibraryQuiz } from "./quizzes/familiada.js";
 
 const MIN_QUESTIONS_PER_QUIZ = 20;
 const MAX_QUESTIONS_PER_QUIZ = 22;
 const PICTURES_PER_ROUND = 10;
 const ANSWER_SLOTS = 4;
+const MIN_FAMILIADA_BOARDS = 100;
+const MAX_SURVEY_TOTAL = 105;
+const FAR_END = 0.999;
 
 const SPECIAL_ENTRY_IDS = new Set(["library-familiada", "library-music-classical"]);
 const standardEntries = QUIZ_LIBRARY.filter((entry) => !SPECIAL_ENTRY_IDS.has(entry.id));
@@ -93,4 +98,24 @@ describe("quiz library", () => {
       }
     },
   );
+
+  it("offers at least 100 real Familiada boards, each a survey of 100 people", () => {
+    const [round] = createFamiliadaLibraryQuiz().rounds;
+    const boards = round?.questions ?? [];
+
+    expect(boards.length).toBeGreaterThanOrEqual(MIN_FAMILIADA_BOARDS);
+    for (const board of boards) {
+      const { answers } = familiadaAnswerKeySchema.parse(board.answerKey);
+      const total = answers.reduce((sum, answer) => sum + answer.points, 0);
+      // The source rounds each answer, so a board can come out a little over 100.
+      expect(total).toBeLessThanOrEqual(MAX_SURVEY_TOTAL);
+    }
+  });
+
+  it("shuffles the Familiada boards for each game", () => {
+    const first = createFamiliadaLibraryQuiz(() => 0).rounds[0]?.questions[0]?.prompt;
+    const other = createFamiliadaLibraryQuiz(() => FAR_END).rounds[0]?.questions[0]?.prompt;
+
+    expect(first).not.toBe(other);
+  });
 });
