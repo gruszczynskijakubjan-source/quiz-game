@@ -17,6 +17,14 @@ import { useTranslation } from "../../i18n/i18n-context.js";
 import { createDemoPictureQuiz } from "../lobby/demo-picture-quiz.js";
 import { createDemoFamiliadaQuiz } from "../lobby/demo-familiada-quiz.js";
 import { createThemedDemoQuizzes } from "../lobby/themed-demo-quizzes.js";
+import {
+  assignTestPlayersOnArrival,
+  closePlayerWindows,
+  createTestTeams,
+  openBlankPlayerWindows,
+  sendPlayerWindowsToSession,
+  type TestPlayer,
+} from "./test-player-windows.js";
 
 const THEMED_DEMO_QUIZZES = createThemedDemoQuizzes();
 const MS_PER_SECOND = 1000;
@@ -35,6 +43,7 @@ const DEFAULT_PICTURE_MODE_CONFIG = guessThePictureModeConfigSchema.parse({});
 export function TestModeScreen(): JSX.Element {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [popupsBlocked, setPopupsBlocked] = useState(false);
   const [pictureRevealMode, setPictureRevealMode] = useState<RevealMode>(
     DEFAULT_PICTURE_MODE_CONFIG.revealMode,
   );
@@ -62,6 +71,16 @@ export function TestModeScreen(): JSX.Element {
       return;
     }
 
+    // This window stays the moderator; the two players get windows of
+    // their own, opened now while the click still counts (see
+    // openBlankPlayerWindows), in different teams.
+    const testPlayers: ReadonlyArray<TestPlayer> = [
+      { name: t("testMode.player1"), teamName: t("testMode.teamA") },
+      { name: t("testMode.player2"), teamName: t("testMode.teamB") },
+    ];
+    const playerWindows = openBlankPlayerWindows(testPlayers.length);
+    setPopupsBlocked(playerWindows.some((playerWindow) => playerWindow === null));
+
     setError(null);
     setIsSubmitting(true);
     leaveSession();
@@ -76,6 +95,7 @@ export function TestModeScreen(): JSX.Element {
     setIsSubmitting(false);
 
     if (!result.ok) {
+      closePlayerWindows(playerWindows);
       setError(result.message);
       return;
     }
@@ -91,6 +111,10 @@ export function TestModeScreen(): JSX.Element {
     setTestSession(true);
     setModeratorSecret(result.moderatorSecret);
     void updateTimerSettings(socket, { scope: "allQuestions" });
+
+    await createTestTeams(socket, testPlayers);
+    assignTestPlayersOnArrival(socket, testPlayers);
+    sendPlayerWindowsToSession(playerWindows, result.lobby.sessionCode, testPlayers);
   }
 
   function pictureDemo(revealStyle: RevealStyle): Quiz {
@@ -181,6 +205,11 @@ export function TestModeScreen(): JSX.Element {
       {isSubmitting && (
         <p className="text-muted" style={{ fontSize: "0.8rem", margin: 0 }}>
           {t("testMode.starting")}
+        </p>
+      )}
+      {popupsBlocked && (
+        <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>
+          {t("testMode.popupsBlocked")}
         </p>
       )}
       {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}

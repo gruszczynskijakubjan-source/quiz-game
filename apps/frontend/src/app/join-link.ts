@@ -28,3 +28,21 @@ export function consumeJoinCodeFromUrl(): string | null {
 
   return code;
 }
+
+/** Test Mode's player windows carry the name to join under, so they join without anyone typing. */
+export const AUTO_JOIN_NAME_QUERY_PARAM = "as";
+
+/** Reads and strips the auto-join name, the same way consumeJoinCodeFromUrl treats the code. */
+export function consumeAutoJoinNameFromUrl(): string | null {
+  const name = new URLSearchParams(window.location.search).get(AUTO_JOIN_NAME_QUERY_PARAM);
+
+  if (name === null) {
+    return null;
+  }
+
+  const url = new URL(window.location.href);
+  url.searchParams.delete(AUTO_JOIN_NAME_QUERY_PARAM);
+  window.history.replaceState(null, "", url.toString());
+
+  return name;
+}

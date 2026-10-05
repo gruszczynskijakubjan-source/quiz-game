@@ -21,7 +21,7 @@ import { Dialog } from "../../shared/ui/Dialog.js";
 import { QuizLibraryList } from "../quiz-library/QuizLibraryList.js";
 import { familiadaStageTheme } from "../game/modes/familiada/familiada-stage-theme.js";
 import type { LibraryEntry } from "../quiz-library/quiz-library.js";
-import { consumeJoinCodeFromUrl } from "../../app/join-link.js";
+import { consumeAutoJoinNameFromUrl, consumeJoinCodeFromUrl } from "../../app/join-link.js";
 
 const JOIN_CODE_MAX_LENGTH = 4;
 const MS_PER_SECOND = 1000;
@@ -36,6 +36,7 @@ export function CreateOrJoinPanel(): JSX.Element {
   const [mode, setMode] = useState<"create" | "join">("create");
   const [displayName, setDisplayName] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  const [autoJoin, setAutoJoin] = useState<{ code: string; name: string } | null>(null);
   const [joinAsObserver, setJoinAsObserver] = useState(false);
   const [isReclaimingModerator, setIsReclaimingModerator] = useState(false);
   const [moderatorSecretInput, setModeratorSecretInput] = useState("");
@@ -100,13 +101,33 @@ export function CreateOrJoinPanel(): JSX.Element {
   }, [mode, joinCode, socket, setActiveTheme, setSessionOpensWithFamiliada]);
 
   useEffect(() => {
+    const nameFromLink = consumeAutoJoinNameFromUrl();
     const codeFromLink = consumeJoinCodeFromUrl();
+
+    if (codeFromLink !== null && nameFromLink !== null) {
+      setAutoJoin({ code: codeFromLink, name: nameFromLink });
+    }
 
     if (codeFromLink !== null) {
       setMode("join");
       setJoinCode(codeFromLink);
     }
   }, []);
+
+  /*
+   * A Test Mode player window arrives with both the code and a name, and
+   * joins straight away, so a test game is three windows with nobody
+   * typing anything.
+   */
+  useEffect(() => {
+    if (autoJoin === null || socket === null) {
+      return;
+    }
+
+    setAutoJoin(null);
+    setIsSubmitting(true);
+    void joinAsPlayer(socket, autoJoin.name, autoJoin.code, false);
+  }, [autoJoin, socket]);
 
   async function handleQuizFileSelected(file: File): Promise<void> {
     const result = await importQuizFile(file);
@@ -231,11 +252,16 @@ export function CreateOrJoinPanel(): JSX.Element {
     });
   }
 
-  async function joinAsPlayer(connectedSocket: Socket, trimmedName: string): Promise<void> {
+  async function joinAsPlayer(
+    connectedSocket: Socket,
+    trimmedName: string,
+    sessionCode = joinCode,
+    asObserver = joinAsObserver,
+  ): Promise<void> {
     const result = await joinSession(connectedSocket, {
-      sessionCode: joinCode.trim().toUpperCase(),
+      sessionCode: sessionCode.trim().toUpperCase(),
       displayName: trimmedName,
-      asObserver: joinAsObserver,
+      asObserver,
     });
     setIsSubmitting(false);
 
@@ -247,7 +273,7 @@ export function CreateOrJoinPanel(): JSX.Element {
     setLocalIdentity(result.lobby.sessionCode, {
       playerId: result.playerId,
       displayName: trimmedName,
-      role: joinAsObserver ? "observer" : "player",
+      role: asObserver ? "observer" : "player",
     });
     applyLobbyState(result.lobby);
     setActiveTheme(result.theme);

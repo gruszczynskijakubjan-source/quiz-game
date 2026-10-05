@@ -179,6 +179,12 @@ const translations = {
     "testMode.start": "Start test session",
     "testMode.starting": "Starting the test session…",
     "testMode.moderatorName": "Test Moderator",
+    "testMode.player1": "Player 1",
+    "testMode.player2": "Player 2",
+    "testMode.teamA": "Team A",
+    "testMode.teamB": "Team B",
+    "testMode.popupsBlocked":
+      "The browser blocked the player windows. Allow pop-ups for this site and start again.",
     "testMode.sessionReady": "Session {code} ready",
     "testMode.openAsPlayer": "Open as player (new tab)",
 
@@ -433,6 +439,12 @@ const translations = {
     "testMode.start": "Uruchom sesję testową",
     "testMode.starting": "Uruchamiam sesję testową…",
     "testMode.moderatorName": "Tester (moderator)",
+    "testMode.player1": "Gracz 1",
+    "testMode.player2": "Gracz 2",
+    "testMode.teamA": "Drużyna A",
+    "testMode.teamB": "Drużyna B",
+    "testMode.popupsBlocked":
+      "Przeglądarka zablokowała okna graczy. Zezwól na wyskakujące okna dla tej strony i uruchom ponownie.",
     "testMode.sessionReady": "Sesja {code} gotowa",
     "testMode.openAsPlayer": "Otwórz jako gracz (nowa karta)",
 
