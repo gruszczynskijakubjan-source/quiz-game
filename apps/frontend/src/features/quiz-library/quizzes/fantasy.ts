@@ -6,88 +6,98 @@ export const fantasyQuiz: LibraryQuizDefinition = {
   title: "Fantasy",
   questions: [
     // Łatwe
-    q("Kto napisał „Władcę Pierścieni”?", "J.R.R. Tolkien", [
-      "C.S. Lewis",
-      "George R.R. Martin",
-      "Terry Pratchett",
-    ]),
-    q("Jak nazywa się hobbit, który niesie Jedyny Pierścień do Mordoru?", "Frodo Baggins", [
-      "Bilbo Baggins",
-      "Samwise Gamgee",
-      "Peregrin Took",
-    ]),
-    q("Kto jest autorem sagi o wiedźminie?", "Andrzej Sapkowski", [
-      "Jacek Dukaj",
-      "Stanisław Lem",
-      "Jarosław Grzędowicz",
-    ]),
-    q("Przez co dzieci trafiają do Narnii w „Lwie, czarownicy i starej szafie”?", "Przez szafę", [
-      "Przez lustro",
-      "Przez studnię",
-      "Przez obraz",
-    ]),
-    q(
-      "Jak nazywa się czarodziej, który we „Władcy Pierścieni” zmienia się z Szarego w Białego?",
-      "Gandalf",
-      ["Saruman", "Radagast", "Elrond"],
-    ),
     q("Jak nazywa się smok z „Hobbita”?", "Smaug", ["Glaurung", "Ancalagon", "Drogon"]),
-    q("Który serial HBO powstał na podstawie „Pieśni Lodu i Ognia”?", "Gra o tron", [
-      "Wiedźmin",
-      "Koło Czasu",
-      "Pierścienie Władzy",
-    ]),
-    // Średnie
     q("Jak nazywa się bard, najlepszy przyjaciel Geralta?", "Jaskier", [
       "Zoltan",
       "Regis",
       "Milva",
     ]),
     q("Jak nazywa się lew, władca Narnii?", "Aslan", ["Mufasa", "Simba", "Reepicheep"]),
-    q("Kto wyreżyserował filmową trylogię „Władca Pierścieni”?", "Peter Jackson", [
-      "Guillermo del Toro",
-      "Ridley Scott",
-      "James Cameron",
-    ]),
-    q("Jak ma na imię przybrana córka Geralta, Dziecko Niespodzianka?", "Ciri", [
-      "Yennefer",
-      "Triss",
-      "Fringilla",
-    ]),
-    q("Jak nazywa się kraina hobbitów we „Władcy Pierścieni”?", "Shire", [
-      "Rohan",
-      "Gondor",
-      "Rivendell",
-    ]),
-    q("Ile pierścieni władzy wykuto dla władców krasnoludów?", "Siedem", [
-      "Dziewięć",
-      "Trzy",
-      "Jeden",
-    ]),
     q("Kto jest autorem cyklu „Świat Dysku”?", "Terry Pratchett", [
       "Neil Gaiman",
       "Douglas Adams",
       "Brandon Sanderson",
     ]),
-    // Trudne
-    q("Jak nazywa się na nowo wykuty miecz Aragorna?", "Andúril", [
-      "Żądło",
-      "Glamdring",
-      "Orkrist",
+    q("Na podstawie jakiego cyklu książek powstał serial „Gra o tron”?", "Pieśń Lodu i Ognia", [
+      "Koło Czasu",
+      "Archiwum Burzowego Światła",
+      "Malazańska Księga Poległych",
     ]),
+    q("Którego boga synem jest Percy Jackson?", "Posejdona", ["Zeusa", "Hadesa", "Apollina"]),
+    q("Jak ma na imię smoczyca Eragona?", "Saphira", ["Glaedr", "Thorn", "Firnen"]),
+    // Średnie
     q("Jak miał na imię Gollum, zanim został Gollumem?", "Sméagol", ["Déagol", "Beorn", "Bard"]),
-    q("Jaką inną nazwą określa się Rivendell?", "Imladris", ["Lothlórien", "Mithlond", "Gondolin"]),
+    q("Jak Bilbo nazwał swój elficki sztylet, który później dostał Frodo?", "Żądło", [
+      "Orkrist",
+      "Glamdring",
+      "Narsil",
+    ]),
+    q("Na grzbiecie jakiego stworzenia stoją cztery słonie dźwigające Świat Dysku?", "Żółwia", [
+      "Wieloryba",
+      "Smoka",
+      "Węża",
+    ]),
+    q("Jak nazywa się największe miasto Świata Dysku?", "Ankh-Morpork", [
+      "Lankhmar",
+      "Quirm",
+      "Pseudopolis",
+    ]),
+    q("Kto napisał „Amerykańskich bogów” i „Gwiezdny pył”?", "Neil Gaiman", [
+      "Stephen King",
+      "China Miéville",
+      "Terry Pratchett",
+    ]),
     q("Kto napisał cykl „Ziemiomorze”?", "Ursula K. Le Guin", [
       "Marion Zimmer Bradley",
       "Anne McCaffrey",
       "Robin Hobb",
     ]),
-    q("Jak nazywa się cykl Patricka Rothfussa o Kvothe?", "Kroniki Królobójcy", [
-      "Archiwum Burzowego Światła",
-      "Koło Czasu",
-      "Malazańska Księga Poległych",
+    q("Z jakiej krainy pochodzi Conan Barbarzyńca?", "Z Cymmerii", [
+      "Z Aquilonii",
+      "Ze Stygii",
+      "Z Hyrkanii",
     ]),
-    q("W którym roku ukazał się „Hobbit” Tolkiena?", "1937", ["1954", "1925", "1949"]),
+    q("Jak nazywa się dajmon Lyry w „Mrocznych materiach”?", "Pantalaimon", [
+      "Stelmaria",
+      "Hester",
+      "Kirjava",
+    ]),
+    // Trudne
+    q(
+      "Jak nazywa się cykl Patricka Rothfussa, którego pierwszy tom to „Imię wiatru”?",
+      "Kroniki Królobójcy",
+      ["Archiwum Burzowego Światła", "Koło Czasu", "Malazańska Księga Poległych"],
+    ),
+    q("Skąd bierze się moc allomantów w „Z mgły zrodzonym”?", "Ze spalania połkniętych metali", [
+      "Z run wyrytych na skórze",
+      "Z krwi smoków",
+      "Z pieśni",
+    ]),
+    q("Kto dokończył „Koło Czasu” po śmierci Roberta Jordana?", "Brandon Sanderson", [
+      "Steven Erikson",
+      "Joe Abercrombie",
+      "Patrick Rothfuss",
+    ]),
+    q("Jak brzmi prawdziwe imię maga Krogulca z „Ziemiomorza”?", "Ged", [
+      "Ogion",
+      "Vetch",
+      "Arren",
+    ]),
+    q(
+      "Jak nazywa się bimbrownik i egzorcysta-amator z opowiadań Andrzeja Pilipiuka?",
+      "Jakub Wędrowycz",
+      ["Semen Korczaszko", "Pan Samochodzik", "Szymon Szczupak"],
+    ),
+    q("Jak nazywa się bohater „Pana Lodowego Ogrodu” Jarosława Grzędowicza?", "Vuko Drakkainen", [
+      "Jakub Wędrowycz",
+      "Mordimer Madderdin",
+      "Hieronim Kluczewski",
+    ]),
+    q(
+      "Losy którego oddziału śledzimy w „Ogrodach Księżyca”, pierwszym tomie Malazańskiej Księgi Poległych?",
+      "Podpalaczy Mostów",
+      ["Czarnej Kompanii", "Szarych Mieczy", "Karmazynowej Gwardii"],
+    ),
   ],
   blurPictures: [
     p(

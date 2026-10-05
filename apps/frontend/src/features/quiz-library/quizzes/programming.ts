@@ -11,53 +11,52 @@ export const programmingQuiz: LibraryQuizDefinition = {
       "Hyperlink Text Management Language",
       "Home Tool Markup Language",
     ]),
-    q("W jakim języku opisuje się wygląd stron internetowych?", "CSS", ["SQL", "PHP", "XML"]),
     q("Ile bitów ma jeden bajt?", "8", ["4", "16", "32"]),
-    q("Który język programowania wziął nazwę od grupy komików Monty Python?", "Python", [
-      "Ruby",
-      "Perl",
-      "Go",
-    ]),
-    q("Jaka wartość logiczna jest przeciwieństwem true?", "false", ["null", "undefined", "void"]),
     q("Który kod odpowiedzi HTTP oznacza „nie znaleziono”?", "404", ["500", "200", "301"]),
     q("Który język ma w logo filiżankę kawy?", "Java", ["Kotlin", "Scala", "C#"]),
-    // Średnie
-    q("Kto stworzył system kontroli wersji Git?", "Linus Torvalds", [
-      "Bill Gates",
-      "Guido van Rossum",
-      "James Gosling",
+    q("Co oznacza skrót API?", "Application Programming Interface", [
+      "Advanced Program Integration",
+      "Automated Process Instruction",
+      "Application Protocol Index",
     ]),
+    q("Ile wynosi 2 do potęgi 10?", "1024", ["1000", "2048", "512"]),
+    q("Jak nazywa się funkcja, która wywołuje samą siebie?", "Rekurencyjna", [
+      "Iteracyjna",
+      "Anonimowa",
+      "Wirtualna",
+    ]),
+    // Średnie
     q("Co oznacza skrót SQL?", "Structured Query Language", [
       "Simple Question Language",
       "Sequential Query Logic",
       "System Query Library",
     ]),
-    q("Która struktura danych działa według zasady LIFO?", "Stos", ["Kolejka", "Drzewo", "Graf"]),
-    q("Jaką złożoność czasową ma wyszukiwanie binarne?", "O(log n)", ["O(n)", "O(1)", "O(n²)"]),
-    q("Który język ma maskotkę – kraba o imieniu Ferris?", "Rust", ["Go", "Swift", "Zig"]),
-    q("Co rozwija się w skrócie zasady DRY?", "Don't Repeat Yourself", [
-      "Do Run Yearly",
-      "Debug, Refactor, Yield",
-      "Data Reads You",
+    q("Kto stworzył system kontroli wersji Git?", "Linus Torvalds", [
+      "Bill Gates",
+      "Guido van Rossum",
+      "James Gosling",
     ]),
-    q("Kto jest uważany za pierwszą programistkę w historii?", "Ada Lovelace", [
-      "Grace Hopper",
-      "Margaret Hamilton",
-      "Hedy Lamarr",
+    q("Która struktura danych działa według zasady LIFO?", "Stos", ["Kolejka", "Drzewo", "Graf"]),
+    q("Którego portu domyślnie używa HTTPS?", "443", ["80", "8080", "22"]),
+    q("Który system liczbowy używa cyfr 0–9 i liter A–F?", "Szesnastkowy", [
+      "Ósemkowy",
+      "Dwójkowy",
+      "Dwunastkowy",
+    ]),
+    q("Jak rozwija się skrót CRUD?", "Create, Read, Update, Delete", [
+      "Copy, Run, Upload, Deploy",
+      "Compile, Render, Update, Debug",
+      "Create, Return, Use, Drop",
+    ]),
+    q("Który protokół zamienia nazwę domeny na adres IP?", "DNS", ["DHCP", "FTP", "SMTP"]),
+    q("Które polecenie tworzy nową gałąź i od razu się na nią przełącza?", "git checkout -b", [
+      "git branch -m",
+      "git merge --new",
+      "git init -b",
     ]),
     // Trudne
-    q("Co zwraca w JavaScripcie wyrażenie typeof null?", '"object"', [
-      '"null"',
-      '"undefined"',
-      '"number"',
-    ]),
-    q("Jaki jest wynik 0.1 + 0.2 === 0.3 w JavaScripcie?", "false", ["true", "undefined", "NaN"]),
+    q("Jaką złożoność czasową ma wyszukiwanie binarne?", "O(log n)", ["O(n)", "O(1)", "O(n²)"]),
     q("W którym roku powstał język C?", "1972", ["1965", "1980", "1991"]),
-    q(
-      "Jak nazywa się słynny otwarty problem informatyki o klasach złożoności obliczeniowej?",
-      "P vs NP",
-      ["Problem stopu", "Hipoteza Riemanna", "Twierdzenie Gödla"],
-    ),
     q("Co robi polecenie git rebase?", "Przenosi commity na nową bazę", [
       "Usuwa gałąź",
       "Tworzy commit scalający",
@@ -68,6 +67,21 @@ export const programmingQuiz: LibraryQuizDefinition = {
       "Singleton",
       ["Fabryka", "Obserwator", "Adapter"],
     ),
+    q(
+      "Który wzorzec projektowy pozwala obiektom subskrybować zdarzenia innego obiektu?",
+      "Obserwator",
+      ["Fabryka", "Dekorator", "Adapter"],
+    ),
+    q("Które polecenie SQL usuwa całą tabelę razem z jej strukturą?", "DROP TABLE", [
+      "DELETE",
+      "TRUNCATE",
+      "REMOVE",
+    ]),
+    q("Co robi polecenie git stash?", "Odkłada niezatwierdzone zmiany na bok", [
+      "Usuwa ostatni commit",
+      "Scala dwie gałęzie",
+      "Wysyła zmiany na serwer",
+    ]),
   ],
   blurPictures: [
     p(

@@ -34,8 +34,9 @@ export interface LibraryEntry {
   readonly createQuiz: () => Quiz;
 }
 
-const STANDARD_SUMMARY =
-  "20 pytań od łatwych do trudnych · 10 obrazków rozmazanych · 10 pikselowych";
+function standardSummary(questionCount: number): string {
+  return `${questionCount} pytań od łatwych do trudnych · 10 obrazków rozmazanych · 10 pikselowych`;
+}
 
 function themeFor(themeId: string): Theme {
   return findBuiltInTheme(themeId) ?? astraSignalTheme;
@@ -45,7 +46,7 @@ function libraryEntry(definition: LibraryQuizDefinition, theme: Theme): LibraryE
   return {
     id: definition.id,
     title: definition.title,
-    summary: STANDARD_SUMMARY,
+    summary: standardSummary(definition.questions.length),
     theme,
     createQuiz: () => buildLibraryQuiz(definition),
   };

@@ -10,7 +10,8 @@ import {
 } from "@quiz-game/contracts";
 import { QUIZ_LIBRARY } from "./quiz-library.js";
 
-const QUESTIONS_PER_QUIZ = 20;
+const MIN_QUESTIONS_PER_QUIZ = 20;
+const MAX_QUESTIONS_PER_QUIZ = 22;
 const PICTURES_PER_ROUND = 10;
 const ANSWER_SLOTS = 4;
 
@@ -44,12 +45,14 @@ describe("quiz library", () => {
   );
 
   it.each(standardEntries.map((entry) => [entry.title, entry] as const))(
-    "%s has 20 questions, then 10 blur and 10 mosaic pictures",
+    "%s has 20–22 questions, then 10 blur and 10 mosaic pictures",
     (_title, entry) => {
       const [classic, blur, mosaic] = entry.createQuiz().rounds;
 
       expect(classic?.gameModeId).toBe(CLASSIC_QUIZ_GAME_MODE_ID);
-      expect(classic?.questions).toHaveLength(QUESTIONS_PER_QUIZ);
+      const questionCount = classic?.questions.length ?? 0;
+      expect(questionCount).toBeGreaterThanOrEqual(MIN_QUESTIONS_PER_QUIZ);
+      expect(questionCount).toBeLessThanOrEqual(MAX_QUESTIONS_PER_QUIZ);
       expect(blur?.gameModeId).toBe(GUESS_THE_PICTURE_GAME_MODE_ID);
       expect(blur?.modeConfig).toMatchObject({ revealStyle: "blur" });
       expect(blur?.questions).toHaveLength(PICTURES_PER_ROUND);
@@ -71,7 +74,8 @@ describe("quiz library", () => {
         slotCounts[key.correctOptionIndex] = (slotCounts[key.correctOptionIndex] ?? 0) + 1;
       }
 
-      expect(slotCounts).toEqual([5, 5, 5, 5]);
+      // Within one of each other: 22 questions split 6/6/5/5.
+      expect(Math.max(...slotCounts) - Math.min(...slotCounts)).toBeLessThanOrEqual(1);
     },
   );
 

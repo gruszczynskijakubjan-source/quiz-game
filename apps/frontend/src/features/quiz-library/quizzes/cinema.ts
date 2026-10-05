@@ -6,11 +6,6 @@ export const cinemaQuiz: LibraryQuizDefinition = {
   title: "Kinematografia",
   questions: [
     // Łatwe
-    q("Jak nazywa się najsłynniejsza nagroda Amerykańskiej Akademii Filmowej?", "Oscar", [
-      "Złoty Glob",
-      "Złota Palma",
-      "BAFTA",
-    ]),
     q("Kto wyreżyserował „Psychozę” z 1960 roku?", "Alfred Hitchcock", [
       "Orson Welles",
       "Billy Wilder",
@@ -26,84 +21,89 @@ export const cinemaQuiz: LibraryQuizDefinition = {
       "David Fincher",
       "Guy Ritchie",
     ]),
-    q("Na którym festiwalu przyznaje się Złotą Palmę?", "W Cannes", [
-      "W Wenecji",
-      "W Berlinie",
-      "Na Sundance",
-    ]),
     q("Kto skomponował muzykę do „Gwiezdnych wojen”?", "John Williams", [
       "Hans Zimmer",
       "Ennio Morricone",
       "Howard Shore",
     ]),
-    q("Kto zagrał Holly Golightly w „Śniadaniu u Tiffany'ego”?", "Audrey Hepburn", [
-      "Marilyn Monroe",
-      "Grace Kelly",
-      "Elizabeth Taylor",
-    ]),
-    // Średnie
     q("W którym filmie Rick żegna Ilsę na lotnisku w Maroku?", "Casablanca", [
       "Obywatel Kane",
       "Sokół maltański",
       "Wielki sen",
     ]),
+    q("Jakiego koloru pigułkę połyka Neo, żeby poznać prawdę?", "Czerwoną", [
+      "Niebieską",
+      "Zieloną",
+      "Białą",
+    ]),
+    q("Na jakiej planecie wychował się Luke Skywalker?", "Tatooine", [
+      "Naboo",
+      "Alderaan",
+      "Dagobah",
+    ]),
+    // Średnie
     q("Który polski reżyser zdobył Oscara za reżyserię „Pianisty”?", "Roman Polański", [
       "Andrzej Wajda",
       "Krzysztof Kieślowski",
       "Agnieszka Holland",
     ]),
-    q("Kto zagrał detektywa Sama Spade'a w „Sokole maltańskim” (1941)?", "Humphrey Bogart", [
-      "James Cagney",
-      "Robert Mitchum",
-      "Cary Grant",
-    ]),
-    q("Który kolor NIE należy do trylogii „Trzy kolory” Kieślowskiego?", "Zielony", [
-      "Niebieski",
-      "Biały",
-      "Czerwony",
-    ]),
-    q("Kto wyreżyserował „Łowcę androidów” (1982)?", "Ridley Scott", [
-      "Stanley Kubrick",
-      "Steven Spielberg",
-      "George Lucas",
-    ]),
-    q("Jakie słowo wypowiada umierający Charles Foster Kane?", "Rosebud", [
-      "Xanadu",
-      "Charlie",
-      "Susan",
-    ]),
     q("Ile Oscarów zdobył „Titanic” Jamesa Camerona?", "11", ["9", "12", "7"]),
+    q("Jaki przedmiot wiruje na stole w ostatnim ujęciu „Incepcji”?", "Bąk", [
+      "Moneta",
+      "Kostka do gry",
+      "Pierścionek",
+    ]),
+    q("Jak brzmi pierwsza zasada „Podziemnego kręgu”?", "Nie mówi się o Podziemnym kręgu", [
+      "Walczy się bez koszuli",
+      "Walczy tylko dwóch naraz",
+      "Walka trwa, ile musi",
+    ]),
+    q("Do czego Forrest Gump porównuje życie?", "Do pudełka czekoladek", [
+      "Do jazdy pudełkiem po schodach",
+      "Do biegu bez mety",
+      "Do partii ping-ponga",
+    ]),
+    q("Kto zagrał Jokera w „Mrocznym rycerzu” (2008)?", "Heath Ledger", [
+      "Jack Nicholson",
+      "Joaquin Phoenix",
+      "Jared Leto",
+    ]),
+    q("W którym filmie pada kwestia „Houston, mamy problem”?", "Apollo 13", [
+      "Grawitacja",
+      "Armageddon",
+      "Marsjanin",
+    ]),
     // Trudne
     q(
-      "W którym filmie Billy'ego Wildera z 1944 roku pojawia się femme fatale Phyllis Dietrichson?",
-      "Podwójne ubezpieczenie",
-      ["Bulwar Zachodzącego Słońca", "Pół żartem, pół serio", "Garsoniera"],
+      "Na podstawie której powieści Philipa K. Dicka powstał „Łowca androidów”?",
+      "Czy androidy marzą o elektrycznych owcach?",
+      ["Ubik", "Raport mniejszości", "Człowiek z Wysokiego Zamku"],
     ),
-    q("Który film zdobył pierwszego w historii Oscara dla najlepszego filmu?", "Skrzydła", [
-      "Casablanca",
-      "Przeminęło z wiatrem",
-      "Ben-Hur",
+    q("Za który film Leonardo DiCaprio dostał swojego pierwszego Oscara?", "Zjawa", [
+      "Wilk z Wall Street",
+      "Incepcja",
+      "Titanic",
     ]),
     q(
-      "Z którego nurtu kina niemieckiego film noir przejął ostre cienie i kontrasty?",
-      "Z ekspresjonizmu",
-      ["Z neorealizmu", "Z Nowej Fali", "Z Dogmy 95"],
+      "Który polski film jako pierwszy zdobył Oscara dla najlepszego filmu nieanglojęzycznego?",
+      "Ida",
+      ["Pianista", "Zimna wojna", "Boże Ciało"],
     ),
-    q(
-      "Który film Orsona Wellesa z 1958 roku otwiera słynne długie ujęcie bez cięcia?",
-      "Dotyk zła",
-      ["Obywatel Kane", "Dama z Szanghaju", "Proces"],
-    ),
-    q("Kto wyreżyserował neo-noir „Chinatown” (1974)?", "Roman Polański", [
-      "Francis Ford Coppola",
-      "Martin Scorsese",
-      "Sidney Lumet",
+    q("Kto podkładał głos Osła w polskiej wersji „Shreka”?", "Jerzy Stuhr", [
+      "Zbigniew Zamachowski",
+      "Cezary Pazura",
+      "Wojciech Malajkat",
     ]),
     q(
-      "Jak nazywa się technika, w której ostre są jednocześnie pierwszy i dalekie plany kadru?",
-      "Głęboka ostrość",
-      ["Montaż równoległy", "Zbliżenie", "Najazd kamery"],
+      "Który film jako pierwszy nieanglojęzyczny zdobył Oscara dla najlepszego filmu?",
+      "Parasite",
+      ["Roma", "Życie jest piękne", "Przyczajony tygrys, ukryty smok"],
     ),
+    q("Jakimi słowami Tony Stark kończy pierwszego „Iron Mana”?", "„Jestem Iron Manem”", [
+      "„Działam sam”",
+      "„Avengers, zbiórka”",
+      "„Kocham cię 3000”",
+    ]),
   ],
   blurPictures: [
     p(

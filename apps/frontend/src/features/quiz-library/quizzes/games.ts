@@ -6,88 +6,96 @@ export const gamesQuiz: LibraryQuizDefinition = {
   title: "Gry wideo",
   questions: [
     // Łatwe
-    q("Jak nazywa się hydraulik w czerwonej czapce z literą M?", "Mario", [
-      "Luigi",
-      "Wario",
-      "Toad",
-    ]),
-    q("Jakiego koloru jest jeż Sonic?", "Niebieskiego", ["Czerwonego", "Zielonego", "Żółtego"]),
-    q("W której grze układa się spadające klocki w linie?", "Tetris", ["Pac-Man", "Pong", "Snake"]),
-    q("Która firma produkuje konsole PlayStation?", "Sony", ["Microsoft", "Nintendo", "Sega"]),
-    q("Jak nazywa się żółty elektryczny Pokémon, maskotka serii?", "Pikachu", [
-      "Bulbasaur",
-      "Charmander",
-      "Squirtle",
-    ]),
-    q("W której grze buduje się świat z sześciennych bloków?", "Minecraft", [
-      "Roblox",
-      "Terraria",
-      "Fortnite",
-    ]),
-    q("Jak ma na imię wiedźmin, główny bohater gier CD Projekt RED?", "Geralt", [
-      "Vesemir",
-      "Lambert",
-      "Eskel",
-    ]),
-    // Średnie
-    q("Które polskie studio stworzyło „Wiedźmina 3: Dziki Gon”?", "CD Projekt RED", [
-      "Techland",
-      "People Can Fly",
-      "11 bit studios",
-    ]),
+    q("Jak ma na imię księżniczka, którą ratuje Mario?", "Peach", ["Daisy", "Zelda", "Rosalina"]),
     q("Jak nazywa się główny bohater serii Halo?", "Master Chief", [
       "Marcus Fenix",
       "Doomguy",
       "Gordon Freeman",
-    ]),
-    q("Jak ma na imię księżniczka, którą ratuje Mario?", "Peach", ["Daisy", "Zelda", "Rosalina"]),
-    q("Która gra Techlandu łączy parkour z miastem pełnym zombie?", "Dying Light", [
-      "Dead Island",
-      "Call of Juarez",
-      "Chrome",
     ]),
     q("Jak nazywa się seria gier, w której Link ratuje królestwo Hyrule?", "The Legend of Zelda", [
       "Metroid",
       "Final Fantasy",
       "Kingdom Hearts",
     ]),
-    q("Jak nazywa się bohaterka serii Tomb Raider?", "Lara Croft", [
-      "Jill Valentine",
-      "Aloy",
-      "Bayonetta",
-    ]),
-    q(
-      "Która konsola Nintendo z 2017 roku działa jako przenośna i stacjonarna?",
-      "Nintendo Switch",
-      ["Wii U", "Nintendo 3DS", "GameCube"],
-    ),
-    // Trudne
-    q("W którym roku zadebiutował automat z grą Pac-Man?", "1980", ["1975", "1985", "1990"]),
     q("Jak nazywała się gra Atari z 1972 roku, która rozkręciła rynek automatów?", "Pong", [
       "Asteroids",
       "Breakout",
       "Space Invaders",
+    ]),
+    q("Jak nazywa się główny bohater Red Dead Redemption 2?", "Arthur Morgan", [
+      "John Marston",
+      "Dutch van der Linde",
+      "Micah Bell",
+    ]),
+    q(
+      "Jak nazywa się bohater GTA: San Andreas, który wraca do Grove Street?",
+      "Carl „CJ” Johnson",
+      ["Tommy Vercetti", "Niko Bellic", "Franklin Clinton"],
+    ),
+    q(
+      "Co przydarzyło się strażnikom w Skyrim, którzy „kiedyś byli poszukiwaczami przygód”?",
+      "Dostali strzałę w kolano",
+      ["Zjadł ich smok", "Zgubili miecz", "Ożenili się"],
+    ),
+    // Średnie
+    q("Która gra Techlandu łączy parkour z miastem pełnym zombie?", "Dying Light", [
+      "Dead Island",
+      "Call of Juarez",
+      "Chrome",
     ]),
     q("Jak nazywa się podwodne miasto z gry BioShock?", "Rapture", [
       "Columbia",
       "Midgar",
       "City 17",
     ]),
-    q("Kto jest twórcą serii Metal Gear?", "Hideo Kojima", [
-      "Shigeru Miyamoto",
-      "Hidetaka Miyazaki",
-      "Yu Suzuki",
+    q("Jak ma na imię syn Kratosa w God of War (2018)?", "Atreus", ["Baldur", "Mimir", "Ares"]),
+    q("Czyj cyfrowy engram zamieszkuje głowę V w Cyberpunku 2077?", "Johnny'ego Silverhanda", [
+      "Jackiego Wellesa",
+      "Adama Smashera",
+      "Dextera DeShawna",
     ]),
-    q("W której grze pada słynne zdanie „The cake is a lie”?", "Portal", [
-      "Half-Life 2",
-      "BioShock",
-      "Fallout 3",
+    q("Której bossce z Elden Ring dotyczy mem „Let me solo her”?", "Malenia", [
+      "Rennala",
+      "Ranni",
+      "Morgott",
     ]),
-    q("Jak nazywa się łowczyni nagród w kombinezonie, bohaterka serii Metroid?", "Samus Aran", [
-      "Chell",
-      "Aloy",
-      "Bayonetta",
+    q("Która korporacja stworzyła T-wirusa w Resident Evil?", "Umbrella", [
+      "Aperture Science",
+      "Black Mesa",
+      "Abstergo",
     ]),
+    q(
+      "Która gra 11 bit studios pokazuje wojnę oczami cywilów w oblężonym mieście?",
+      "This War of Mine",
+      ["Frostpunk", "Anomaly", "The Alters"],
+    ),
+    // Trudne
+    q("Pod jakim imieniem Mario zadebiutował w Donkey Kongu (1981)?", "Jumpman", [
+      "Mr. Video",
+      "Plumber",
+      "Hero",
+    ]),
+    q(
+      "Jakim zaskoczeniem kończył się pierwszy Metroid (1986)?",
+      "Pod kombinezonem kryła się kobieta",
+      ["Bohater był robotem", "Bohater był klonem Ridleya", "Cała gra była snem"],
+    ),
+    q("Kim dla Solid Snake'a jest Big Boss?", "„Ojcem” — Snake jest jego klonem", [
+      "Starszym bratem",
+      "Mentorem bez więzów krwi",
+      "Synem",
+    ]),
+    q("Do jakiej rasy należy Garrus Vakarian z Mass Effect?", "Turianie", [
+      "Asari",
+      "Kroganie",
+      "Salarianie",
+    ]),
+    q("Kim z zawodu jest Gordon Freeman?", "Fizykiem teoretycznym", [
+      "Inżynierem wojskowym",
+      "Lekarzem",
+      "Chemikiem",
+    ]),
+    q("Który Pokémon ma numer 001 w Pokédeksie?", "Bulbasaur", ["Pikachu", "Mew", "Charmander"]),
   ],
   blurPictures: [
     p(

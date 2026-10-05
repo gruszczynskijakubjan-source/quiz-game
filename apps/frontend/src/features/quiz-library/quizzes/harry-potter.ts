@@ -6,56 +6,48 @@ export const harryPotterQuiz: LibraryQuizDefinition = {
   title: "Harry Potter",
   questions: [
     // Łatwe
-    q("Jak nazywa się szkoła magii, do której uczęszcza Harry?", "Hogwart", [
-      "Durmstrang",
-      "Beauxbatons",
-      "Ilvermorny",
+    q("Jakie drugie imię nosi Harry?", "James", ["Syriusz", "Artur", "Albus"]),
+    q("Ile obręczy bramkowych ma każda drużyna w quidditchu?", "3", ["2", "4", "5"]),
+    q("Jak nazywa się skrzat domowy rodu Blacków?", "Stworek", ["Zgredek", "Mrużka", "Chochlik"]),
+    q("Pod jakim numerem na Privet Drive mieszkają Dursleyowie?", "4", ["7", "9", "12"]),
+    q("Jaką postać przybiera patronus Hermiony?", "Wydra", ["Kot", "Łania", "Zając"]),
+    q("Kto jest autorem podręcznika „Fantastyczne zwierzęta i jak je znaleźć”?", "Newt Skamander", [
+      "Gilderoy Lockhart",
+      "Bathilda Bagshot",
+      "Miranda Goshawk",
     ]),
-    q("Jaki kształt ma blizna na czole Harry'ego?", "Błyskawica", [
-      "Gwiazda",
-      "Półksiężyc",
-      "Krzyż",
+    q("Którego przedmiotu uczy duch, profesor Binns?", "Historii magii", [
+      "Zielarstwa",
+      "Astronomii",
+      "Mugoloznawstwa",
     ]),
-    q("Jak nazywa się śnieżna sowa Harry'ego?", "Hedwiga", ["Errol", "Świstoświnka", "Hermes"]),
-    q("Do którego domu Tiara Przydziału przydziela Harry'ego?", "Gryffindor", [
-      "Slytherin",
-      "Ravenclaw",
-      "Hufflepuff",
-    ]),
-    q("Z którego peronu odjeżdża Ekspres do Hogwartu?", "9 i ¾", ["7 i ½", "10 i ¼", "13"]),
-    q("Jak nazywa się gra, w którą czarodzieje grają na miotłach?", "Quidditch", [
-      "Gargulki",
-      "Eksplodujący dureń",
-      "Szachy czarodziejów",
-    ]),
-    q(
-      "Kto jest najlepszym przyjacielem Harry'ego, najmłodszym synem w rodzinie rudowłosych?",
-      "Ron Weasley",
-      ["Neville Longbottom", "Seamus Finnigan", "Dean Thomas"],
-    ),
     // Średnie
-    q("Jak brzmi zaklęcie, którym unosi się przedmioty w powietrze?", "Wingardium Leviosa", [
-      "Expelliarmus",
-      "Accio",
-      "Lumos",
-    ]),
-    q("Jak nazywa się skrzat domowy, którego Harry uwolnił, dając mu skarpetkę?", "Zgredek", [
-      "Stworek",
-      "Mrużka",
-      "Pufek",
-    ]),
     q("Jak nazywa się pies Hagrida?", "Kieł", ["Puszek", "Hardodziob", "Norbert"]),
-    q("Jaką postać przybiera patronus Harry'ego?", "Jelenia", ["Łani", "Wydry", "Psa"]),
-    q("Jak nazywa się bank czarodziejów prowadzony przez gobliny?", "Bank Gringotta", [
-      "Bank Ollivandera",
-      "Skarbiec Borgina",
-      "Bank Fortescue'a",
-    ]),
     q("Jakie zwierzę jest symbolem Hufflepuffu?", "Borsuk", ["Orzeł", "Wąż", "Lis"]),
     q("Jak nazywa się dom rodziny Weasleyów?", "Nora", [
       "Muszelka",
       "Dolina Godryka",
       "Grimmauld Place 12",
+    ]),
+    q("Jak nazywa się sklep z żartami bliźniaków Weasleyów?", "Magiczne Dowcipy Weasleyów", [
+      "Zonko",
+      "Miodowe Królestwo",
+      "Esy i Floresy",
+    ]),
+    q("Kto zabił Nagini?", "Neville Longbottom", [
+      "Ron Weasley",
+      "Harry Potter",
+      "Hermiona Granger",
+    ]),
+    q(
+      "Kim dla Albusa Dumbledore'a jest Aberforth, właściciel gospody Pod Świńskim Łbem?",
+      "Młodszym bratem",
+      ["Starszym bratem", "Kuzynem", "Ojcem"],
+    ),
+    q("Kto został ojcem chrzestnym Teddy'ego Lupina?", "Harry Potter", [
+      "Ron Weasley",
+      "Kingsley Shacklebolt",
+      "Bill Weasley",
     ]),
     // Trudne
     q("Kim okazuje się Książę Półkrwi?", "Severus Snape", [
@@ -63,12 +55,11 @@ export const harryPotterQuiz: LibraryQuizDefinition = {
       "Syriusz Black",
       "Remus Lupin",
     ]),
-    q("Jak brzmi pełne prawdziwe imię i nazwisko Voldemorta?", "Tom Marvolo Riddle", [
-      "Tom Gaunt Riddle",
-      "Marvolo Gaunt",
-      "Thomas Salazar Riddle",
+    q("Kogo poślubił Neville Longbottom?", "Hannę Abbott", [
+      "Lunę Lovegood",
+      "Ginny Weasley",
+      "Parvati Patil",
     ]),
-    q("Ile horkruksów Voldemort stworzył celowo?", "Sześć", ["Siedem", "Pięć", "Osiem"]),
     q("Co jest rdzeniem różdżki Harry'ego?", "Pióro feniksa", [
       "Włos jednorożca",
       "Włókno ze smoczego serca",
@@ -83,6 +74,11 @@ export const harryPotterQuiz: LibraryQuizDefinition = {
       "W myślodsiewni",
       "W medalionie",
       "W starym dzienniku",
+    ]),
+    q("Jak nazywa się amerykańska szkoła magii?", "Ilvermorny", [
+      "Durmstrang",
+      "Beauxbatons",
+      "Mahoutokoro",
     ]),
   ],
   blurPictures: [
