@@ -107,3 +107,73 @@ select.ui-field option {
   outline: 2px solid var(--theme-accent);
   outline-offset: 2px;
 }
+
+/*
+ * Toon City: the clean, flat look of a 2000s cartoon channel. White cards
+ * framed in black like the channel's logo blocks, solid black-outlined
+ * buttons in uppercase block lettering, and a black-and-white checker
+ * strip under a plain white top bar. Scoped to the theme through the
+ * data-theme-id the theme provider sets on <html>, so no other theme is
+ * touched; !important only where a component sets the same property
+ * inline.
+ */
+:root[data-theme-id="toon-city"] .surface {
+  border: 3px solid #111111;
+  border-radius: 18px;
+  box-shadow: 0 6px 0 #111111;
+}
+
+:root[data-theme-id="toon-city"] .ui-primary-button {
+  border: 3px solid #111111 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 4px 0 #111111;
+  font-family: var(--theme-font-display) !important;
+  font-weight: 400 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transition:
+    box-shadow 0.1s ease,
+    filter 0.1s ease;
+}
+
+:root[data-theme-id="toon-city"] .ui-primary-button:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+:root[data-theme-id="toon-city"] .ui-primary-button:active:not(:disabled) {
+  box-shadow: 0 1px 0 #111111;
+}
+
+:root[data-theme-id="toon-city"] .ui-buzzer {
+  border: 6px solid #111111 !important;
+  box-shadow: 0 10px 0 #111111 !important;
+  font-family: var(--theme-font-display) !important;
+  text-transform: uppercase;
+}
+
+:root[data-theme-id="toon-city"] .text-display {
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+:root[data-theme-id="toon-city"] nav {
+  position: relative;
+  z-index: 1;
+  background: #ffffff;
+  border-bottom: 3px solid #111111 !important;
+  margin-bottom: 16px;
+}
+
+/* The checker strip under the top bar — the channel's signature. */
+:root[data-theme-id="toon-city"] nav::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 16px;
+  background-color: #ffffff;
+  background-image: conic-gradient(#111111 25%, transparent 0 50%, #111111 0 75%, transparent 0);
+  background-size: 16px 16px;
+  border-bottom: 3px solid #111111;
+}

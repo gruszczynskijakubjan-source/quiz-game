@@ -22,6 +22,7 @@ export function PrimaryButton({
 
   return (
     <motion.button
+      className="ui-primary-button"
       type={type}
       onClick={handleClick}
       disabled={disabled}

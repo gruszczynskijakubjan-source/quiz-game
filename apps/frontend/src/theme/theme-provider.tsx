@@ -11,6 +11,7 @@ import {
   CHRONICLE_THEME_ID,
   COLD_CASE_FILES_THEME_ID,
   NEON_ARCADE_THEME_ID,
+  TOON_CITY_THEME_ID,
   WIZARDING_ACADEMY_THEME_ID,
   type Theme,
 } from "@quiz-game/contracts";
@@ -20,6 +21,7 @@ import { NeonArcadeBackground } from "./NeonArcadeBackground.js";
 import { ColdCaseBackground } from "./ColdCaseBackground.js";
 import { ChronicleBackground } from "./ChronicleBackground.js";
 import { ChampionsLeagueBackground } from "./ChampionsLeagueBackground.js";
+import { ToonCityBackground } from "./ToonCityBackground.js";
 
 /**
  * The runtime half of the Theme Rendering Engine
@@ -44,6 +46,9 @@ function applyThemeTokens(theme: Theme): void {
   root.setProperty("--theme-font-display", theme.fonts.display);
   root.setProperty("--theme-font-body", theme.fonts.body);
   root.setProperty("--theme-font-mono", theme.fonts.mono);
+  // Lets a theme restyle shared pieces (cards, buttons) beyond what its
+  // tokens can say, scoped to that theme alone — see theme-tokens.css.
+  document.documentElement.dataset["themeId"] = theme.id;
 }
 
 /**
@@ -69,6 +74,8 @@ export function ThemeScene({ themeId }: { readonly themeId: string }): JSX.Eleme
       return <ChronicleBackground />;
     case CHAMPIONS_LEAGUE_THEME_ID:
       return <ChampionsLeagueBackground />;
+    case TOON_CITY_THEME_ID:
+      return <ToonCityBackground />;
     default:
       return null;
   }

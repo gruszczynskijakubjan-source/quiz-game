@@ -3,8 +3,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { getAnimationPreset } from "../../theme/animation-presets.js";
 import { useActiveTheme } from "../../theme/theme-provider.js";
 import { useGameSessionStore } from "../stores/game-session-store.js";
+import { CheckerTile } from "../../theme/CheckerTile.js";
 
 const CELEBRATION_LIFETIME_MS = 1200;
+const CHECKER_FLIP_PRESET_ID = "checkerFlip";
 
 /**
  * Renders theme.correctAnswerAnimationId's one-shot burst, full-screen,
@@ -73,9 +75,15 @@ export function ScoreCelebrationEffect(): JSX.Element | null {
               width: "60vmin",
               height: "60vmin",
               borderRadius: "50%",
-              background: "radial-gradient(circle, var(--theme-accent) 0%, transparent 70%)",
+              // Toon City flips a checkerboard tile instead of the usual glow.
+              background:
+                preset.id === CHECKER_FLIP_PRESET_ID
+                  ? "transparent"
+                  : "radial-gradient(circle, var(--theme-accent) 0%, transparent 70%)",
             }}
-          />
+          >
+            {preset.id === CHECKER_FLIP_PRESET_ID && <CheckerTile />}
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

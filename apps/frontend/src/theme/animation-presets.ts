@@ -497,3 +497,90 @@ registerAnimationPreset({
     exit: { opacity: 0 },
   },
 });
+
+// --- Toon City: a bounce, a pop and a checker flip -------------------------
+
+/** Keyframe values for the Toon City presets, named so the shapes read at a glance. */
+const TOON = {
+  rest: 1,
+  squashWide: 1.08,
+  squashNarrow: 0.96,
+  stretchShort: 0.93,
+  stretchTall: 1.05,
+  dropFromPx: -24,
+  boingSeconds: 1.1,
+  springStiffness: 420,
+  springDamping: 14,
+  fadeSeconds: 0.15,
+  popStartScale: 0.6,
+  popPeakScale: 1.2,
+  popSeconds: 0.3,
+  flipStartScale: 0.3,
+  flipPeakScale: 1.1,
+  flipEndScale: 1.3,
+  flipTurnDegrees: 180,
+  flipSeconds: 1,
+  flipLandAt: 0.35,
+  flipHoldUntil: 0.75,
+} as const;
+
+/** A cartoon bounce for whoever is answering: lands with a little squash, then breathes. */
+registerAnimationPreset({
+  id: "toonBoing",
+  displayName: "Toon Bounce",
+  variants: {
+    initial: { opacity: 0, y: TOON.dropFromPx },
+    animate: {
+      opacity: 1,
+      y: 0,
+      scaleX: [TOON.rest, TOON.squashWide, TOON.squashNarrow, TOON.rest],
+      scaleY: [TOON.rest, TOON.stretchShort, TOON.stretchTall, TOON.rest],
+      transition: {
+        y: { type: "spring", stiffness: TOON.springStiffness, damping: TOON.springDamping },
+        opacity: { duration: TOON.fadeSeconds },
+        scaleX: { repeat: Infinity, duration: TOON.boingSeconds, ease: "easeInOut" },
+        scaleY: { repeat: Infinity, duration: TOON.boingSeconds, ease: "easeInOut" },
+      },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+/** A button press that pops: a quick bulge and back. */
+registerAnimationPreset({
+  id: "toonPop",
+  displayName: "Toon Pop",
+  variants: {
+    initial: { opacity: 0, scale: TOON.popStartScale },
+    animate: {
+      opacity: [0, 1, 0],
+      scale: [TOON.popStartScale, TOON.popPeakScale, TOON.rest],
+      transition: { duration: TOON.popSeconds, ease: "easeOut" },
+    },
+    exit: { opacity: 0 },
+  },
+});
+
+/**
+ * Toon City's right-answer moment: a black-and-white checkerboard tile
+ * (CheckerTile, drawn by ScoreCelebrationEffect) flips in, holds, and
+ * grows away — the channel-ident move, not a comic explosion.
+ */
+registerAnimationPreset({
+  id: "checkerFlip",
+  displayName: "Checker Flip",
+  variants: {
+    initial: { opacity: 0, scale: TOON.flipStartScale, rotateY: TOON.flipTurnDegrees },
+    animate: {
+      opacity: [0, 1, 1, 0],
+      scale: [TOON.flipStartScale, TOON.rest, TOON.flipPeakScale, TOON.flipEndScale],
+      rotateY: [TOON.flipTurnDegrees, 0, 0, 0],
+      transition: {
+        duration: TOON.flipSeconds,
+        ease: "easeOut",
+        times: [0, TOON.flipLandAt, TOON.flipHoldUntil, 1],
+      },
+    },
+    exit: { opacity: 0 },
+  },
+});

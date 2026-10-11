@@ -73,6 +73,7 @@ export function BuzzerButton({
 
   return (
     <motion.button
+      className="ui-buzzer"
       type="button"
       onClick={handleClick}
       disabled={disabled}
