@@ -98,7 +98,8 @@ const MOSAIC_ROUND_INDEX = 2;
 /**
  * A library quiz is three rounds: the twenty questions, then a picture
  * round revealed by blur, then one revealed tile by tile. The moderator
- * moves between them with the round switcher.
+ * moves between them with the round switcher. A quiz with no pictures
+ * (cartoon stills aren't free to use) is just its questions.
  */
 export function buildLibraryQuiz(definition: LibraryQuizDefinition): Quiz {
   return {
@@ -117,8 +118,12 @@ export function buildLibraryQuiz(definition: LibraryQuizDefinition): Quiz {
           answerKey: toAnswerKey(question, index),
         })),
       },
-      pictureRound(definition, "blur", definition.blurPictures, BLUR_ROUND_INDEX),
-      pictureRound(definition, "mosaic", definition.mosaicPictures, MOSAIC_ROUND_INDEX),
+      ...(definition.blurPictures.length > 0
+        ? [pictureRound(definition, "blur", definition.blurPictures, BLUR_ROUND_INDEX)]
+        : []),
+      ...(definition.mosaicPictures.length > 0
+        ? [pictureRound(definition, "mosaic", definition.mosaicPictures, MOSAIC_ROUND_INDEX)]
+        : []),
     ],
   };
 }

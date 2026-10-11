@@ -2,6 +2,7 @@ import {
   CHRONICLE_THEME_ID,
   COLD_CASE_FILES_THEME_ID,
   NEON_ARCADE_THEME_ID,
+  TOON_CITY_THEME_ID,
   WIZARDING_ACADEMY_THEME_ID,
   astraSignalTheme,
   findBuiltInTheme,
@@ -15,6 +16,7 @@ import { fantasyQuiz } from "./quizzes/fantasy.js";
 import { cinemaQuiz } from "./quizzes/cinema.js";
 import { programmingQuiz } from "./quizzes/programming.js";
 import { generalQuiz } from "./quizzes/general.js";
+import { cartoonsQuiz } from "./quizzes/cartoons.js";
 import { CLASSICAL_MUSIC_FRAGMENT_COUNT, createClassicalMusicQuiz } from "./quizzes/music.js";
 import { FAMILIADA_BOARD_COUNT, createFamiliadaLibraryQuiz } from "./quizzes/familiada.js";
 
@@ -34,8 +36,13 @@ export interface LibraryEntry {
   readonly createQuiz: () => Quiz;
 }
 
-function standardSummary(questionCount: number): string {
-  return `${questionCount} pytań od łatwych do trudnych · 10 obrazków rozmazanych · 10 pikselowych`;
+function standardSummary(definition: LibraryQuizDefinition): string {
+  const questions = `${definition.questions.length} pytań od łatwych do trudnych`;
+  const pictures =
+    definition.blurPictures.length > 0
+      ? ` · ${definition.blurPictures.length} obrazków rozmazanych · ${definition.mosaicPictures.length} pikselowych`
+      : "";
+  return questions + pictures;
 }
 
 function themeFor(themeId: string): Theme {
@@ -46,7 +53,7 @@ function libraryEntry(definition: LibraryQuizDefinition, theme: Theme): LibraryE
   return {
     id: definition.id,
     title: definition.title,
-    summary: standardSummary(definition.questions.length),
+    summary: standardSummary(definition),
     theme,
     createQuiz: () => buildLibraryQuiz(definition),
   };
@@ -59,6 +66,7 @@ export const QUIZ_LIBRARY: ReadonlyArray<LibraryEntry> = [
   libraryEntry(cinemaQuiz, themeFor(COLD_CASE_FILES_THEME_ID)),
   libraryEntry(programmingQuiz, astraSignalTheme),
   libraryEntry(generalQuiz, astraSignalTheme),
+  libraryEntry(cartoonsQuiz, themeFor(TOON_CITY_THEME_ID)),
   {
     id: "library-music-classical",
     title: "Zgadnij melodię: klasyka",
