@@ -16,11 +16,11 @@ export const cartoonsQuiz: LibraryQuizDefinition = {
       "Bob",
       "Mortimer",
     ]),
-    q(
-      "Jak nazywa się pies z polskiej dobranocki, którego przygody oglądamy od 1967 roku?",
-      "Reksio",
-      ["Pikuś", "Burek", "Azor"],
-    ),
+    q("Który z trzech Edów nosi czapkę naciągniętą na oczy i jest najmądrzejszy?", "Edd", [
+      "Ed",
+      "Eddy",
+      "Kevin",
+    ]),
     q(
       "Jak ma na imię starsza siostra, która ciągle psuje wynalazki w „Laboratorium Dextera”?",
       "Dee Dee",
@@ -49,11 +49,11 @@ export const cartoonsQuiz: LibraryQuizDefinition = {
       "Bolek i Lolek",
       "Jacek i Placek",
     ]),
-    q("Kogo stylem, fryzurą i sposobem mówienia naśladuje Johnny Bravo?", "Elvisa Presleya", [
-      "Jamesa Deana",
-      "Johnny'ego Casha",
-      "Freddiego Mercury'ego",
-    ]),
+    q(
+      "Dlaczego Ponury Żniwiarz musi przyjaźnić się z Billym i Mandy?",
+      "Przegrał z nimi zakład w limbo",
+      ["Pomylił adresy i nie może wrócić", "Uratowali mu życie", "Mandy zamknęła go w chomiku"],
+    ),
     q("Jak ma na imię wędrowiec z harmonijką, najlepszy przyjaciel Muminka?", "Włóczykij", [
       "Ryjek",
       "Paszczak",
@@ -64,20 +64,20 @@ export const cartoonsQuiz: LibraryQuizDefinition = {
       "Aleksander",
       "Tekla",
     ]),
-    q("Co daje Gumisiom moc wielkich skoków?", "Sok z gumijagód", [
-      "Miód z koniczyny",
-      "Eliksir z księżycowych jagód",
-      "Wywar z magicznych grzybów",
+    q("Jak nazywa się najbogatszy kaczor świata z „Kaczych opowieści”?", "Sknerus McKwacz", [
+      "Granit Forsant",
+      "Kaczor Donald",
+      "Diodak",
     ]),
     q("Jak nazywa się tchórzliwy, różowy pies z farmy na pustkowiu?", "Chojrak", [
       "Pikuś",
       "Kajtek",
       "Strachuś",
     ]),
-    q("Jakim ptakiem jest Mordechaj ze „Zwyczajnego serialu”?", "Sójką błękitną", [
-      "Krukiem",
-      "Papugą",
-      "Wróblem",
+    q("Kim był Darwin, zanim stał się bratem Gumballa?", "Jego złotą rybką", [
+      "Jego pluszakiem",
+      "Szkolnym chomikiem",
+      "Rybą z akwarium sąsiadów",
     ]),
 
     // Trudne
@@ -96,10 +96,10 @@ export const cartoonsQuiz: LibraryQuizDefinition = {
       "Tajna drużyna",
       "Kod nieznany",
     ]),
-    q("W jakim mieście mieszkają czarodziejki z serialu „W.I.T.C.H.” na Jetixie?", "Heatherfield", [
-      "Danville",
-      "Townsville",
-      "Gravity Falls",
+    q("Skąd wzięła się nazwa drużyny W.I.T.C.H.?", "Z pierwszych liter imion czarodziejek", [
+      "Z nazwy ich szkoły",
+      "Ze słów zaklęcia otwierającego portal",
+      "Od imienia ich mentorki",
     ]),
     q("Ile karaluchów uprzykrza życie kotu Oggy'emu?", "Trzy", ["Dwa", "Cztery", "Pięć"]),
     q("Który z braci jest starszy i wyższy – Bolek czy Lolek?", "Lolek", [
