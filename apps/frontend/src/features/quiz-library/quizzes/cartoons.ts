@@ -74,10 +74,10 @@ export const cartoonsQuiz: LibraryQuizDefinition = {
       "Kajtek",
       "Strachuś",
     ]),
-    q("Kim był Darwin, zanim stał się bratem Gumballa?", "Jego złotą rybką", [
-      "Jego pluszakiem",
-      "Szkolnym chomikiem",
-      "Rybą z akwarium sąsiadów",
+    q("Z jakiego kraju pochodzi Krecik z dobranocek?", "Z Czechosłowacji", [
+      "Z Polski",
+      "Z Węgier",
+      "Z NRD",
     ]),
 
     // Trudne
