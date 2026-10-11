@@ -56,8 +56,8 @@ export interface LibraryQuizDefinition {
 }
 
 const ANSWER_SLOTS = 4;
-/** Where the frontend serves its own pictures from (apps/frontend/public). */
-const LOCAL_PICTURE_PREFIX = "/";
+/** Where the frontend serves its own pictures and music from (apps/frontend/public). */
+const LOCAL_ASSET_PREFIX = "/";
 /** Stands in for the page's origin where there is no page (unit tests). */
 const FALLBACK_ORIGIN = "http://localhost";
 const PICTURE_PROMPT = "Co przedstawia obrazek?";
@@ -78,16 +78,17 @@ function toAnswerKey(question: LibraryQuestion, position: number): ClassicQuizAn
 }
 
 /**
- * The server only accepts absolute image URLs, and every phone in the game
- * loads the picture itself — so a picture of the app's own is addressed by
- * the machine's network address, never by `localhost`.
+ * The server only accepts absolute URLs, and every phone in the game loads
+ * the picture (or the music, on the viewer screen) itself — so a file of
+ * the app's own is addressed by the machine's network address, never by
+ * `localhost`.
  */
-function absoluteImageUrl(imageUrl: string): string {
-  if (!imageUrl.startsWith(LOCAL_PICTURE_PREFIX)) {
-    return imageUrl;
+export function absoluteAssetUrl(path: string): string {
+  if (!path.startsWith(LOCAL_ASSET_PREFIX)) {
+    return path;
   }
   const origin = typeof window === "undefined" ? FALLBACK_ORIGIN : shareableOrigin();
-  return origin + imageUrl;
+  return origin + path;
 }
 
 function pictureRound(
@@ -106,7 +107,7 @@ function pictureRound(
       orderIndex: index,
       prompt: PICTURE_PROMPT,
       answerKey: {
-        imageUrl: absoluteImageUrl(picture.imageUrl),
+        imageUrl: absoluteAssetUrl(picture.imageUrl),
         answer: picture.answer,
       } satisfies GuessThePictureAnswerKey,
     })),

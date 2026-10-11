@@ -18,6 +18,8 @@ import { programmingQuiz } from "./quizzes/programming.js";
 import { generalQuiz } from "./quizzes/general.js";
 import { cartoonsQuiz } from "./quizzes/cartoons.js";
 import { CLASSICAL_MUSIC_FRAGMENT_COUNT, createClassicalMusicQuiz } from "./quizzes/music.js";
+import { buildLocalMusicQuiz, type LocalMusicQuizDefinition } from "./quizzes/local-music-quiz.js";
+import { gameMusicQuiz } from "./quizzes/game-music.js";
 import { FAMILIADA_BOARD_COUNT, createFamiliadaLibraryQuiz } from "./quizzes/familiada.js";
 
 /**
@@ -59,6 +61,16 @@ function libraryEntry(definition: LibraryQuizDefinition, theme: Theme): LibraryE
   };
 }
 
+function musicEntry(definition: LocalMusicQuizDefinition, theme: Theme): LibraryEntry {
+  return {
+    id: definition.id,
+    title: definition.title,
+    summary: `${definition.tracks.length} fragmentów · 30 s na utwór`,
+    theme,
+    createQuiz: () => buildLocalMusicQuiz(definition),
+  };
+}
+
 export const QUIZ_LIBRARY: ReadonlyArray<LibraryEntry> = [
   libraryEntry(harryPotterQuiz, themeFor(WIZARDING_ACADEMY_THEME_ID)),
   libraryEntry(gamesQuiz, themeFor(NEON_ARCADE_THEME_ID)),
@@ -74,6 +86,7 @@ export const QUIZ_LIBRARY: ReadonlyArray<LibraryEntry> = [
     theme: themeFor(CHRONICLE_THEME_ID),
     createQuiz: createClassicalMusicQuiz,
   },
+  musicEntry(gameMusicQuiz, themeFor(NEON_ARCADE_THEME_ID)),
   {
     id: "library-familiada",
     title: "Familiada",

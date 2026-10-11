@@ -20,7 +20,11 @@ const MIN_FAMILIADA_BOARDS = 100;
 const MAX_SURVEY_TOTAL = 105;
 const FAR_END = 0.999;
 
-const SPECIAL_ENTRY_IDS = new Set(["library-familiada", "library-music-classical"]);
+const SPECIAL_ENTRY_IDS = new Set([
+  "library-familiada",
+  "library-music-classical",
+  "library-music-games",
+]);
 const standardEntries = QUIZ_LIBRARY.filter((entry) => !SPECIAL_ENTRY_IDS.has(entry.id));
 
 describe("quiz library", () => {
@@ -39,6 +43,19 @@ describe("quiz library", () => {
       const key = guessTheMusicAnswerKeySchema.parse(question.answerKey);
       expect(key.audioUrl).toMatch(/^https:\/\/upload\.wikimedia\.org\/.+\.mp3$/);
       expect(key.answer.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("plays every game music fragment from the app's own mp3 clips, from the start", () => {
+    const quiz = QUIZ_LIBRARY.find((entry) => entry.id === "library-music-games")?.createQuiz();
+    const [round] = quiz?.rounds ?? [];
+
+    expect(round?.gameModeId).toBe(GUESS_THE_MUSIC_GAME_MODE_ID);
+    expect(round?.questions.length).toBeGreaterThanOrEqual(MIN_QUESTIONS_PER_QUIZ);
+    for (const question of round?.questions ?? []) {
+      const key = guessTheMusicAnswerKeySchema.parse(question.answerKey);
+      expect(key.audioUrl).toMatch(/^http:\/\/localhost\/music\/games\/[a-z0-9-]+\.mp3$/);
+      expect(key.startSeconds).toBe(0);
     }
   });
 
