@@ -74,10 +74,10 @@ export const cartoonsQuiz: LibraryQuizDefinition = {
       "Kajtek",
       "Strachuś",
     ]),
-    q("Z jakiego kraju pochodzi Krecik z dobranocek?", "Z Czechosłowacji", [
-      "Z Polski",
-      "Z Węgier",
-      "Z NRD",
+    q("Jak ma na imię golec, pupil Rona Stoppable'a z „Kim Kolwiek”?", "Rufus", [
+      "Ziemniak",
+      "Chrupek",
+      "Bobo",
     ]),
 
     // Trudne
