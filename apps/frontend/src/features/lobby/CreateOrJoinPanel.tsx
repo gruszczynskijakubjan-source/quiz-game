@@ -27,11 +27,7 @@ import {
   consumeViewerFlagFromUrl,
 } from "../../app/join-link.js";
 import { loadSessionIdentity } from "../../shared/stores/session-persistence.js";
-import {
-  markAsViewerScreen,
-  openBlankViewerWindow,
-  sendViewerToSession,
-} from "../viewer/viewer-window.js";
+import { openBlankViewerWindow, sendViewerToSession } from "../viewer/viewer-window.js";
 
 const JOIN_CODE_MAX_LENGTH = 4;
 const MS_PER_SECOND = 1000;
@@ -118,10 +114,6 @@ export function CreateOrJoinPanel(): JSX.Element {
     const nameFromLink = consumeAutoJoinNameFromUrl();
     const isViewerLink = consumeViewerFlagFromUrl();
     const codeFromLink = consumeJoinCodeFromUrl();
-
-    if (isViewerLink) {
-      markAsViewerScreen();
-    }
 
     // A window that already belongs to this session (the viewer screen
     // reopened, say) rejoins with its saved identity instead of joining
@@ -311,6 +303,18 @@ export function CreateOrJoinPanel(): JSX.Element {
     applyLobbyState(result.lobby);
     setActiveTheme(result.theme);
     setSessionOpensWithFamiliada(result.opensWithFamiliada);
+
+    // Joining only answers with the lobby. Someone who joins a game
+    // already under way — the viewer screen opened mid-game, above all —
+    // also needs the round and the question on screen right now, which is
+    // exactly what a rejoin returns.
+    const current = await rejoinSession(connectedSocket, {
+      sessionCode: result.lobby.sessionCode,
+      playerId: result.playerId,
+    });
+    if (current.ok) {
+      hydrateFromRejoin(current);
+    }
   }
 
   return (

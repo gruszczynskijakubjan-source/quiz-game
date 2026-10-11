@@ -16,7 +16,7 @@ import { ThemeSwitcher } from "../shared/ui/ThemeSwitcher.js";
 import { LoadQuizDialog } from "../shared/ui/LoadQuizDialog.js";
 import { ModeratorSecretButton } from "../shared/ui/ModeratorSecret.js";
 import { ViewerScreenButton } from "../features/viewer/ViewerScreenButton.js";
-import { isViewerScreen } from "../features/viewer/viewer-window.js";
+import { claimViewerWindow } from "../features/viewer/viewer-window.js";
 import { LobbyScreen } from "../features/lobby/LobbyScreen.js";
 import { GameScreen } from "../features/game/GameScreen.js";
 import { QuizCreatorScreen } from "../features/creator/QuizCreatorScreen.js";
@@ -83,11 +83,9 @@ function AppShell(): JSX.Element {
   const resolvedThemeSounds = useResolvedThemeSounds(presentedTheme);
   const sessionCode = useGameSessionStore((state) => state.sessionCode);
   const { t } = useTranslation();
-  // Read from the link as well: on the viewer window's very first load the
-  // flag is still in the address, not yet remembered.
-  const [viewerScreen] = useState(
-    () => isViewerScreen() || new URLSearchParams(window.location.search).get("viewer") === "1",
-  );
+  // Runs before the socket below connects, so the viewer window never
+  // rejoins under an identity it inherited from the moderator's tab.
+  const [viewerScreen] = useState(claimViewerWindow);
 
   useEffect(() => {
     const connectedSocket = connectRealtimeClient(BACKEND_URL);

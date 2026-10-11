@@ -3,6 +3,10 @@ import {
   JOIN_QUERY_PARAM,
   VIEWER_QUERY_PARAM,
 } from "../../app/join-link.js";
+import {
+  clearSessionIdentity,
+  loadSessionIdentity,
+} from "../../shared/stores/session-persistence.js";
 
 const VIEWER_WINDOW_NAME = "quiz-game-viewer";
 const VIEWER_WINDOW_FEATURES = "popup,width=1280,height=720";
@@ -61,4 +65,31 @@ export function isViewerScreen(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Run once as the page loads, before the socket connects. A window opened
+ * with window.open starts with a copy of its opener's sessionStorage — so
+ * the viewer screen arrived holding the moderator's identity (or that of
+ * whatever session the moderator's tab had before), rejoined as them, and
+ * never joined the session as an observer: it then sat in the wrong place
+ * when the game started. Here a viewer link keeps only an identity that is
+ * already its own: an observer in the session the link names.
+ */
+export function claimViewerWindow(): boolean {
+  const params = new URLSearchParams(window.location.search);
+
+  if (params.get(VIEWER_QUERY_PARAM) !== "1") {
+    return isViewerScreen();
+  }
+
+  const stored = loadSessionIdentity();
+  const linkCode = params.get(JOIN_QUERY_PARAM)?.toUpperCase();
+  const ownObserverIdentity = stored?.role === "observer" && stored.sessionCode === linkCode;
+
+  if (stored !== null && !ownObserverIdentity) {
+    clearSessionIdentity();
+  }
+  markAsViewerScreen();
+  return true;
 }
