@@ -33,6 +33,12 @@ const envSchema = z.object({
     .int()
     .positive()
     .default(DEFAULT_MAX_CONCURRENT_SESSIONS),
+  // Where every game is saved so a server restart can carry on with it.
+  // Tests keep theirs in memory.
+  SESSION_DB_PATH: z
+    .string()
+    .min(1)
+    .default(process.env["VITEST"] === undefined ? "data/quiz-game.sqlite" : ":memory:"),
   SESSION_IDLE_TIMEOUT_MS: z.coerce
     .number()
     .int()

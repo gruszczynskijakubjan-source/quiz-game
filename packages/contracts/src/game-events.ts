@@ -341,6 +341,47 @@ export const moderatorAnswerRevealedEventSchema = z.object({
 });
 export type ModeratorAnswerRevealedEvent = z.infer<typeof moderatorAnswerRevealedEventSchema>;
 
+/** One player's ABCD pick, as the moderator sees it. */
+export const abcdAnswerEntrySchema = z.object({
+  playerId: z.string().min(1),
+  playerDisplayName: z.string().min(1),
+  teamId: z.string().min(1).nullable(),
+  selectedOptionIndex: z.number().int().nonnegative(),
+  correct: z.boolean(),
+});
+export type AbcdAnswerEntry = z.infer<typeof abcdAnswerEntrySchema>;
+
+/**
+ * Sent only to the moderator's own socket each time a player picks an
+ * ABCD answer: everyone's pick so far, and whether every player has now
+ * answered — so the moderator can close the question without waiting
+ * for the timer.
+ */
+export const abcdAnswersUpdatedEventSchema = z.object({
+  type: z.literal("abcdAnswersUpdated"),
+  sessionCode: z.string().min(1),
+  questionId: z.string().min(1),
+  answers: z.array(abcdAnswerEntrySchema),
+  /** Players expected to answer: everyone in the game but the moderator and observers. */
+  playerCount: z.number().int().nonnegative(),
+  allAnswered: z.boolean(),
+});
+export type AbcdAnswersUpdatedEvent = z.infer<typeof abcdAnswersUpdatedEventSchema>;
+
+/**
+ * Broadcast to the whole room once a question closes: the right answer,
+ * for every screen to show — players, observers and the viewer screen
+ * alike. For a classic question it also says which option was right.
+ */
+export const answerRevealedEventSchema = z.object({
+  type: z.literal("answerRevealed"),
+  sessionCode: z.string().min(1),
+  questionId: z.string().min(1),
+  answerText: z.string().min(1),
+  correctOptionIndex: z.number().int().nonnegative().nullable(),
+});
+export type AnswerRevealedEvent = z.infer<typeof answerRevealedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -362,5 +403,7 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   moderatorAnswerRevealedEventSchema,
   musicQuestionPresentedEventSchema,
   musicPlaybackChangedEventSchema,
+  abcdAnswersUpdatedEventSchema,
+  answerRevealedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

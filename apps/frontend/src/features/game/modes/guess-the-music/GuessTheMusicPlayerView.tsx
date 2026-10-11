@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { RevealedAnswerBanner } from "../../../../shared/ui/RevealedAnswerBanner.js";
 import { BuzzerButton } from "../../../../shared/ui/BuzzerButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
 import { Scoreboard } from "../../../../shared/ui/Scoreboard.js";
@@ -92,9 +93,7 @@ export function GuessTheMusicPlayerView(): JSX.Element {
 
       {phase === "closed" && (
         <div style={{ display: "grid", gap: "1rem", width: "100%", maxWidth: "22rem" }}>
-          <p className="text-muted" style={{ textAlign: "center", margin: 0 }}>
-            {t("playerView.questionClosed")}
-          </p>
+          <RevealedAnswerBanner questionId={question.questionId} />
           <Scoreboard
             players={players}
             teams={teams}

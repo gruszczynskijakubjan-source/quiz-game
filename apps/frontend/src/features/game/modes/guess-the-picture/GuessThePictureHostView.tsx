@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { RevealedAnswerBanner } from "../../../../shared/ui/RevealedAnswerBanner.js";
 import { PrimaryButton } from "../../../../shared/ui/PrimaryButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
 import { PictureReveal } from "../../../../shared/ui/PictureReveal.js";
@@ -133,6 +134,7 @@ export function GuessThePictureHostView(): JSX.Element {
 
       <RoundSwitcher />
       <ModeratorAnswer questionId={question.questionId} imageUrl={question.imageUrl} />
+      <RevealedAnswerBanner questionId={question.questionId} />
       <PictureRevealSettingsPanel />
 
       <PictureReveal

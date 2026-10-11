@@ -46,3 +46,18 @@ export function consumeAutoJoinNameFromUrl(): string | null {
 
   return name;
 }
+
+/** Set on the viewer screen's link (see features/viewer/viewer-window.ts): join as an observer. */
+export const VIEWER_QUERY_PARAM = "viewer";
+
+export function consumeViewerFlagFromUrl(): boolean {
+  const isViewer = new URLSearchParams(window.location.search).get(VIEWER_QUERY_PARAM) === "1";
+
+  if (isViewer) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete(VIEWER_QUERY_PARAM);
+    window.history.replaceState(null, "", url.toString());
+  }
+
+  return isViewer;
+}

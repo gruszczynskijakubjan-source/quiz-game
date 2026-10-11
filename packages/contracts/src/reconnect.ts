@@ -157,4 +157,24 @@ export interface RejoinSessionResult {
   readonly rejectedPlayerIds: ReadonlyArray<string>;
   /** The server's clock when this was answered — see questionStateChangedEvent.serverNowEpochMs. */
   readonly serverNowEpochMs: number;
+  /** The right answer, once the question on screen has closed — see answerRevealedEvent. */
+  readonly revealedAnswer: {
+    readonly questionId: string;
+    readonly answerText: string;
+    readonly correctOptionIndex: number | null;
+  } | null;
+  /** The rejoining player's own ABCD pick for the question on screen, if they made one. */
+  readonly ownAbcdAnswerIndex: number | null;
+  /** Only for a rejoining moderator: everyone's ABCD picks so far — see abcdAnswersUpdatedEvent. */
+  readonly moderatorAbcdAnswers: {
+    readonly answers: ReadonlyArray<{
+      readonly playerId: string;
+      readonly playerDisplayName: string;
+      readonly teamId: string | null;
+      readonly selectedOptionIndex: number;
+      readonly correct: boolean;
+    }>;
+    readonly playerCount: number;
+    readonly allAnswered: boolean;
+  } | null;
 }

@@ -14,6 +14,8 @@ import { PictureRevealOrchestratorService } from "./application/picture-reveal-o
 import { FamiliadaOrchestratorService } from "./application/familiada-orchestrator.service.js";
 import { MusicPlaybackOrchestratorService } from "./application/music-playback-orchestrator.service.js";
 import { TimeoutSchedulerService } from "./application/timeout-scheduler.service.js";
+import { SqliteSessionStore } from "./infrastructure/sqlite-session-store.js";
+import { SqliteSessionPersistence } from "./infrastructure/sqlite-session-persistence.js";
 import type { Env } from "../config/env.js";
 
 export const GAME_SESSION_REGISTRY_LIMITS = Symbol("GAME_SESSION_REGISTRY_LIMITS");
@@ -31,9 +33,17 @@ export const SESSION_LIFECYCLE_LIMITS = Symbol("SESSION_LIFECYCLE_LIMITS");
     },
     {
       provide: GameSessionRegistry,
-      useFactory: (limits: GameSessionRegistryLimits): GameSessionRegistry =>
-        new GameSessionRegistry(limits),
-      inject: [GAME_SESSION_REGISTRY_LIMITS],
+      useFactory: (
+        limits: GameSessionRegistryLimits,
+        config: ConfigService<Env, true>,
+      ): GameSessionRegistry =>
+        new GameSessionRegistry(
+          limits,
+          new SqliteSessionPersistence(
+            new SqliteSessionStore(config.get("SESSION_DB_PATH", { infer: true })),
+          ),
+        ),
+      inject: [GAME_SESSION_REGISTRY_LIMITS, ConfigService],
     },
     {
       provide: SESSION_LIFECYCLE_LIMITS,

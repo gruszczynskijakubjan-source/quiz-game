@@ -21,7 +21,17 @@ import { Dialog } from "../../shared/ui/Dialog.js";
 import { QuizLibraryList } from "../quiz-library/QuizLibraryList.js";
 import { familiadaStageTheme } from "../game/modes/familiada/familiada-stage-theme.js";
 import type { LibraryEntry } from "../quiz-library/quiz-library.js";
-import { consumeAutoJoinNameFromUrl, consumeJoinCodeFromUrl } from "../../app/join-link.js";
+import {
+  consumeAutoJoinNameFromUrl,
+  consumeJoinCodeFromUrl,
+  consumeViewerFlagFromUrl,
+} from "../../app/join-link.js";
+import { loadSessionIdentity } from "../../shared/stores/session-persistence.js";
+import {
+  markAsViewerScreen,
+  openBlankViewerWindow,
+  sendViewerToSession,
+} from "../viewer/viewer-window.js";
 
 const JOIN_CODE_MAX_LENGTH = 4;
 const MS_PER_SECOND = 1000;
@@ -36,7 +46,11 @@ export function CreateOrJoinPanel(): JSX.Element {
   const [mode, setMode] = useState<"create" | "join">("create");
   const [displayName, setDisplayName] = useState("");
   const [joinCode, setJoinCode] = useState("");
-  const [autoJoin, setAutoJoin] = useState<{ code: string; name: string } | null>(null);
+  const [autoJoin, setAutoJoin] = useState<{
+    code: string;
+    name: string;
+    asObserver: boolean;
+  } | null>(null);
   const [joinAsObserver, setJoinAsObserver] = useState(false);
   const [isReclaimingModerator, setIsReclaimingModerator] = useState(false);
   const [moderatorSecretInput, setModeratorSecretInput] = useState("");
@@ -102,10 +116,20 @@ export function CreateOrJoinPanel(): JSX.Element {
 
   useEffect(() => {
     const nameFromLink = consumeAutoJoinNameFromUrl();
+    const isViewerLink = consumeViewerFlagFromUrl();
     const codeFromLink = consumeJoinCodeFromUrl();
 
-    if (codeFromLink !== null && nameFromLink !== null) {
-      setAutoJoin({ code: codeFromLink, name: nameFromLink });
+    if (isViewerLink) {
+      markAsViewerScreen();
+    }
+
+    // A window that already belongs to this session (the viewer screen
+    // reopened, say) rejoins with its saved identity instead of joining
+    // a second time under the same name.
+    const alreadyInSession = loadSessionIdentity()?.sessionCode === codeFromLink?.toUpperCase();
+
+    if (codeFromLink !== null && nameFromLink !== null && !alreadyInSession) {
+      setAutoJoin({ code: codeFromLink, name: nameFromLink, asObserver: isViewerLink });
     }
 
     if (codeFromLink !== null) {
@@ -126,7 +150,7 @@ export function CreateOrJoinPanel(): JSX.Element {
 
     setAutoJoin(null);
     setIsSubmitting(true);
-    void joinAsPlayer(socket, autoJoin.name, autoJoin.code, false);
+    void joinAsPlayer(socket, autoJoin.name, autoJoin.code, autoJoin.asObserver);
   }, [autoJoin, socket]);
 
   async function handleQuizFileSelected(file: File): Promise<void> {
@@ -215,13 +239,19 @@ export function CreateOrJoinPanel(): JSX.Element {
     setIsSubmitting(true);
 
     if (mode === "create") {
-      await createAsModerator(socket, trimmedName);
+      // Opened now, while the click still counts — see viewer-window.ts.
+      const viewerWindow = openBlankViewerWindow();
+      await createAsModerator(socket, trimmedName, viewerWindow);
     } else {
       await joinAsPlayer(socket, trimmedName);
     }
   }
 
-  async function createAsModerator(connectedSocket: Socket, trimmedName: string): Promise<void> {
+  async function createAsModerator(
+    connectedSocket: Socket,
+    trimmedName: string,
+    viewerWindow: Window | null,
+  ): Promise<void> {
     const result = await createSession(connectedSocket, {
       displayName: trimmedName,
       ...(uploadedQuiz !== null ? { quiz: uploadedQuiz } : {}),
@@ -230,9 +260,12 @@ export function CreateOrJoinPanel(): JSX.Element {
     setIsSubmitting(false);
 
     if (!result.ok) {
+      viewerWindow?.close();
       setError(result.message);
       return;
     }
+
+    sendViewerToSession(viewerWindow, result.lobby.sessionCode, t("viewer.name"));
 
     setLocalIdentity(result.lobby.sessionCode, {
       playerId: result.playerId,

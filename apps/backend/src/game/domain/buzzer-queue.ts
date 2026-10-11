@@ -8,6 +8,13 @@ interface BuzzerEntry {
   readonly arrivalRank: number;
 }
 
+/** Everything a BuzzerQueue holds, as plain data — for saving a session and restoring it after a restart. */
+export interface BuzzerQueueState {
+  readonly registeredPlayerIds: ReadonlyArray<PlayerId>;
+  readonly entries: ReadonlyArray<BuzzerEntry>;
+  readonly rejectedPlayerIds: ReadonlyArray<PlayerId>;
+}
+
 type BuzzerRegistrationResult =
   | { readonly outcome: "accepted"; readonly arrivalRank: number }
   | { readonly outcome: "alreadyRegistered" };
@@ -71,5 +78,21 @@ export class BuzzerQueue {
 
   public toSnapshot(): ReadonlyArray<BuzzerEntry> {
     return this.entriesInArrivalOrder;
+  }
+
+  public toState(): BuzzerQueueState {
+    return {
+      registeredPlayerIds: [...this.registeredPlayerIds],
+      entries: [...this.entriesInArrivalOrder],
+      rejectedPlayerIds: [...this.rejectedIds],
+    };
+  }
+
+  public static fromState(state: BuzzerQueueState): BuzzerQueue {
+    const queue = new BuzzerQueue();
+    state.registeredPlayerIds.forEach((playerId) => queue.registeredPlayerIds.add(playerId));
+    queue.entriesInArrivalOrder.push(...state.entries);
+    state.rejectedPlayerIds.forEach((playerId) => queue.rejectedIds.add(playerId));
+    return queue;
   }
 }

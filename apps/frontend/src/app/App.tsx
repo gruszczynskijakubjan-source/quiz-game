@@ -15,6 +15,8 @@ import { MuteToggle } from "../shared/ui/MuteToggle.js";
 import { ThemeSwitcher } from "../shared/ui/ThemeSwitcher.js";
 import { LoadQuizDialog } from "../shared/ui/LoadQuizDialog.js";
 import { ModeratorSecretButton } from "../shared/ui/ModeratorSecret.js";
+import { ViewerScreenButton } from "../features/viewer/ViewerScreenButton.js";
+import { isViewerScreen } from "../features/viewer/viewer-window.js";
 import { LobbyScreen } from "../features/lobby/LobbyScreen.js";
 import { GameScreen } from "../features/game/GameScreen.js";
 import { QuizCreatorScreen } from "../features/creator/QuizCreatorScreen.js";
@@ -81,6 +83,11 @@ function AppShell(): JSX.Element {
   const resolvedThemeSounds = useResolvedThemeSounds(presentedTheme);
   const sessionCode = useGameSessionStore((state) => state.sessionCode);
   const { t } = useTranslation();
+  // Read from the link as well: on the viewer window's very first load the
+  // flag is still in the address, not yet remembered.
+  const [viewerScreen] = useState(
+    () => isViewerScreen() || new URLSearchParams(window.location.search).get("viewer") === "1",
+  );
 
   useEffect(() => {
     const connectedSocket = connectRealtimeClient(BACKEND_URL);
@@ -128,9 +135,10 @@ function AppShell(): JSX.Element {
         <RealtimeSocketProvider socket={socket}>
           <BuzzSoundEffect />
           <ScoreCelebrationEffect />
+          {/* The viewer screen goes up on the TV: no navigation bar on it. */}
           <nav
             style={{
-              display: "flex",
+              display: viewerScreen ? "none" : "flex",
               justifyContent: "center",
               gap: "1rem",
               padding: "1rem",
@@ -166,6 +174,9 @@ function AppShell(): JSX.Element {
             />
             {sessionCode !== null && <SessionCodeBadge sessionCode={sessionCode} />}
             {sessionCode !== null && localIdentity?.role === "moderator" && <LoadQuizDialog />}
+            {sessionCode !== null && localIdentity?.role === "moderator" && (
+              <ViewerScreenButton sessionCode={sessionCode} />
+            )}
             <ModeratorSecretButton />
             <ThemeSwitcher />
             <MuteToggle />

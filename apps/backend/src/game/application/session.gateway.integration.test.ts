@@ -505,6 +505,89 @@ describe("SessionGateway (integration)", () => {
     expect(playerSawAnswer).toBe(false);
   });
 
+  it("takes a point from a player, and their team, for a wrong spoken answer", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    await emitWithAck(hostSocket, "startGame");
+    await emitWithAck(playerSocket, "buzz");
+
+    const penalty = waitForEvent(hostSocket, "playerScoreUpdated");
+    await emitWithAck(hostSocket, "moderator.resolveBuzz", {
+      playerId: joined.playerId,
+      outcome: "incorrect",
+    });
+    expect(await penalty).toMatchObject({ playerId: joined.playerId, systemPoints: -1 });
+
+    // One go per question.
+    const again = await emitWithAck(playerSocket, "buzz");
+    expect(again.ok).toBe(false);
+  });
+
+  it("takes one ABCD answer per player, shows the moderator every pick, and reveals the answer on close", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const firstSocket = connectClient();
+    const first = await emitWithAck<JoinSessionResult>(firstSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!first.ok) throw new Error("joinSession failed");
+
+    const secondSocket = connectClient();
+    const second = await emitWithAck<JoinSessionResult>(secondSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Ola",
+    });
+    if (!second.ok) throw new Error("joinSession failed");
+
+    let playerSawPicks = false;
+    firstSocket.on("abcdAnswersUpdated", () => {
+      playerSawPicks = true;
+    });
+
+    await emitWithAck(hostSocket, "startGame");
+    await emitWithAck(hostSocket, "moderator.advancePhase", { targetPhase: "abcdPhase" });
+
+    const firstPick = waitForEvent(hostSocket, "abcdAnswersUpdated");
+    await emitWithAck(firstSocket, "answerAbcd", { selectedOptionIndex: 0 });
+    expect(await firstPick).toMatchObject({
+      answers: [{ playerId: first.playerId, playerDisplayName: "Kuba", selectedOptionIndex: 0 }],
+      playerCount: 2,
+      allAnswered: false,
+    });
+
+    const changeMind = await emitWithAck(firstSocket, "answerAbcd", { selectedOptionIndex: 1 });
+    expect(changeMind).toMatchObject({ ok: false, code: "ALREADY_ANSWERED" });
+
+    const everyone = waitForEvent(hostSocket, "abcdAnswersUpdated");
+    await emitWithAck(secondSocket, "answerAbcd", { selectedOptionIndex: 1 });
+    expect(await everyone).toMatchObject({ allAnswered: true });
+
+    const revealed = waitForEvent(secondSocket, "answerRevealed");
+    await emitWithAck(hostSocket, "moderator.advancePhase", { targetPhase: "closed" });
+    const answer = (await revealed) as { answerText: string; correctOptionIndex: number | null };
+    expect(answer.answerText.length).toBeGreaterThan(0);
+    expect(typeof answer.correctOptionIndex).toBe("number");
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(playerSawPicks).toBe(false);
+  });
+
   it("runs the full buzz -> resolveBuzz -> score loop end to end", async () => {
     const hostSocket = connectClient();
     const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {

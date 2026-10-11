@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { RevealedAnswerBanner } from "../../../../shared/ui/RevealedAnswerBanner.js";
 import { PrimaryButton } from "../../../../shared/ui/PrimaryButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
 import { ModeratorAnswer } from "../../../../shared/ui/ModeratorAnswer.js";
@@ -88,6 +89,7 @@ export function GuessTheMusicHostView(): JSX.Element {
 
       <RoundSwitcher />
       <ModeratorAnswer questionId={question.questionId} />
+      <RevealedAnswerBanner questionId={question.questionId} />
 
       <MusicVisualizer position={position} />
       {question.audioUrl !== null && (

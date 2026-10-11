@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type {
+  AbcdAnswerEntry,
   BuzzerEntry,
   FamiliadaBoardChangedEvent,
   FamiliadaBoardSlot,
@@ -180,6 +181,12 @@ interface GameSessionState {
   readonly rejectedPlayerIds: ReadonlyArray<string>;
   /** The answer to the question on screen — only ever set for the moderator. */
   readonly moderatorAnswer: { readonly questionId: string; readonly text: string } | null;
+  /** The right answer, shown to everyone once the question with this id has closed. */
+  readonly revealedAnswer: RevealedAnswer | null;
+  /** This player's own ABCD pick for the question with this id — kept here so a refresh doesn't forget it. */
+  readonly ownAbcdAnswer: { readonly questionId: string; readonly optionIndex: number } | null;
+  /** The moderator's live list of who picked what, for the question with this id. */
+  readonly moderatorAbcdAnswers: ModeratorAbcdAnswers | null;
   /** Whether the session's quiz opens with Familiada, for a player who has no copy of the quiz to tell. */
   readonly sessionOpensWithFamiliada: boolean;
   /** Set by TestModeScreen right after creating a session — lets WaitingRoom's moderator controls skip the "wait for a second player" gate so every feature is clickable solo. */
@@ -202,6 +209,9 @@ interface GameSessionState {
   setPictureRevealPercent: (percent: number, revealStartEpochMs?: number | null) => void;
   setRejectedPlayerIds: (playerIds: ReadonlyArray<string>) => void;
   setModeratorAnswer: (questionId: string, text: string) => void;
+  setRevealedAnswer: (answer: RevealedAnswer) => void;
+  setOwnAbcdAnswer: (questionId: string, optionIndex: number) => void;
+  setModeratorAbcdAnswers: (answers: ModeratorAbcdAnswers) => void;
   setSessionOpensWithFamiliada: (opensWithFamiliada: boolean) => void;
   setPictureModeConfig: (event: PictureModeConfigChangedEvent) => void;
   setPictureFullscreen: (enabled: boolean) => void;
@@ -247,6 +257,9 @@ const INITIAL_STATE = {
   moderatorSecret: null,
   rejectedPlayerIds: [],
   moderatorAnswer: null,
+  revealedAnswer: null,
+  ownAbcdAnswer: null,
+  moderatorAbcdAnswers: null,
   sessionOpensWithFamiliada: false,
   isTestSession: false,
 } as const;
@@ -404,6 +417,18 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
 
   setRejectedPlayerIds: (playerIds): void => {
     set({ rejectedPlayerIds: playerIds });
+  },
+
+  setRevealedAnswer: (answer): void => {
+    set({ revealedAnswer: answer });
+  },
+
+  setOwnAbcdAnswer: (questionId, optionIndex): void => {
+    set({ ownAbcdAnswer: { questionId, optionIndex } });
+  },
+
+  setModeratorAbcdAnswers: (answers): void => {
+    set({ moderatorAbcdAnswers: answers });
   },
 
   setModeratorAnswer: (questionId, text): void => {
@@ -682,18 +707,57 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
       scoreboardBroadcastVisible: result.scoreboardVisible,
       moderatorSecret: result.moderatorSecret,
       rejectedPlayerIds: result.rejectedPlayerIds,
-      moderatorAnswer: (() => {
-        const questionId =
-          result.currentQuestion?.questionId ??
-          result.currentPictureQuestion?.questionId ??
-          result.currentMusicQuestion?.questionId;
-        return result.moderatorAnswerText !== null && questionId !== undefined
-          ? { questionId, text: result.moderatorAnswerText }
-          : null;
-      })(),
+      ...rejoinedAnswers(result),
     });
   },
 }));
+
+export interface RevealedAnswer {
+  readonly questionId: string;
+  readonly answerText: string;
+  readonly correctOptionIndex: number | null;
+}
+
+export interface ModeratorAbcdAnswers {
+  readonly questionId: string;
+  readonly answers: ReadonlyArray<AbcdAnswerEntry>;
+  readonly playerCount: number;
+  readonly allAnswered: boolean;
+}
+
+/** The answer-related state a rejoining client picks back up, all tied to the question on screen. */
+function rejoinedAnswers(result: RejoinSessionResult): {
+  moderatorAnswer: { questionId: string; text: string } | null;
+  revealedAnswer: RevealedAnswer | null;
+  ownAbcdAnswer: { questionId: string; optionIndex: number } | null;
+  moderatorAbcdAnswers: ModeratorAbcdAnswers | null;
+} {
+  const questionId =
+    result.currentQuestion?.questionId ??
+    result.currentPictureQuestion?.questionId ??
+    result.currentMusicQuestion?.questionId;
+
+  if (questionId === undefined) {
+    return {
+      moderatorAnswer: null,
+      revealedAnswer: null,
+      ownAbcdAnswer: null,
+      moderatorAbcdAnswers: null,
+    };
+  }
+
+  return {
+    moderatorAnswer:
+      result.moderatorAnswerText !== null ? { questionId, text: result.moderatorAnswerText } : null,
+    revealedAnswer: result.revealedAnswer,
+    ownAbcdAnswer:
+      result.ownAbcdAnswerIndex !== null
+        ? { questionId, optionIndex: result.ownAbcdAnswerIndex }
+        : null,
+    moderatorAbcdAnswers:
+      result.moderatorAbcdAnswers !== null ? { questionId, ...result.moderatorAbcdAnswers } : null,
+  };
+}
 
 /** Which game mode a rejoining client lands in, read off which of the mode-specific questions came back. */
 function rejoinedGameModeId(result: RejoinSessionResult): string {

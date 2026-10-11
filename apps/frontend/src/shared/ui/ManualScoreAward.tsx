@@ -15,10 +15,12 @@ const DEFAULT_AWARD_POINTS = 1;
  * tracked by the question state machine at all.
  */
 export function ManualScoreAward({
-  players,
+  players: everyone,
 }: {
   readonly players: ReadonlyArray<LobbyPlayer>;
 }): JSX.Element {
+  // Points go to players only, never to the moderator or an observer.
+  const players = everyone.filter((player) => player.role === "player");
   const [selectedPlayerId, setSelectedPlayerId] = useState(players[0]?.playerId ?? "");
   const [points, setPoints] = useState(DEFAULT_AWARD_POINTS);
   const [isBusy, setIsBusy] = useState(false);

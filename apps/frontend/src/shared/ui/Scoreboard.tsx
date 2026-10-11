@@ -23,7 +23,10 @@ export function Scoreboard({
   readonly playerScores: ReadonlyArray<PlayerScore>;
   readonly teamScores: ReadonlyArray<TeamScore>;
 }): JSX.Element {
-  const unassignedPlayers = players.filter((player) => player.teamId === null);
+  // Only the people playing: the moderator and observers (the viewer
+  // screen among them) never score.
+  const playing = players.filter((player) => player.role === "player");
+  const unassignedPlayers = playing.filter((player) => player.teamId === null);
   const { t } = useTranslation();
 
   return (
@@ -35,7 +38,7 @@ export function Scoreboard({
       {teams.map((team) => {
         const teamScore = teamScores.find((entry) => entry.teamId === team.teamId);
         const teamTotal = (teamScore?.systemPoints ?? 0) + (teamScore?.manualPoints ?? 0);
-        const members = players.filter((player) => player.teamId === team.teamId);
+        const members = playing.filter((player) => player.teamId === team.teamId);
 
         return (
           <div key={team.teamId} style={{ display: "grid", gap: "0.25rem" }}>

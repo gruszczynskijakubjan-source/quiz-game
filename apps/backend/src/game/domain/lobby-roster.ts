@@ -131,6 +131,23 @@ export class LobbyRoster {
       .map((player) => player.playerId);
   }
 
+  /**
+   * Rebuilds a roster saved with toLobbyState. Everyone comes back as
+   * disconnected: after a restart nobody's socket is attached until they
+   * rejoin, which their browser does by itself as soon as it reconnects.
+   */
+  public static fromLobbyState(state: LobbyState): LobbyRoster {
+    const roster = new LobbyRoster();
+    roster.currentStatus = state.status;
+    for (const team of state.teams) {
+      roster.teamsById.set(team.teamId, team.teamName);
+    }
+    for (const player of state.players) {
+      roster.playersById.set(player.playerId, { ...player, connectionState: "disconnected" });
+    }
+    return roster;
+  }
+
   public toLobbyState(sessionCode: string): LobbyState {
     const players: LobbyPlayer[] = Array.from(this.playersById.values()).map((player) => ({
       playerId: player.playerId,

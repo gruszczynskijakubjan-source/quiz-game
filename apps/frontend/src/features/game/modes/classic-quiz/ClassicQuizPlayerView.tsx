@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RevealedAnswerBanner } from "../../../../shared/ui/RevealedAnswerBanner.js";
 import { motion } from "framer-motion";
 import { BuzzerButton } from "../../../../shared/ui/BuzzerButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
@@ -26,17 +27,30 @@ export function ClassicQuizPlayerView(): JSX.Element {
   const teams = useGameSessionStore((state) => state.teams);
   const playerScores = useGameSessionStore((state) => state.playerScores);
   const teamScores = useGameSessionStore((state) => state.teamScores);
+  const isObserver = useGameSessionStore((state) => state.localIdentity?.role === "observer");
+  const ownAbcdAnswer = useGameSessionStore((state) => state.ownAbcdAnswer);
+  const setOwnAbcdAnswer = useGameSessionStore((state) => state.setOwnAbcdAnswer);
+  const revealedAnswer = useGameSessionStore((state) => state.revealedAnswer);
   const socket = useRealtimeSocket();
   const audioPlayer = useAudioPlayer();
   const { t } = useTranslation();
 
-  const [answeredOptionIndex, setAnsweredOptionIndex] = useState<number | null>(null);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean | null>(null);
 
   useEffect(() => {
-    setAnsweredOptionIndex(null);
     setIsAnswerCorrect(null);
   }, [question?.questionId]);
+
+  // Kept in the store rather than here, so a refresh or a reconnect
+  // still shows the pick — the server allows only one per question.
+  const answeredOptionIndex =
+    ownAbcdAnswer !== null && ownAbcdAnswer.questionId === question?.questionId
+      ? ownAbcdAnswer.optionIndex
+      : null;
+  const correctOptionIndex =
+    revealedAnswer !== null && revealedAnswer.questionId === question?.questionId
+      ? revealedAnswer.correctOptionIndex
+      : null;
 
   const hasLocalPlayerBuzzed = buzzerQueue.some((entry) => entry.playerId === localPlayerId);
   const canBuzz = phase === "buzzInPhase" && !hasLocalPlayerBuzzed && socket !== null;
@@ -48,11 +62,11 @@ export function ClassicQuizPlayerView(): JSX.Element {
   }
 
   async function handleAnswer(optionIndex: number): Promise<void> {
-    if (socket === null || answeredOptionIndex !== null) {
+    if (socket === null || answeredOptionIndex !== null || question === null || isObserver) {
       return;
     }
 
-    setAnsweredOptionIndex(optionIndex);
+    setOwnAbcdAnswer(question.questionId, optionIndex);
     const result = await answerAbcd(socket, { selectedOptionIndex: optionIndex });
     const correct = result.ok ? result.correct : null;
     setIsAnswerCorrect(correct);
@@ -103,14 +117,15 @@ export function ClassicQuizPlayerView(): JSX.Element {
         </p>
       )}
 
-      {phase === "abcdPhase" && (
+      {(phase === "abcdPhase" || (phase === "closed" && correctOptionIndex !== null)) && (
         <div style={{ display: "grid", gap: "0.6rem", width: "100%", maxWidth: "22rem" }}>
           {question.options.map((option, index) => (
             <AbcdOptionButton
               key={option}
               label={option}
               isSelected={answeredOptionIndex === index}
-              isDisabled={answeredOptionIndex !== null}
+              isDisabled={answeredOptionIndex !== null || isObserver || phase !== "abcdPhase"}
+              outcome={optionOutcome(index, correctOptionIndex, answeredOptionIndex)}
               onSelect={() => void handleAnswer(index)}
             />
           ))}
@@ -131,7 +146,7 @@ export function ClassicQuizPlayerView(): JSX.Element {
 
       {phase === "closed" && (
         <div style={{ display: "grid", gap: "1rem", width: "100%", maxWidth: "22rem" }}>
-          <CenteredMessage text={t("playerView.questionClosed")} />
+          <RevealedAnswerBanner questionId={question.questionId} />
           <Scoreboard
             players={players}
             teams={teams}
@@ -148,11 +163,14 @@ function AbcdOptionButton({
   label,
   isSelected,
   isDisabled,
+  outcome,
   onSelect,
 }: {
   readonly label: string;
   readonly isSelected: boolean;
   readonly isDisabled: boolean;
+  /** Once the answer is out: the right option, or the wrong one this player picked. */
+  readonly outcome: OptionOutcome;
   readonly onSelect: () => void;
 }): JSX.Element {
   const { isActive, trigger } = usePressFlourish();
@@ -172,19 +190,62 @@ function AbcdOptionButton({
         overflow: "hidden",
         padding: "0.75rem 1rem",
         borderRadius: "8px",
-        border: `1px solid ${isSelected ? "var(--theme-accent)" : "var(--theme-ink-muted)"}`,
-        background: isSelected ? "var(--theme-surface)" : "transparent",
+        ...optionLook(outcome, isSelected),
         color: "var(--theme-ink)",
-        cursor: isDisabled ? "not-allowed" : "pointer",
+        cursor: isDisabled ? "default" : "pointer",
         fontFamily: "var(--theme-font-body)",
         fontSize: "0.95rem",
         textAlign: "left",
       }}
     >
+      {OUTCOME_MARK[outcome ?? "none"]}
       {label}
       <PressFlourish active={isActive} />
     </button>
   );
+}
+
+type OptionOutcome = "correct" | "wrong" | null;
+
+const OUTCOME_MARK = { correct: "✓ ", wrong: "✗ ", none: "" } as const;
+
+/** Once the answer is out: the right option is marked, and so is this player's wrong pick. */
+function optionOutcome(
+  index: number,
+  correctOptionIndex: number | null,
+  answeredOptionIndex: number | null,
+): OptionOutcome {
+  if (correctOptionIndex === null) {
+    return null;
+  }
+  if (index === correctOptionIndex) {
+    return "correct";
+  }
+  return answeredOptionIndex === index ? "wrong" : null;
+}
+
+const OPTION_LOOKS = {
+  correct: {
+    border: "2px solid var(--theme-accent)",
+    background: "color-mix(in srgb, var(--theme-accent) 22%, transparent)",
+    fontWeight: "bold",
+  },
+  wrong: {
+    border: "2px solid #e2504f",
+    background: "color-mix(in srgb, #e2504f 18%, transparent)",
+  },
+  selected: { border: "1px solid var(--theme-accent)", background: "var(--theme-surface)" },
+  idle: { border: "1px solid var(--theme-ink-muted)", background: "transparent" },
+} as const;
+
+function optionLook(
+  outcome: OptionOutcome,
+  isSelected: boolean,
+): (typeof OPTION_LOOKS)[keyof typeof OPTION_LOOKS] {
+  if (outcome !== null) {
+    return OPTION_LOOKS[outcome];
+  }
+  return isSelected ? OPTION_LOOKS.selected : OPTION_LOOKS.idle;
 }
 
 function CenteredMessage({ text }: { readonly text: string }): JSX.Element {

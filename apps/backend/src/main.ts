@@ -10,6 +10,15 @@ const LISTEN_ON_ALL_INTERFACES = "0.0.0.0";
 const SESSION_PRUNE_INTERVAL_SECONDS = 60;
 const SESSION_PRUNE_INTERVAL_MS = SESSION_PRUNE_INTERVAL_SECONDS * MILLISECONDS_PER_SECOND;
 
+// One failing game must not end every other game on the server: log
+// anything that slips through and keep serving.
+process.on("uncaughtException", (error) => {
+  console.error("Uncaught exception (server kept running):", error);
+});
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled promise rejection (server kept running):", reason);
+});
+
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter());
 

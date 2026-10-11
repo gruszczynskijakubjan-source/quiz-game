@@ -131,6 +131,21 @@ function applyGameEvent(event: GameEvent): void {
     case "familiadaAnswerKeyRevealed":
       store.setFamiliadaAnswerKeyRevealed(event.answers);
       return;
+    case "answerRevealed":
+      store.setRevealedAnswer({
+        questionId: event.questionId,
+        answerText: event.answerText,
+        correctOptionIndex: event.correctOptionIndex,
+      });
+      return;
+    case "abcdAnswersUpdated":
+      store.setModeratorAbcdAnswers({
+        questionId: event.questionId,
+        answers: event.answers,
+        playerCount: event.playerCount,
+        allAnswered: event.allAnswered,
+      });
+      return;
     case "moderatorAnswerRevealed":
       store.setModeratorAnswer(event.questionId, event.answerText);
       return;
@@ -169,6 +184,8 @@ export function connectRealtimeClient(backendUrl: string): Socket {
   socket.on("familiadaBoardChanged", applyGameEvent);
   socket.on("familiadaAnswerKeyRevealed", applyGameEvent);
   socket.on("moderatorAnswerRevealed", applyGameEvent);
+  socket.on("answerRevealed", applyGameEvent);
+  socket.on("abcdAnswersUpdated", applyGameEvent);
   socket.on("musicQuestionPresented", applyGameEvent);
   socket.on("musicPlaybackChanged", applyGameEvent);
 

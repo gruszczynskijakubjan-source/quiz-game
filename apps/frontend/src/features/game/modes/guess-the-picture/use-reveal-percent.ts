@@ -14,7 +14,7 @@ const MIN_PERCENT = 0;
  * display-only-countdown approach PhaseCountdown.tsx uses for the
  * classic-quiz timers.
  */
-export function useRevealPercent(): number {
+export function useRevealPercent(fullyRevealed = false): number {
   const pictureQuestion = useGameSessionStore((state) => state.pictureQuestion);
   const moderatorRevealPercent = useGameSessionStore((state) => state.pictureRevealPercent);
   const [, forceRerender] = useState(0);
@@ -30,6 +30,10 @@ export function useRevealPercent(): number {
 
   if (pictureQuestion === null) {
     return MIN_PERCENT;
+  }
+
+  if (fullyRevealed) {
+    return MAX_PERCENT;
   }
 
   if (pictureQuestion.revealMode === "moderator") {

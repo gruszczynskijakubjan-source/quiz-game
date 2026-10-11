@@ -24,6 +24,8 @@ export const ERROR_CODES = {
   OBSERVER_CANNOT_PLAY: "OBSERVER_CANNOT_PLAY",
   /** A moderator code was given that does not match this session's. */
   WRONG_MODERATOR_SECRET: "WRONG_MODERATOR_SECRET",
+  /** A player tried to give a second ABCD answer to the same question; the first one counts. */
+  ALREADY_ANSWERED: "ALREADY_ANSWERED",
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

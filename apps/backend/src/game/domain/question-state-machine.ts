@@ -29,6 +29,13 @@ export class QuestionStateMachine {
     return this.currentPhase;
   }
 
+  /** Puts a restored session's question straight back in the phase it was saved in. */
+  public static inPhase(phase: QuestionPhase): QuestionStateMachine {
+    const machine = new QuestionStateMachine();
+    machine.currentPhase = phase;
+    return machine;
+  }
+
   public transitionTo(nextPhase: QuestionPhase): void {
     const allowedNextPhases = ALLOWED_TRANSITIONS[this.currentPhase];
 

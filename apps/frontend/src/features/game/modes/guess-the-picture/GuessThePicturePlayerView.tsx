@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { RevealedAnswerBanner } from "../../../../shared/ui/RevealedAnswerBanner.js";
 import { BuzzerButton } from "../../../../shared/ui/BuzzerButton.js";
 import { CurrentResponderBanner } from "../../../../shared/ui/CurrentResponderBanner.js";
 import { FullscreenPictureOverlay } from "../../../../shared/ui/FullscreenPictureOverlay.js";
@@ -30,7 +31,10 @@ export function GuessThePicturePlayerView(): JSX.Element {
   const pictureFullscreen = useGameSessionStore((state) => state.pictureFullscreen);
   const socket = useRealtimeSocket();
   const { t } = useTranslation();
-  const revealPercent = useRevealPercent();
+  const revealedAnswer = useGameSessionStore((state) => state.revealedAnswer);
+  const isAnswerOut = revealedAnswer !== null && revealedAnswer.questionId === question?.questionId;
+  // Once the answer is out, the whole picture is too.
+  const revealPercent = useRevealPercent(isAnswerOut);
 
   const hasLocalPlayerBuzzed = buzzerQueue.some((entry) => entry.playerId === localPlayerId);
   const canBuzz = phase === "buzzInPhase" && !hasLocalPlayerBuzzed && socket !== null;
@@ -107,9 +111,7 @@ export function GuessThePicturePlayerView(): JSX.Element {
 
       {phase === "closed" && (
         <div style={{ display: "grid", gap: "1rem", width: "100%", maxWidth: "22rem" }}>
-          <p className="text-muted" style={{ textAlign: "center", margin: 0 }}>
-            {t("playerView.questionClosed")}
-          </p>
+          <RevealedAnswerBanner questionId={question.questionId} />
           <Scoreboard
             players={players}
             teams={teams}

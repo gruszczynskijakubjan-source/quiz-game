@@ -9,6 +9,8 @@ import { ManualScoreAward } from "../../../../shared/ui/ManualScoreAward.js";
 import { TimerSettingsPanel } from "../../../../shared/ui/TimerSettingsPanel.js";
 import { ModeratorAnswer } from "../../../../shared/ui/ModeratorAnswer.js";
 import { RoundSwitcher } from "../../../../shared/ui/RoundSwitcher.js";
+import { RevealedAnswerBanner } from "../../../../shared/ui/RevealedAnswerBanner.js";
+import { AbcdAnswersPanel } from "./AbcdAnswersPanel.js";
 import { useGameSessionStore } from "../../../../shared/stores/game-session-store.js";
 import { useRealtimeSocket } from "../../../../shared/realtime/realtime-socket-context.js";
 import {
@@ -118,6 +120,9 @@ export function ClassicQuizHostView(): JSX.Element {
       </h2>
 
       {question.mediaUrl !== undefined && <QuestionMediaImage mediaUrl={question.mediaUrl} />}
+
+      <RevealedAnswerBanner questionId={question.questionId} />
+      <AbcdAnswersPanel questionId={question.questionId} options={question.options} />
 
       <CurrentResponderBanner buzzerQueue={buzzerQueue} />
 

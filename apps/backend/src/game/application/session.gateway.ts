@@ -107,6 +107,9 @@ class NotModeratorError extends Error {
   }
 }
 
+/** What a wrong spoken (buzz-in) answer costs the player, and with it their team. */
+const WRONG_OPEN_ANSWER_PENALTY = 1;
+
 class AbcdNotOpenError extends Error {
   public readonly code: string = ERROR_CODES.ABCD_NOT_OPEN;
 
@@ -350,6 +353,10 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         moderatorAnswerText: player.role === "moderator" ? this.moderatorAnswerText(session) : null,
         rejectedPlayerIds: [...session.buzzerQueue.rejectedPlayerIds],
         serverNowEpochMs: Date.now(),
+        revealedAnswer: this.revealedAnswer(session),
+        ownAbcdAnswerIndex: session.abcdAnswers.get(player.playerId) ?? null,
+        moderatorAbcdAnswers:
+          player.role === "moderator" && isClassic ? this.abcdAnswersSummary(session) : null,
       };
     });
   }
@@ -537,6 +544,15 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         return {};
       }
 
+      // A wrong spoken answer costs the player a point — and, since a
+      // team's score is the sum of its members', their team too. Each
+      // player gets one go per question (the buzzer queue sees to that),
+      // so this can't be lost twice on the same question.
+      const penalized = session.scoreBoard.addSystemPoints(
+        payload.playerId,
+        -WRONG_OPEN_ANSWER_PENALTY,
+      );
+      this.broadcastPlayerAndTeamScore(session, payload.playerId, penalized);
       this.rejectBuzz(session, payload.playerId);
       return {};
     });
@@ -584,14 +600,31 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         throw new NoActiveQuestionError();
       }
 
+      if (session.lobby.getPlayer(playerId)?.role !== "player") {
+        throw Object.assign(new Error("Only players answer."), {
+          code: ERROR_CODES.OBSERVER_CANNOT_PLAY,
+        });
+      }
+
+      // The first pick is final: no changing an answer once the others
+      // have seen it on the moderator's screen.
+      if (session.abcdAnswers.has(playerId)) {
+        throw Object.assign(new Error("You have already answered this question."), {
+          code: ERROR_CODES.ALREADY_ANSWERED,
+        });
+      }
+
       const answerKey = question.answerKey as ClassicQuizAnswerKey;
       const isCorrect = payload.selectedOptionIndex === answerKey.correctOptionIndex;
+      session.abcdAnswers.set(playerId, payload.selectedOptionIndex);
 
       if (isCorrect) {
         const score = session.scoreBoard.addSystemPoints(playerId, BASE_POINT);
         this.broadcastPlayerAndTeamScore(session, playerId, score);
       }
 
+      this.sendAbcdAnswersToModerator(session);
+      this.sessionRegistry.persist(session.sessionCode);
       return { correct: isCorrect };
     });
   }
@@ -1480,6 +1513,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
 
   /** Presents the active round's first question through whichever orchestrator its game mode calls for. */
   private presentFirstQuestionOfRound(session: GameSession): void {
+    this.resetQuestionAnswers(session);
     if (this.isPictureRound(session)) {
       this.presentPictureQuestion(session, this.pictureOrchestrator.startRound(session));
     } else if (this.isFamiliadaRound(session)) {
@@ -1507,6 +1541,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
   }
 
   private presentNextQuestionOfRound(session: GameSession): void {
+    this.resetQuestionAnswers(session);
     if (this.isPictureRound(session)) {
       this.presentPictureQuestion(session, this.pictureOrchestrator.advanceToNextQuestion(session));
     } else if (this.isFamiliadaRound(session)) {
@@ -1521,6 +1556,130 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       this.broadcastQuestionPresented(session, view);
       this.presentBuzzInPhase(session);
     }
+  }
+
+  // --- Answers: ABCD picks for the moderator, the right answer for all ---
+
+  private resetQuestionAnswers(session: GameSession): void {
+    session.abcdAnswers = new Map();
+    session.answerRevealedQuestionId = null;
+  }
+
+  /** Everyone who is meant to answer: players only, not the moderator or observers (the viewer screen included). */
+  private answeringPlayerIds(session: GameSession): ReadonlyArray<string> {
+    return session.lobby
+      .toLobbyState(session.sessionCode)
+      .players.filter(
+        (player) => player.role === "player" && player.connectionState === "connected",
+      )
+      .map((player) => player.playerId);
+  }
+
+  private abcdAnswersSummary(session: GameSession): {
+    answers: Array<{
+      playerId: string;
+      playerDisplayName: string;
+      teamId: string | null;
+      selectedOptionIndex: number;
+      correct: boolean;
+    }>;
+    playerCount: number;
+    allAnswered: boolean;
+  } {
+    const answerKey = session.activeQuestion?.answerKey as ClassicQuizAnswerKey | undefined;
+    const answers = [...session.abcdAnswers.entries()].map(([playerId, selectedOptionIndex]) => {
+      const player = session.lobby.getPlayer(playerId);
+      return {
+        playerId,
+        playerDisplayName: player?.displayName ?? playerId,
+        teamId: player?.teamId ?? null,
+        selectedOptionIndex,
+        correct: selectedOptionIndex === answerKey?.correctOptionIndex,
+      };
+    });
+    const expected = this.answeringPlayerIds(session);
+
+    return {
+      answers,
+      playerCount: expected.length,
+      allAnswered: expected.length > 0 && expected.every((id) => session.abcdAnswers.has(id)),
+    };
+  }
+
+  /** The moderator's live view of who picked what — never sent to players, who would copy it. */
+  private sendAbcdAnswersToModerator(session: GameSession): void {
+    const questionId = session.activeQuestion?.id;
+
+    if (questionId === undefined) {
+      return;
+    }
+
+    this.server.to(session.moderatorRoomName).emit("abcdAnswersUpdated", {
+      type: "abcdAnswersUpdated",
+      sessionCode: session.sessionCode,
+      questionId,
+      ...this.abcdAnswersSummary(session),
+    });
+  }
+
+  /** The right answer to the question on screen, for everyone — set once the question closes. */
+  private revealedAnswer(session: GameSession): {
+    questionId: string;
+    answerText: string;
+    correctOptionIndex: number | null;
+  } | null {
+    const question = session.activeQuestion;
+
+    if (question === null || session.answerRevealedQuestionId !== question.id) {
+      return null;
+    }
+
+    const answerText = this.moderatorAnswerText(session);
+
+    if (answerText === null) {
+      return null;
+    }
+
+    const isClassic =
+      !this.isPictureRound(session) &&
+      !this.isFamiliadaRound(session) &&
+      !this.isMusicRound(session);
+    const correctOptionIndex = isClassic
+      ? (question.answerKey as ClassicQuizAnswerKey).correctOptionIndex
+      : null;
+
+    return { questionId: question.id, answerText, correctOptionIndex };
+  }
+
+  /**
+   * Shows everyone the right answer the moment a question closes, however
+   * it closed — accepted answer, moderator, or the timer. Familiada has
+   * its own way of uncovering the board and is left to it.
+   */
+  private revealAnswerIfClosed(session: GameSession): void {
+    const question = session.activeQuestion;
+
+    if (
+      question === null ||
+      session.currentQuestion.phase !== "closed" ||
+      session.answerRevealedQuestionId === question.id ||
+      this.isFamiliadaRound(session)
+    ) {
+      return;
+    }
+
+    session.answerRevealedQuestionId = question.id;
+    const revealed = this.revealedAnswer(session);
+
+    if (revealed === null) {
+      return;
+    }
+
+    this.broadcastGameEvent(session, {
+      type: "answerRevealed",
+      sessionCode: session.sessionCode,
+      ...revealed,
+    });
   }
 
   // --- Guess the music ---------------------------------------------------
@@ -1747,12 +1906,17 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     });
   }
 
+  // Every change to a game is broadcast to its room, so this is where it
+  // gets saved to the local database too: nothing changes that isn't
+  // saved, and a restart picks up from exactly what the players last saw.
   private broadcastLobbyEvent(session: GameSession, event: LobbyEvent): void {
     this.server.to(session.realtimeRoomName).emit(event.type, event);
+    this.sessionRegistry.persist(session.sessionCode);
   }
 
   private broadcastGameEvent(session: GameSession, event: GameEvent): void {
     this.server.to(session.realtimeRoomName).emit(event.type, event);
+    this.sessionRegistry.persist(session.sessionCode);
   }
 
   private broadcastBuzzerQueue(session: GameSession): void {
@@ -1791,6 +1955,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       ...(phaseDeadlineEpochMs !== undefined ? { phaseDeadlineEpochMs } : {}),
       serverNowEpochMs: Date.now(),
     });
+    this.revealAnswerIfClosed(session);
   }
 
   private broadcastQuestionPresented(session: GameSession, view: PresentedQuestionView): void {

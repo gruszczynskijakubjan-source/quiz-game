@@ -57,6 +57,17 @@ export class ScoreBoard {
     );
   }
 
+  public static fromSnapshot(scores: ReadonlyArray<PlayerScore>): ScoreBoard {
+    const board = new ScoreBoard();
+    for (const score of scores) {
+      board.scoresByPlayerId.set(score.playerId, {
+        systemPoints: score.systemPoints,
+        manualPoints: score.manualPoints,
+      });
+    }
+    return board;
+  }
+
   private scoreFor(playerId: PlayerId): MutablePlayerScore {
     const existing = this.scoresByPlayerId.get(playerId);
 

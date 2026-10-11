@@ -21,8 +21,10 @@ const NO_ACTIVE_QUESTION_INDEX = -1;
 export class GameSession {
   public buzzerQueue = new BuzzerQueue();
   public currentQuestion = new QuestionStateMachine();
-  public readonly lobby = new LobbyRoster();
-  public readonly scoreBoard = new ScoreBoard();
+  // Not readonly only so a session saved before a restart can be rebuilt
+  // (session-snapshot.ts); nothing else replaces them.
+  public lobby = new LobbyRoster();
+  public scoreBoard = new ScoreBoard();
   public connectedPlayerCount = 0;
 
   /** The moderator's reclaim code — see CreateSessionResult.moderatorSecret. Set once, when the session is created. */
@@ -86,6 +88,15 @@ export class GameSession {
    * this much time, rather than the full timeout again or none at all.
    */
   public pausedBuzzInRemainingMs: number | null = null;
+
+  /**
+   * Each player's ABCD pick for the question on screen — one each, the
+   * first one counts. Reset whenever a new question begins.
+   */
+  public abcdAnswers = new Map<string, number>();
+
+  /** The question whose right answer has already been shown to everyone, so closing it twice doesn't show it twice. */
+  public answerRevealedQuestionId: string | null = null;
 
   /** Set once the round has no more questions to present — lets a rejoining client show the same "round complete" state a still-connected client would see. */
   public roundCompleted = false;
@@ -193,6 +204,15 @@ export class SessionCapacityExceededError extends Error {
   }
 }
 
+/**
+ * Where sessions are saved so they outlive the server process — see
+ * SessionPersistenceService. Optional, so tests can run purely in memory.
+ */
+export interface SessionPersistence {
+  save(session: GameSession): void;
+  restore(sessionCode: SessionCode): GameSession | null;
+}
+
 export interface GameSessionRegistryLimits {
   readonly maxConcurrentSessions: number;
   readonly sessionIdleTimeoutMs: number;
@@ -211,8 +231,32 @@ export interface GameSessionRegistryLimits {
 @Injectable()
 export class GameSessionRegistry {
   private readonly sessionsByCode = new Map<SessionCode, GameSession>();
+  private readonly pendingSaves = new Set<SessionCode>();
 
-  public constructor(private readonly limits: GameSessionRegistryLimits) {}
+  public constructor(
+    private readonly limits: GameSessionRegistryLimits,
+    private readonly persistence: SessionPersistence | null = null,
+  ) {}
+
+  /**
+   * Saves the session to the local database. Many changes in one go (an
+   * action plus the broadcasts it triggers) collapse into a single write
+   * on the next turn of the event loop.
+   */
+  public persist(sessionCode: SessionCode): void {
+    if (this.persistence === null || this.pendingSaves.has(sessionCode)) {
+      return;
+    }
+
+    this.pendingSaves.add(sessionCode);
+    setImmediate(() => {
+      this.pendingSaves.delete(sessionCode);
+      const session = this.sessionsByCode.get(sessionCode);
+      if (session !== undefined) {
+        this.persistence?.save(session);
+      }
+    });
+  }
 
   public createSession(sessionCode: SessionCode): GameSession {
     if (this.sessionsByCode.size >= this.limits.maxConcurrentSessions) {
@@ -225,17 +269,35 @@ export class GameSessionRegistry {
   }
 
   public hasSession(sessionCode: SessionCode): boolean {
-    return this.sessionsByCode.has(sessionCode);
+    return (
+      this.sessionsByCode.has(sessionCode) || this.restoreFromPersistence(sessionCode) !== null
+    );
   }
 
   public getByCode(sessionCode: SessionCode): GameSession {
-    const session = this.sessionsByCode.get(sessionCode);
+    const session =
+      this.sessionsByCode.get(sessionCode) ?? this.restoreFromPersistence(sessionCode) ?? undefined;
 
     if (session === undefined) {
       throw new UnknownSessionError(sessionCode);
     }
 
     return session;
+  }
+
+  /**
+   * Brings a saved session back into memory — after a crash or restart,
+   * or once an idle one was reaped from memory. Its players reconnect on
+   * their own and pick up where they were.
+   */
+  private restoreFromPersistence(sessionCode: SessionCode): GameSession | null {
+    const restored = this.persistence?.restore(sessionCode) ?? null;
+
+    if (restored !== null) {
+      this.sessionsByCode.set(sessionCode, restored);
+    }
+
+    return restored;
   }
 
   public endSession(sessionCode: SessionCode): void {

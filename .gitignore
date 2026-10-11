@@ -7,3 +7,6 @@ build/
 *.log
 coverage/
 .DS_Store
+
+# Local game database (apps/backend/data/quiz-game.sqlite)
+apps/backend/data/

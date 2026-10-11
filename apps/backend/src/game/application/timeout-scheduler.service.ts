@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 
 /**
  * The Timeout Scheduler from docs/c4/03-components-game-engine.md: manages
@@ -12,13 +12,24 @@ import { Injectable } from "@nestjs/common";
 @Injectable()
 export class TimeoutSchedulerService {
   private readonly timeoutsBySessionCode = new Map<string, NodeJS.Timeout>();
+  private readonly logger = new Logger(TimeoutSchedulerService.name);
 
   public schedule(sessionCode: string, delayMs: number, callback: () => void): void {
     this.cancel(sessionCode);
 
     const handle = setTimeout(() => {
       this.timeoutsBySessionCode.delete(sessionCode);
-      callback();
+      // A timer fires outside any request, so an error here would
+      // otherwise go uncaught and take the whole server — every game on
+      // it — down with it.
+      try {
+        callback();
+      } catch (error) {
+        this.logger.error(
+          `Timer for session ${sessionCode} failed: ${String(error)}`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      }
     }, delayMs);
 
     this.timeoutsBySessionCode.set(sessionCode, handle);
