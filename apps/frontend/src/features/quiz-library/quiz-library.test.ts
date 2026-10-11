@@ -85,7 +85,7 @@ describe("quiz library", () => {
   );
 
   it.each(standardEntries.map((entry) => [entry.title, entry] as const))(
-    "%s pictures are photos from Wikimedia Commons or the app's own",
+    "%s pictures are the app's own, so picture rounds work offline",
     (_title, entry) => {
       const pictureQuestions = entry
         .createQuiz()
@@ -94,9 +94,7 @@ describe("quiz library", () => {
 
       for (const question of pictureQuestions) {
         const key = guessThePictureAnswerKeySchema.parse(question.answerKey);
-        expect(key.imageUrl).toMatch(
-          /^(https:\/\/[a-z]+\.wikimedia\.org\/|http:\/\/localhost\/pictures\/)/,
-        );
+        expect(key.imageUrl).toMatch(/^http:\/\/localhost\/pictures\//);
       }
     },
   );

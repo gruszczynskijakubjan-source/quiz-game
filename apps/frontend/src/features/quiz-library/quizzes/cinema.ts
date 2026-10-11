@@ -106,87 +106,40 @@ export const cinemaQuiz: LibraryQuizDefinition = {
     ]),
   ],
   blurPictures: [
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Clapperboard%2C_O2_film%2C_September_2008.jpg/960px-Clapperboard%2C_O2_film%2C_September_2008.jpg",
-      "Klaps filmowy",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Arriflex_-_35mm_Movie_Camera_-_Kolkata_2012-10-09_1590.JPG/960px-Arriflex_-_35mm_Movie_Camera_-_Kolkata_2012-10-09_1590.JPG",
-      "Kamera filmowa",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Counter_of_a_popcorn_shop%2C_Quebec_City.jpg/960px-Counter_of_a_popcorn_shop%2C_Quebec_City.jpg",
-      "Popcorn",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Magnifying_glass2.jpg/960px-Magnifying_glass2.jpg",
-      "Lupa (detektyw)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Great_White_Shark_%28Carcharodon_carcharias%29_%2832872319266%29.jpg/960px-Great_White_Shark_%28Carcharodon_carcharias%29_%2832872319266%29.jpg",
-      "Rekin („Szczęki”)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Esqueleto_T-Rex%2C_Expo_Dinosaurios_2023_-_A740951.jpg/960px-Esqueleto_T-Rex%2C_Expo_Dinosaurios_2023_-_A740951.jpg",
-      "Dinozaur („Park Jurajski”)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Vancouver_%28BC%2C_Canada%29%2C_Vancouver_Harbour%2C_Kreuzfahrtschiff_%22Queen_Elizabeth%22_--_2022_--_2177.jpg/960px-Vancouver_%28BC%2C_Canada%29%2C_Vancouver_Harbour%2C_Kreuzfahrtschiff_%22Queen_Elizabeth%22_--_2022_--_2177.jpg",
-      "Statek („Titanic”)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/EMI_RM-1B_microphone_%281930s%29%2C_Abbey_Road_Studios.jpg/960px-EMI_RM-1B_microphone_%281930s%29%2C_Abbey_Road_Studios.jpg",
-      "Mikrofon",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Mountain_gorilla_%28Gorilla_beringei_beringei%29_female_2.jpg/960px-Mountain_gorilla_%28Gorilla_beringei_beringei%29_female_2.jpg",
-      "Goryl („King Kong”)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Shimokitazawa_Teddy_bears-20091016-RM-191205.jpg/960px-Shimokitazawa_Teddy_bears-20091016-RM-191205.jpg",
-      "Miś („Miś” Barei)",
-    ),
+    p("/pictures/cinema/c-titanic.webp", "„Titanic”"),
+    p("/pictures/cinema/c-matrix.webp", "„Matrix”"),
+    p("/pictures/cinema/c-jurassic.webp", "„Park Jurajski”"),
+    p("/pictures/cinema/c-szczeki.webp", "„Szczęki”"),
+    p("/pictures/cinema/c-vader.webp", "Darth Vader („Gwiezdne wojny”)"),
+    p("/pictures/cinema/c-ojciec-chrzestny.webp", "„Ojciec chrzestny”"),
+    p("/pictures/cinema/c-pulp-fiction.webp", "„Pulp Fiction”"),
+    p("/pictures/cinema/c-forrest.webp", "„Forrest Gump”"),
+    p("/pictures/cinema/c-terminator.webp", "„Terminator 2”"),
+    p("/pictures/cinema/c-delorean.webp", "„Powrót do przyszłości”"),
+    p("/pictures/cinema/c-indiana.webp", "Indiana Jones"),
+    p("/pictures/cinema/c-et.webp", "„E.T.”"),
+    p("/pictures/cinema/c-joker.webp", "„Joker” (2019)"),
+    p("/pictures/cinema/c-mroczny-rycerz.webp", "„Mroczny Rycerz”"),
+    p("/pictures/cinema/c-gladiator.webp", "„Gladiator”"),
+    p("/pictures/cinema/c-kevin.webp", "„Kevin sam w domu”"),
+    p("/pictures/cinema/c-krol-lew.webp", "„Król Lew”"),
   ],
   mosaicPictures: [
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Movie_film_35_soundtrack.jpg/960px-Movie_film_35_soundtrack.jpg",
-      "Taśma filmowa",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Moscow%2C_Satira_theatre_mask_%2843812407682%29.jpg/960px-Moscow%2C_Satira_theatre_mask_%2843812407682%29.jpg",
-      "Maski teatralne",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Collapsible_top_hat_IMGP9692.jpg/960px-Collapsible_top_hat_IMGP9692.jpg",
-      "Cylinder",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Les_Parapluies_de_Viborg.jpg/960px-Les_Parapluies_de_Viborg.jpg",
-      "Parasol („Deszczowa piosenka”)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/President_Obama_Watches_ASIMO_the_Humanoid_Robot_-_14015494433.jpg/960px-President_Obama_Watches_ASIMO_the_Humanoid_Robot_-_14015494433.jpg",
-      "Robot („Terminator”)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/2008-07-27_Sunglasses.jpg/960px-2008-07-27_Sunglasses.jpg",
-      "Okulary przeciwsłoneczne („Matrix”)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Carrion_crow_%28Corvus_corone%29_head.jpg/960px-Carrion_crow_%28Corvus_corone%29_head.jpg",
-      "Ptak („Ptaki” Hitchcocka)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Bodleian_Libraries%2C_Ticket_for_Covent_Garden%2C_1778%2C9.jpg/960px-Bodleian_Libraries%2C_Ticket_for_Covent_Garden%2C_1778%2C9.jpg",
-      "Bilet do kina",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Kanematsu_auditorium.jpg/960px-Kanematsu_auditorium.jpg",
-      "Sala kinowa",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/1930%27s_35mm_Gaumont_Kalee_film_projector._1.jpg/960px-1930%27s_35mm_Gaumont_Kalee_film_projector._1.jpg",
-      "Projektor filmowy",
-    ),
+    p("/pictures/cinema/c-incepcja.webp", "„Incepcja”"),
+    p("/pictures/cinema/c-interstellar.webp", "„Interstellar”"),
+    p("/pictures/cinema/c-rocky.webp", "„Rocky”"),
+    p("/pictures/cinema/c-kiler.webp", "„Kiler”"),
+    p("/pictures/cinema/c-mis.webp", "„Miś” (Bareja)"),
+    p("/pictures/cinema/c-psy.webp", "„Psy”"),
+    p("/pictures/cinema/c-avengers.webp", "„Avengers”"),
+    p("/pictures/cinema/c-lsnienie.webp", "„Lśnienie”"),
+    p("/pictures/cinema/c-mad-max.webp", "„Mad Max: Na drodze gniewu”"),
+    p("/pictures/cinema/c-toy-story.webp", "„Toy Story”"),
+    p("/pictures/cinema/c-kraina-lodu.webp", "„Kraina lodu”"),
+    p("/pictures/cinema/c-top-gun.webp", "„Top Gun”"),
+    p("/pictures/cinema/c-barbie.webp", "„Barbie”"),
+    p("/pictures/cinema/c-oppenheimer.webp", "„Oppenheimer”"),
+    p("/pictures/cinema/c-szeregowiec.webp", "„Szeregowiec Ryan”"),
+    p("/pictures/cinema/c-avatar-film.webp", "„Avatar”"),
   ],
 };

@@ -25,9 +25,9 @@ export interface LibraryQuestion {
 
 export interface LibraryPicture {
   /**
-   * A photo on Wikimedia Commons, under a free licence — see
-   * picture-credits.md — or a path to one of the app's own pictures in
-   * public/pictures (film stills for private use, never published).
+   * A path to one of the app's own pictures in public/pictures (film
+   * stills, screenshots and photos for private use, never published —
+   * see picture-credits.md), or any absolute image URL.
    */
   readonly imageUrl: string;
   readonly answer: string;

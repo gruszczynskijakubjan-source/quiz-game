@@ -66,87 +66,42 @@ export const generalQuiz: LibraryQuizDefinition = {
     q("Ile państw Unii Europejskiej używa euro (stan na 2026 rok)?", "21", ["15", "24", "27"]),
   ],
   blurPictures: [
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Paris_-_The_Eiffel_Tower_in_spring_-_2307.jpg/960px-Paris_-_The_Eiffel_Tower_in_spring_-_2307.jpg",
-      "Wieża Eiffla",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Statue_of_liberty_front.jpg/960px-Statue_of_liberty_front.jpg",
-      "Statua Wolności",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/The_Earth_seen_from_Apollo_17.jpg/960px-The_Earth_seen_from_Apollo_17.jpg",
-      "Ziemia",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Sri_Lankan_elephant_%28Elephas_maximus_maximus%29_female_and_young_6.jpg/960px-Sri_Lankan_elephant_%28Elephas_maximus_maximus%29_female_and_young_6.jpg",
-      "Słoń",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Three_giraffes_01.jpg/960px-Three_giraffes_01.jpg",
-      "Żyrafa",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/L%26B_Spumoni_Gardens_pizza_%2841436%29.jpg/960px-L%26B_Spumoni_Gardens_pizza_%2841436%29.jpg",
-      "Pizza",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/A_luthier_at_work_on_a_violin_02.jpg/960px-A_luthier_at_work_on_a_violin_02.jpg",
-      "Skrzypce",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Anchor_of_the_Rio_Tagus_%28ship%2C_1979%29%2C_S%C3%A8te_cf01.jpg/960px-Anchor_of_the_Rio_Tagus_%28ship%2C_1979%29%2C_S%C3%A8te_cf01.jpg",
-      "Kotwica",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Landscape_with_rainbow_and_the_Old_Bridge_over_the_Nam_Khan_river_in_Luang_Prabang_Laos.jpg/960px-Landscape_with_rainbow_and_the_Old_Bridge_over_the_Nam_Khan_river_in_Luang_Prabang_Laos.jpg",
-      "Tęcza",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Halley_Emperor_Penguin_Colony_in_1999.jpg/960px-Halley_Emperor_Penguin_Colony_in_1999.jpg",
-      "Pingwin",
-    ),
+    p("/pictures/general/g-eiffel.webp", "Wieża Eiffla"),
+    p("/pictures/general/g-wolnosc.webp", "Statua Wolności"),
+    p("/pictures/general/g-koloseum.webp", "Koloseum"),
+    p("/pictures/general/g-mur.webp", "Wielki Mur Chiński"),
+    p("/pictures/general/g-machu.webp", "Machu Picchu"),
+    p("/pictures/general/g-taj.webp", "Tadż Mahal"),
+    p("/pictures/general/g-piramidy.webp", "Piramidy w Gizie"),
+    p("/pictures/general/g-big-ben.webp", "Big Ben"),
+    p("/pictures/general/g-sydney.webp", "Opera w Sydney"),
+    p("/pictures/general/g-chrystus.webp", "Pomnik Chrystusa Odkupiciela"),
+    p("/pictures/general/g-sagrada.webp", "Sagrada Família"),
+    p("/pictures/general/g-burj.webp", "Burdż Chalifa"),
+    p("/pictures/general/g-piza.webp", "Krzywa Wieża w Pizie"),
+    p("/pictures/general/g-stonehenge.webp", "Stonehenge"),
+    p("/pictures/general/g-petra.webp", "Petra"),
+    p("/pictures/general/g-golden-gate.webp", "Most Golden Gate"),
+    p("/pictures/general/g-wawel.webp", "Wawel"),
+    p("/pictures/general/g-pkin.webp", "Pałac Kultury i Nauki"),
   ],
   mosaicPictures: [
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Rapa_Nui%2C_Rano_Raraku.JPG/960px-Rapa_Nui%2C_Rano_Raraku.JPG",
-      "Posągi moai (Wyspa Wielkanocna)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/View_towards_Mount_Fuji_from_Arakurayama_Sengen_Park_in_Fujiyoshida%2C_Yamanashi%2C_Japan%2C_2024_May_-_2.jpg/960px-View_towards_Mount_Fuji_from_Arakurayama_Sengen_Park_in_Fujiyoshida%2C_Yamanashi%2C_Japan%2C_2024_May_-_2.jpg",
-      "Wulkan",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Compass-floating_needle_on_water.jpg/960px-Compass-floating_needle_on_water.jpg",
-      "Kompas",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Classic_alarm_clock_20180513.jpg/960px-Classic_alarm_clock_20180513.jpg",
-      "Budzik",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/005c_Greater_flamingos_courtship_display_in_the_Camargue_during_mating_season_Photo_by_Giles_Laurent.jpg/960px-005c_Greater_flamingos_courtship_display_in_the_Camargue_during_mating_season_Photo_by_Giles_Laurent.jpg",
-      "Flaming",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/The_camel_driver_and_the_dromedary.jpg/960px-The_camel_driver_and_the_dromedary.jpg",
-      "Wielbłąd",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Maple_leaf_held_up_in_autumn%2C_Vieux-Limoilou.jpg/960px-Maple_leaf_held_up_in_autumn%2C_Vieux-Limoilou.jpg",
-      "Liść klonu",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Brezel_mit_L%C3%B6wen_20230129_HOF08614_RAW-Export.png/960px-Brezel_mit_L%C3%B6wen_20230129_HOF08614_RAW-Export.png",
-      "Precel",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Parked_bicycle_with_graffitied_building_facade_and_doors_in_Amsterdam.jpg/960px-Parked_bicycle_with_graffitied_building_facade_and_doors_in_Amsterdam.jpg",
-      "Rower",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Looking_up_at_a_large_Christmas_tree.jpg/960px-Looking_up_at_a_large_Christmas_tree.jpg",
-      "Choinka",
-    ),
+    p("/pictures/general/g-malbork.webp", "Zamek w Malborku"),
+    p("/pictures/general/g-mona-lisa.webp", "Mona Lisa (Leonardo da Vinci)"),
+    p("/pictures/general/g-gwiazdzista.webp", "Gwiaździsta noc (Van Gogh)"),
+    p("/pictures/general/g-krzyk.webp", "Krzyk (Munch)"),
+    p("/pictures/general/g-dama.webp", "Dama z gronostajem"),
+    p("/pictures/general/g-zorza.webp", "Zorza polarna"),
+    p("/pictures/general/g-kanion.webp", "Wielki Kanion"),
+    p("/pictures/general/g-niagara.webp", "Wodospad Niagara"),
+    p("/pictures/general/g-everest.webp", "Mount Everest"),
+    p("/pictures/general/g-moai.webp", "Posągi moai (Wyspa Wielkanocna)"),
+    p("/pictures/general/g-akropol.webp", "Akropol (Partenon)"),
+    p("/pictures/general/g-neuschwanstein.webp", "Zamek Neuschwanstein"),
+    p("/pictures/general/g-wasyl.webp", "Sobór Wasyla Błogosławionego"),
+    p("/pictures/general/g-angkor.webp", "Angkor Wat"),
+    p("/pictures/general/g-wenecja.webp", "Wenecja"),
+    p("/pictures/general/g-brandenburska.webp", "Brama Brandenburska"),
+    p("/pictures/general/g-morskie-oko.webp", "Morskie Oko"),
   ],
 };
