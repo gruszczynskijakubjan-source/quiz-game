@@ -121,7 +121,7 @@ const MOSAIC_ROUND_INDEX = 2;
  * A library quiz is three rounds: the twenty questions, then a picture
  * round revealed by blur, then one revealed tile by tile. The moderator
  * moves between them with the round switcher. A quiz with no pictures
- * (cartoon stills aren't free to use) is just its questions.
+ * is just its questions.
  */
 export function buildLibraryQuiz(definition: LibraryQuizDefinition): Quiz {
   return {

@@ -20,16 +20,12 @@ const MIN_FAMILIADA_BOARDS = 100;
 const MAX_SURVEY_TOTAL = 105;
 const FAR_END = 0.999;
 
-const SPECIAL_ENTRY_IDS = new Set([
-  "library-familiada",
-  "library-music-classical",
-  "library-cartoons",
-]);
+const SPECIAL_ENTRY_IDS = new Set(["library-familiada", "library-music-classical"]);
 const standardEntries = QUIZ_LIBRARY.filter((entry) => !SPECIAL_ENTRY_IDS.has(entry.id));
 
 describe("quiz library", () => {
-  it("offers six themed quizzes plus Familiada and a music quiz", () => {
-    expect(standardEntries).toHaveLength(6);
+  it("offers seven themed quizzes plus Familiada and a music quiz", () => {
+    expect(standardEntries).toHaveLength(7);
     expect(QUIZ_LIBRARY.some((entry) => entry.id === "library-familiada")).toBe(true);
     expect(QUIZ_LIBRARY.some((entry) => entry.id === "library-music-classical")).toBe(true);
   });
@@ -104,14 +100,6 @@ describe("quiz library", () => {
       }
     },
   );
-
-  it("offers 20 cartoon questions on their own, with no picture rounds", () => {
-    const quiz = QUIZ_LIBRARY.find((entry) => entry.id === "library-cartoons")?.createQuiz();
-
-    expect(quiz?.rounds).toHaveLength(1);
-    expect(quiz?.rounds[0]?.gameModeId).toBe(CLASSIC_QUIZ_GAME_MODE_ID);
-    expect(quiz?.rounds[0]?.questions).toHaveLength(MIN_QUESTIONS_PER_QUIZ);
-  });
 
   it("offers at least 100 real Familiada boards, each a survey of 100 people", () => {
     const [round] = createFamiliadaLibraryQuiz().rounds;
