@@ -82,84 +82,40 @@ export const harryPotterQuiz: LibraryQuizDefinition = {
     ]),
   ],
   blurPictures: [
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/B%C3%BAho_nival_%28Bubo_scandiacus%29%2C_Arcos_de_la_Frontera%2C_C%C3%A1diz%2C_Espa%C3%B1a%2C_2015-12-08%2C_DD_03.JPG/960px-B%C3%BAho_nival_%28Bubo_scandiacus%29%2C_Arcos_de_la_Frontera%2C_C%C3%A1diz%2C_Espa%C3%B1a%2C_2015-12-08%2C_DD_03.JPG",
-      "Sowa (Hedwiga)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Thunderstorm_And_Bolt_Lightning_%28224254879%29.jpeg/960px-Thunderstorm_And_Bolt_Lightning_%28224254879%29.jpeg",
-      "Błyskawica (blizna Harry'ego)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Witch_Broom_Oulu_2006_11_06.JPG/960px-Witch_Broom_Oulu_2006_11_06.JPG",
-      "Miotła",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Harry_Potter_Book_and_Wand.jpg/960px-Harry_Potter_Book_and_Wand.jpg",
-      "Różdżka",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Opheodrys_aestivus_on_rocks.JPG/960px-Opheodrys_aestivus_on_rocks.JPG",
-      "Wąż (Slytherin)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Lion_%28Panthera_leo%29_old_male_Chobe.jpg/960px-Lion_%28Panthera_leo%29_old_male_Chobe.jpg",
-      "Lew (Gryffindor)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Jacobite_on_Glenfinnan_Viaduct_2_20211024.jpg/960px-Jacobite_on_Glenfinnan_Viaduct_2_20211024.jpg",
-      "Pociąg (Ekspres do Hogwartu)",
-    ),
-    p("https://upload.wikimedia.org/wikipedia/commons/9/94/Round_glasses.jpg", "Okulary"),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Plexippus_petersi_%28jumping_spider%29_on_a_human_finger_at_golden_hour.jpg/960px-Plexippus_petersi_%28jumping_spider%29_on_a_human_finger_at_golden_hour.jpg",
-      "Pająk (Aragog)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Komodo_dragon_%28Varanus_komodoensis%29.jpg/960px-Komodo_dragon_%28Varanus_komodoensis%29.jpg",
-      "Smok (waran z Komodo)",
-    ),
+    p("/pictures/harry-potter/bazyliszek.jpg", "Bazyliszek"),
+    p("/pictures/harry-potter/hedwiga.jpg", "Hedwiga"),
+    p("/pictures/harry-potter/hogwart-gra.jpg", "Hogwart (gra „Kamień Filozoficzny”)"),
+    p("/pictures/harry-potter/hardodziob.jpg", "Hardodziob"),
+    p("/pictures/harry-potter/zgredek.jpg", "Zgredek"),
+    p("/pictures/harry-potter/aragog.jpg", "Aragog"),
+    p("/pictures/harry-potter/puszek.jpg", "Puszek"),
+    p("/pictures/harry-potter/hagrid.jpg", "Hagrid"),
+    p("/pictures/harry-potter/fawkes.jpg", "Fawkes"),
+    p("/pictures/harry-potter/dementor.jpg", "Dementor"),
+    p("/pictures/harry-potter/tiara.jpg", "Tiara Przydziału"),
+    p("/pictures/harry-potter/ford-anglia.jpg", "Latający Ford Anglia"),
+    p("/pictures/harry-potter/stworek.jpg", "Stworek"),
+    p("/pictures/harry-potter/nagini.jpg", "Nagini"),
+    p("/pictures/harry-potter/gryfek.jpg", "Gryfek"),
+    p("/pictures/harry-potter/marta.jpg", "Jęcząca Marta"),
+    p("/pictures/harry-potter/voldemort.jpg", "Lord Voldemort"),
   ],
   mosaicPictures: [
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Alnwick_Castle_2011.JPG/960px-Alnwick_Castle_2011.JPG",
-      "Zamek (Hogwart)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/European_badger_%28Meles_meles_taxus%29_Drenthe_2.jpg/960px-European_badger_%28Meles_meles_taxus%29_Drenthe_2.jpg",
-      "Borsuk (Hufflepuff)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Aquila_chrysaetos_%28Linnaeus_1758%29.jpg/960px-Aquila_chrysaetos_%28Linnaeus_1758%29.jpg",
-      "Orzeł (Ravenclaw)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Brown_Rat_%28Rattus_norvegicus%29_also_called_Norway_Rat_or_Common_Rat_-with_food_container_-_Mathias_Baldwin_Park%2C_Philadelphia%2C_Pennsylvania%2C_USA.jpg/960px-Brown_Rat_%28Rattus_norvegicus%29_also_called_Norway_Rat_or_Common_Rat_-with_food_container_-_Mathias_Baldwin_Park%2C_Philadelphia%2C_Pennsylvania%2C_USA.jpg",
-      "Szczur (Parszywek)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Red_deer_%28Cervus_elaphus%29_young_stag.jpg/960px-Red_deer_%28Cervus_elaphus%29_young_stag.jpg",
-      "Jeleń (patronus Harry'ego)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Cat_playing_with_a_lizard.jpg/960px-Cat_playing_with_a_lizard.jpg",
-      "Kot (McGonagall)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/042_Full_Moon_rising_behind_Chasseral_during_sunset_Photo_by_Giles_Laurent.jpg/960px-042_Full_Moon_rising_behind_Chasseral_during_sunset_Photo_by_Giles_Laurent.jpg",
-      "Pełnia księżyca (Lupin)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Handheld_Bottle_Labeled_Love_Potion.jpg/960px-Handheld_Bottle_Labeled_Love_Potion.jpg",
-      "Eliksir",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Four_Skeleton_Keys_on_a_blue_background_%2851865175725%29.jpg/960px-Four_Skeleton_Keys_on_a_blue_background_%2851865175725%29.jpg",
-      "Klucz (latające klucze)",
-    ),
-    p(
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Knit_cap_and_loop_scarf_set.jpg/960px-Knit_cap_and_loop_scarf_set.jpg",
-      "Szalik",
-    ),
+    p("/pictures/harry-potter/umbridge.jpg", "Dolores Umbridge"),
+    p("/pictures/harry-potter/snape.jpg", "Severus Snape"),
+    p("/pictures/harry-potter/luna.jpg", "Luna Lovegood"),
+    p("/pictures/harry-potter/dumbledore.jpg", "Albus Dumbledore"),
+    p("/pictures/harry-potter/draco.jpg", "Draco Malfoy"),
+    p("/pictures/harry-potter/bellatriks.jpg", "Bellatriks Lestrange"),
+    p("/pictures/harry-potter/syriusz.jpg", "Syriusz Black"),
+    p("/pictures/harry-potter/neville.jpg", "Neville Longbottom"),
+    p("/pictures/harry-potter/mcgonagall.jpg", "Minerva McGonagall"),
+    p("/pictures/harry-potter/lupin.jpg", "Remus Lupin"),
+    p("/pictures/harry-potter/moody.jpg", "Szalonooki Moody"),
+    p("/pictures/harry-potter/lockhart.jpg", "Gilderoy Lockhart"),
+    p("/pictures/harry-potter/lucjusz.jpg", "Lucjusz Malfoy"),
+    p("/pictures/harry-potter/cedrik.jpg", "Cedrik Diggory"),
+    p("/pictures/harry-potter/glizdogon.jpg", "Glizdogon (Peter Pettigrew)"),
+    p("/pictures/harry-potter/filch.jpg", "Argus Filch"),
   ],
 };

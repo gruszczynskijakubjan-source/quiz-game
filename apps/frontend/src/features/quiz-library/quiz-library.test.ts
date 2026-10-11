@@ -14,7 +14,7 @@ import { createFamiliadaLibraryQuiz } from "./quizzes/familiada.js";
 
 const MIN_QUESTIONS_PER_QUIZ = 20;
 const MAX_QUESTIONS_PER_QUIZ = 22;
-const PICTURES_PER_ROUND = 10;
+const MIN_PICTURES_PER_ROUND = 10;
 const ANSWER_SLOTS = 4;
 const MIN_FAMILIADA_BOARDS = 100;
 const MAX_SURVEY_TOTAL = 105;
@@ -54,7 +54,7 @@ describe("quiz library", () => {
   );
 
   it.each(standardEntries.map((entry) => [entry.title, entry] as const))(
-    "%s has 20–22 questions, then 10 blur and 10 mosaic pictures",
+    "%s has 20–22 questions, then at least 10 blur and 10 mosaic pictures",
     (_title, entry) => {
       const [classic, blur, mosaic] = entry.createQuiz().rounds;
 
@@ -64,9 +64,9 @@ describe("quiz library", () => {
       expect(questionCount).toBeLessThanOrEqual(MAX_QUESTIONS_PER_QUIZ);
       expect(blur?.gameModeId).toBe(GUESS_THE_PICTURE_GAME_MODE_ID);
       expect(blur?.modeConfig).toMatchObject({ revealStyle: "blur" });
-      expect(blur?.questions).toHaveLength(PICTURES_PER_ROUND);
+      expect(blur?.questions.length).toBeGreaterThanOrEqual(MIN_PICTURES_PER_ROUND);
       expect(mosaic?.modeConfig).toMatchObject({ revealStyle: "mosaic" });
-      expect(mosaic?.questions).toHaveLength(PICTURES_PER_ROUND);
+      expect(mosaic?.questions.length).toBeGreaterThanOrEqual(MIN_PICTURES_PER_ROUND);
     },
   );
 
@@ -89,7 +89,7 @@ describe("quiz library", () => {
   );
 
   it.each(standardEntries.map((entry) => [entry.title, entry] as const))(
-    "%s pictures are photos from Wikimedia Commons",
+    "%s pictures are photos from Wikimedia Commons or the app's own",
     (_title, entry) => {
       const pictureQuestions = entry
         .createQuiz()
@@ -98,7 +98,9 @@ describe("quiz library", () => {
 
       for (const question of pictureQuestions) {
         const key = guessThePictureAnswerKeySchema.parse(question.answerKey);
-        expect(key.imageUrl).toMatch(/^https:\/\/[a-z]+\.wikimedia\.org\//);
+        expect(key.imageUrl).toMatch(
+          /^(https:\/\/[a-z]+\.wikimedia\.org\/|http:\/\/localhost\/pictures\/)/,
+        );
       }
     },
   );

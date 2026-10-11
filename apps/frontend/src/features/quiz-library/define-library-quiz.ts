@@ -9,6 +9,7 @@ import {
   type RevealStyle,
   type Round,
 } from "@quiz-game/contracts";
+import { shareableOrigin } from "../../app/network-origin.js";
 
 /**
  * Helpers for writing the predefined quizzes (./quizzes/*.ts) as plain
@@ -23,7 +24,11 @@ export interface LibraryQuestion {
 }
 
 export interface LibraryPicture {
-  /** A photo on Wikimedia Commons, under a free licence — see picture-credits.md. */
+  /**
+   * A photo on Wikimedia Commons, under a free licence — see
+   * picture-credits.md — or a path to one of the app's own pictures in
+   * public/pictures (film stills for private use, never published).
+   */
   readonly imageUrl: string;
   readonly answer: string;
 }
@@ -51,6 +56,10 @@ export interface LibraryQuizDefinition {
 }
 
 const ANSWER_SLOTS = 4;
+/** Where the frontend serves its own pictures from (apps/frontend/public). */
+const LOCAL_PICTURE_PREFIX = "/";
+/** Stands in for the page's origin where there is no page (unit tests). */
+const FALLBACK_ORIGIN = "http://localhost";
 const PICTURE_PROMPT = "Co przedstawia obrazek?";
 
 /**
@@ -66,6 +75,19 @@ function toAnswerKey(question: LibraryQuestion, position: number): ClassicQuizAn
   options.splice(correctOptionIndex, 0, question.correct);
 
   return { options, correctOptionIndex };
+}
+
+/**
+ * The server only accepts absolute image URLs, and every phone in the game
+ * loads the picture itself — so a picture of the app's own is addressed by
+ * the machine's network address, never by `localhost`.
+ */
+function absoluteImageUrl(imageUrl: string): string {
+  if (!imageUrl.startsWith(LOCAL_PICTURE_PREFIX)) {
+    return imageUrl;
+  }
+  const origin = typeof window === "undefined" ? FALLBACK_ORIGIN : shareableOrigin();
+  return origin + imageUrl;
 }
 
 function pictureRound(
@@ -84,7 +106,7 @@ function pictureRound(
       orderIndex: index,
       prompt: PICTURE_PROMPT,
       answerKey: {
-        imageUrl: picture.imageUrl,
+        imageUrl: absoluteImageUrl(picture.imageUrl),
         answer: picture.answer,
       } satisfies GuessThePictureAnswerKey,
     })),
