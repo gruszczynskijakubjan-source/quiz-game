@@ -1,5 +1,6 @@
 import { useGameSessionStore } from "../stores/game-session-store.js";
 import { useTranslation } from "../../i18n/i18n-context.js";
+import { thumbnailSource } from "./picture-sources.js";
 
 /**
  * The answer to the question on screen, for the moderator to judge
@@ -36,7 +37,7 @@ export function ModeratorAnswer({
     >
       {imageUrl !== undefined && (
         <img
-          src={imageUrl}
+          src={thumbnailSource(imageUrl)}
           alt=""
           style={{
             width: "6.5rem",

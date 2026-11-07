@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { WIZARDING_ACADEMY_THEME_ID, type RevealStyle } from "@quiz-game/contracts";
 import { useActiveTheme } from "../../theme/theme-provider.js";
 import { seededShuffle } from "./seeded-shuffle.js";
+import { pictureSources } from "./picture-sources.js";
 
 const MAX_PERCENT = 100;
 
@@ -70,8 +71,9 @@ export function PictureReveal({
       }}
     >
       <img
-        src={imageUrl}
+        {...pictureSources(imageUrl, fullscreen ? FULLSCREEN_MAX_WIDTH : DEFAULT_MAX_WIDTH)}
         alt=""
+        decoding="async"
         style={{
           width: "100%",
           height: "100%",
