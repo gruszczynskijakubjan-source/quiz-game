@@ -55,7 +55,7 @@ describe("quiz library", () => {
   ])("%s plays the app's own mp3 clips, each from the start", (id, folder) => {
     const quiz = QUIZ_LIBRARY.find((entry) => entry.id === id)?.createQuiz();
     const [round] = quiz?.rounds ?? [];
-    const clipUrl = new RegExp(`^http://localhost/music/${folder}/[a-z0-9-]+\.mp3$`);
+    const clipUrl = new RegExp(`^http://localhost/music/${folder}/[a-z0-9-]+\\.mp3$`);
 
     expect(round?.gameModeId).toBe(GUESS_THE_MUSIC_GAME_MODE_ID);
     expect(round?.questions.length).toBeGreaterThanOrEqual(MIN_QUESTIONS_PER_QUIZ);
