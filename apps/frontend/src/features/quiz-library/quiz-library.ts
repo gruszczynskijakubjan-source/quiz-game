@@ -20,6 +20,8 @@ import { cartoonsQuiz } from "./quizzes/cartoons.js";
 import { CLASSICAL_MUSIC_FRAGMENT_COUNT, createClassicalMusicQuiz } from "./quizzes/music.js";
 import { buildLocalMusicQuiz, type LocalMusicQuizDefinition } from "./quizzes/local-music-quiz.js";
 import { gameMusicQuiz } from "./quizzes/game-music.js";
+import { filmMusicQuiz } from "./quizzes/film-music.js";
+import { cartoonMusicQuiz } from "./quizzes/cartoon-music.js";
 import { FAMILIADA_BOARD_COUNT, createFamiliadaLibraryQuiz } from "./quizzes/familiada.js";
 
 /**
@@ -87,6 +89,8 @@ export const QUIZ_LIBRARY: ReadonlyArray<LibraryEntry> = [
     createQuiz: createClassicalMusicQuiz,
   },
   musicEntry(gameMusicQuiz, themeFor(NEON_ARCADE_THEME_ID)),
+  musicEntry(filmMusicQuiz, themeFor(COLD_CASE_FILES_THEME_ID)),
+  musicEntry(cartoonMusicQuiz, themeFor(TOON_CITY_THEME_ID)),
   {
     id: "library-familiada",
     title: "Familiada",

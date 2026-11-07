@@ -24,6 +24,8 @@ const SPECIAL_ENTRY_IDS = new Set([
   "library-familiada",
   "library-music-classical",
   "library-music-games",
+  "library-music-films",
+  "library-music-cartoons",
 ]);
 const standardEntries = QUIZ_LIBRARY.filter((entry) => !SPECIAL_ENTRY_IDS.has(entry.id));
 
@@ -46,15 +48,20 @@ describe("quiz library", () => {
     }
   });
 
-  it("plays every game music fragment from the app's own mp3 clips, from the start", () => {
-    const quiz = QUIZ_LIBRARY.find((entry) => entry.id === "library-music-games")?.createQuiz();
+  it.each([
+    ["library-music-games", "games"],
+    ["library-music-films", "films"],
+    ["library-music-cartoons", "cartoons"],
+  ])("%s plays the app's own mp3 clips, each from the start", (id, folder) => {
+    const quiz = QUIZ_LIBRARY.find((entry) => entry.id === id)?.createQuiz();
     const [round] = quiz?.rounds ?? [];
+    const clipUrl = new RegExp(`^http://localhost/music/${folder}/[a-z0-9-]+\.mp3$`);
 
     expect(round?.gameModeId).toBe(GUESS_THE_MUSIC_GAME_MODE_ID);
     expect(round?.questions.length).toBeGreaterThanOrEqual(MIN_QUESTIONS_PER_QUIZ);
     for (const question of round?.questions ?? []) {
       const key = guessTheMusicAnswerKeySchema.parse(question.answerKey);
-      expect(key.audioUrl).toMatch(/^http:\/\/localhost\/music\/games\/[a-z0-9-]+\.mp3$/);
+      expect(key.audioUrl).toMatch(clipUrl);
       expect(key.startSeconds).toBe(0);
     }
   });
