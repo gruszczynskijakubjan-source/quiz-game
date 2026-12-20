@@ -14,12 +14,18 @@ import { useTranslation } from "../../i18n/i18n-context.js";
  */
 export function CurrentResponderBanner({
   buzzerQueue,
+  responder,
 }: {
   readonly buzzerQueue: ReadonlyArray<BuzzerEntry>;
+  /**
+   * Who is answering, when that is not simply first in the buzz queue —
+   * in Familiada the question passes between the teams after the buzz.
+   */
+  readonly responder?: { readonly playerId: string; readonly playerDisplayName: string };
 }): JSX.Element | null {
   const theme = useActiveTheme();
   const { t } = useTranslation();
-  const currentResponder = buzzerQueue[0];
+  const currentResponder = responder ?? buzzerQueue[0];
 
   return (
     <AnimatePresence>

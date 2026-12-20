@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { GameSessionRegistry } from "./game-session-registry.js";
 import {
+  CannotKickModeratorError,
+  DisplayNameTakenError,
   NotModeratorError,
   SessionFullError,
   SessionLifecycleService,
-  SessionNotJoinableError,
 } from "./session-lifecycle.service.js";
 
 function createService(maxPlayersPerSession = 40): SessionLifecycleService {
@@ -44,12 +45,60 @@ describe("SessionLifecycleService", () => {
     expect(session.lobby.playerCount).toBe(2);
   });
 
-  it("refuses to join a session that has already started", () => {
+  it("lets a player join a session that has already started", () => {
     const service = createService();
     const { session, moderatorPlayerId } = service.createSession("Marta");
     service.startGame(session, moderatorPlayerId);
 
-    expect(() => service.joinSession(session.sessionCode, "Kuba")).toThrow(SessionNotJoinableError);
+    const joined = service.joinSession(session.sessionCode, "Kuba");
+
+    expect(session.lobby.getPlayer(joined.playerId)?.role).toBe("player");
+  });
+
+  it("refuses a name someone in the session already has, ignoring case and spaces", () => {
+    const service = createService();
+    const { session } = service.createSession("Marta");
+    service.joinSession(session.sessionCode, "Kuba");
+
+    expect(() => service.joinSession(session.sessionCode, "  kuba ")).toThrow(
+      DisplayNameTakenError,
+    );
+    expect(() => service.joinSession(session.sessionCode, "MARTA")).toThrow(DisplayNameTakenError);
+    expect(() => service.joinSession(session.sessionCode, "Kuba2")).not.toThrow();
+  });
+
+  it("numbers an observer whose name is taken instead of refusing it", () => {
+    const service = createService();
+    const { session } = service.createSession("Marta");
+    service.joinSession(session.sessionCode, "Ekran", true);
+
+    const second = service.joinSession(session.sessionCode, "Ekran", true);
+
+    expect(session.lobby.getPlayer(second.playerId)?.displayName).toBe("Ekran 2");
+  });
+
+  it("lets the moderator remove a player, freeing their name", () => {
+    const service = createService();
+    const { session, moderatorPlayerId } = service.createSession("Marta");
+    const { playerId } = service.joinSession(session.sessionCode, "Kuba");
+
+    service.kickPlayer(session, moderatorPlayerId, playerId);
+
+    expect(session.lobby.hasPlayer(playerId)).toBe(false);
+    expect(() => service.joinSession(session.sessionCode, "Kuba")).not.toThrow();
+  });
+
+  it("refuses a kick from anyone but the moderator, and of the moderator", () => {
+    const service = createService();
+    const { session, moderatorPlayerId } = service.createSession("Marta");
+    const { playerId } = service.joinSession(session.sessionCode, "Kuba");
+
+    expect(() => service.kickPlayer(session, playerId, moderatorPlayerId)).toThrow(
+      NotModeratorError,
+    );
+    expect(() => service.kickPlayer(session, moderatorPlayerId, moderatorPlayerId)).toThrow(
+      CannotKickModeratorError,
+    );
   });
 
   it("refuses to join once the session is at its player capacity", () => {

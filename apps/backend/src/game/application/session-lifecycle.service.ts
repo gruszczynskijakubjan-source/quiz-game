@@ -2,6 +2,7 @@ import { randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import {
   ERROR_CODES,
+  MAX_DISPLAY_NAME_LENGTH,
   astraSignalTheme,
   type ErrorCode,
   type LobbyTeam,
@@ -18,7 +19,7 @@ export class SessionNotJoinableError extends Error {
   public readonly code: ErrorCode = ERROR_CODES.SESSION_NOT_JOINABLE;
 
   public constructor(sessionCode: string) {
-    super(`Session "${sessionCode}" is not accepting new players (already started or ended).`);
+    super(`Session "${sessionCode}" has ended and is not accepting new players.`);
   }
 }
 
@@ -27,6 +28,22 @@ export class NotModeratorError extends Error {
 
   public constructor() {
     super("Only the session's moderator may perform this action.");
+  }
+}
+
+export class DisplayNameTakenError extends Error {
+  public readonly code: ErrorCode = ERROR_CODES.DISPLAY_NAME_TAKEN;
+
+  public constructor(displayName: string) {
+    super(`Someone in this session is already called "${displayName}". Pick a different name.`);
+  }
+}
+
+export class CannotKickModeratorError extends Error {
+  public readonly code: ErrorCode = ERROR_CODES.CANNOT_KICK_MODERATOR;
+
+  public constructor() {
+    super("The host cannot be removed from their own session.");
   }
 }
 
@@ -93,15 +110,19 @@ export class SessionLifecycleService {
   ): { session: GameSession; playerId: PlayerId } {
     const session = this.sessionRegistry.getByCode(sessionCode);
 
-    // An observer may arrive mid-game. Putting a screen on a session
-    // already in progress is most of what the role is for, and someone
-    // who cannot buzz, take a turn or score cannot disturb one.
-    if (session.lobby.status !== "lobby" && !asObserver) {
+    // Anyone may arrive mid-game, players as well as observers: someone
+    // who turns up late joins the next question, and the moderator can
+    // put them in a team from the lobby tab. Only an ended session is
+    // closed.
+    if (session.lobby.status === "ended") {
       throw new SessionNotJoinableError(sessionCode);
     }
 
-    if (session.lobby.status === "ended") {
-      throw new SessionNotJoinableError(sessionCode);
+    const trimmedName = displayName.trim();
+    const isNameTaken = session.lobby.hasDisplayName(trimmedName);
+
+    if (isNameTaken && !asObserver) {
+      throw new DisplayNameTakenError(trimmedName);
     }
 
     if (session.lobby.playerCount >= this.limits.maxPlayersPerSession) {
@@ -109,7 +130,10 @@ export class SessionLifecycleService {
     }
 
     const playerId = randomUUID();
-    session.lobby.addPlayer(playerId, displayName, asObserver ? "observer" : "player");
+    // A viewer screen always joins under the same name, and reopening it
+    // must not be refused — it gets the next free number instead.
+    const seatedName = isNameTaken ? nextFreeName(session, trimmedName) : trimmedName;
+    session.lobby.addPlayer(playerId, seatedName, asObserver ? "observer" : "player");
 
     return { session, playerId };
   }
@@ -138,6 +162,29 @@ export class SessionLifecycleService {
     session.lobby.assignPlayerTeam(targetPlayerId, teamId);
   }
 
+  /**
+   * Takes someone out of the session. Their scores stay on the board's
+   * history but they leave the roster, so they no longer count as a
+   * player, take turns or appear in a team.
+   */
+  public kickPlayer(
+    session: GameSession,
+    requestingPlayerId: PlayerId,
+    targetPlayerId: PlayerId,
+  ): void {
+    this.assertModerator(session, requestingPlayerId);
+
+    if (!session.lobby.hasPlayer(targetPlayerId)) {
+      throw new UnknownPlayerError(targetPlayerId);
+    }
+
+    if (session.lobby.isModerator(targetPlayerId)) {
+      throw new CannotKickModeratorError();
+    }
+
+    session.lobby.removePlayer(targetPlayerId);
+  }
+
   public startGame(session: GameSession, requestingPlayerId: PlayerId): void {
     this.assertModerator(session, requestingPlayerId);
     session.lobby.startGame();
@@ -159,6 +206,20 @@ export class SessionLifecycleService {
     }
 
     throw new JoinCodeExhaustionError();
+  }
+}
+
+const FIRST_NUMBERED_COPY = 2;
+
+/** "Ekran 2", "Ekran 3"… — the first numbered form of the name nobody in the session has yet, kept within the name length limit. */
+function nextFreeName(session: GameSession, name: string): string {
+  for (let number = FIRST_NUMBERED_COPY; ; number += 1) {
+    const suffix = ` ${number}`;
+    const candidate = `${name.slice(0, MAX_DISPLAY_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`;
+
+    if (!session.lobby.hasDisplayName(candidate)) {
+      return candidate;
+    }
   }
 }
 

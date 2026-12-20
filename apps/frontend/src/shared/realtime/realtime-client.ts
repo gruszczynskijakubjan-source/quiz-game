@@ -21,6 +21,7 @@ import type {
   GameEvent,
   JoinSessionPayload,
   JoinSessionResult,
+  KickPlayerPayload,
   PeekSessionPayload,
   PeekSessionResult,
   LoadQuizPayload,
@@ -30,6 +31,7 @@ import type {
   RejoinSessionResult,
   ResolveBuzzPayload,
   SetPictureFullscreenPayload,
+  SetModeratorCountdownPayload,
   SetScoreboardVisiblePayload,
   SetThemePayload,
   SwitchRoundPayload,
@@ -57,6 +59,11 @@ function applyLobbyEvent(event: LobbyEvent): void {
       return;
     case "sessionStatusChanged":
       store.setSessionStatus(event.status);
+      return;
+    case "playerKicked":
+      if (event.playerId === store.localIdentity?.playerId) {
+        store.markKicked();
+      }
       return;
   }
 }
@@ -158,6 +165,14 @@ function applyGameEvent(event: GameEvent): void {
       syncServerClock(event.serverNowEpochMs);
       store.setMusicPlayback(event);
       return;
+    case "moderatorCountdownChanged":
+      syncServerClock(event.serverNowEpochMs);
+      store.setModeratorCountdown(
+        event.endsAtEpochMs === null || event.durationMs === null
+          ? null
+          : { endsAtEpochMs: event.endsAtEpochMs, durationMs: event.durationMs },
+      );
+      return;
   }
 }
 
@@ -166,6 +181,13 @@ export function connectRealtimeClient(backendUrl: string): Socket {
 
   socket.on("lobbyUpdated", applyLobbyEvent);
   socket.on("sessionStatusChanged", applyLobbyEvent);
+  socket.on("playerKicked", (event: LobbyEvent) => {
+    applyLobbyEvent(event);
+    // The server has already taken this socket out of the session's
+    // rooms; leaving clears what it still remembers about who we are.
+    socket.emit("leaveSession", {}, () => undefined);
+  });
+  socket.on("moderatorCountdownChanged", applyGameEvent);
   socket.on("buzzerQueueUpdated", applyGameEvent);
   socket.on("questionStateChanged", applyGameEvent);
   socket.on("teamScoreUpdated", applyGameEvent);
@@ -312,6 +334,17 @@ export function setScoreboardVisible(
   payload: SetScoreboardVisiblePayload,
 ): Promise<ActionResult> {
   return emitAction(socket, "moderator.setScoreboardVisible", payload);
+}
+
+export function kickPlayer(socket: Socket, payload: KickPlayerPayload): Promise<ActionResult> {
+  return emitAction(socket, "moderator.kickPlayer", payload);
+}
+
+export function setModeratorCountdown(
+  socket: Socket,
+  payload: SetModeratorCountdownPayload,
+): Promise<ActionResult> {
+  return emitAction(socket, "moderator.setCountdown", payload);
 }
 
 export function setTheme(socket: Socket, payload: SetThemePayload): Promise<ActionResult> {

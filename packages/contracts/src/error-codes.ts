@@ -26,6 +26,10 @@ export const ERROR_CODES = {
   WRONG_MODERATOR_SECRET: "WRONG_MODERATOR_SECRET",
   /** A player tried to give a second ABCD answer to the same question; the first one counts. */
   ALREADY_ANSWERED: "ALREADY_ANSWERED",
+  /** Someone in the session already goes by that name (compared ignoring case and spaces). */
+  DISPLAY_NAME_TAKEN: "DISPLAY_NAME_TAKEN",
+  /** The moderator tried to remove themselves, which would leave the session without a host. */
+  CANNOT_KICK_MODERATOR: "CANNOT_KICK_MODERATOR",
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

@@ -22,6 +22,22 @@ import { themeSchema, type Theme } from "./theme.js";
 export const playerRoleSchema = z.enum(["player", "moderator", "observer"]);
 export type PlayerRole = z.infer<typeof playerRoleSchema>;
 
+/**
+ * How long a display name may be. Long enough for a first name and a
+ * surname, short enough to fit on a phone, a scoreboard row and the
+ * Familiada board without being cut off.
+ */
+export const MAX_DISPLAY_NAME_LENGTH = 20;
+
+/** A trimmed, non-empty display name of at most MAX_DISPLAY_NAME_LENGTH characters. */
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_DISPLAY_NAME_LENGTH, {
+    message: `A name can be at most ${MAX_DISPLAY_NAME_LENGTH} characters long.`,
+  });
+
 export const sessionStatusSchema = z.enum(["lobby", "active", "ended"]);
 export type SessionStatus = z.infer<typeof sessionStatusSchema>;
 
@@ -51,7 +67,7 @@ export type LobbyState = z.infer<typeof lobbyStateSchema>;
 // Client -> server payloads (docs/08-api-surface.md §2, lobby-specific additions)
 
 export const createSessionPayloadSchema = z.object({
-  displayName: z.string().trim().min(1),
+  displayName: displayNameSchema,
   /**
    * The moderator's exported quiz file (docs/21-quiz-versioning.md),
    * loaded client-side and sent along with session creation — see
@@ -67,11 +83,10 @@ export type CreateSessionPayload = z.infer<typeof createSessionPayloadSchema>;
 
 export const joinSessionPayloadSchema = z.object({
   sessionCode: z.string().trim().min(1),
-  displayName: z.string().trim().min(1),
+  displayName: displayNameSchema,
   /**
-   * Join to watch rather than to play. Unlike a player, an observer may
-   * also arrive after the game has started — being able to put a screen
-   * on the session mid-game is most of the point of the role.
+   * Join to watch rather than to play. Players and observers alike may
+   * arrive after the game has started.
    */
   asObserver: z.boolean().default(false),
 });
@@ -87,6 +102,16 @@ export const assignTeamPayloadSchema = z.object({
   teamId: z.string().min(1).nullable(),
 });
 export type AssignTeamPayload = z.infer<typeof assignTeamPayloadSchema>;
+
+/**
+ * Removes someone from the session — a stranger who found the code, say.
+ * They can join again with the code like anyone else; this does not ban
+ * them.
+ */
+export const kickPlayerPayloadSchema = z.object({
+  playerId: z.string().min(1),
+});
+export type KickPlayerPayload = z.infer<typeof kickPlayerPayloadSchema>;
 
 // Server -> caller acknowledgements — every lobby action resolves with an
 // ActionResult (packages/contracts/src/action-result.ts) instead of relying
@@ -148,8 +173,17 @@ export const sessionStatusChangedEventSchema = z.object({
 });
 export type SessionStatusChangedEvent = z.infer<typeof sessionStatusChangedEventSchema>;
 
+/** Sent only to the sockets of a player the moderator has removed, so their screen can leave the session. */
+export const playerKickedEventSchema = z.object({
+  type: z.literal("playerKicked"),
+  sessionCode: z.string().min(1),
+  playerId: z.string().min(1),
+});
+export type PlayerKickedEvent = z.infer<typeof playerKickedEventSchema>;
+
 export const lobbyEventSchema = z.discriminatedUnion("type", [
   lobbyUpdatedEventSchema,
   sessionStatusChangedEventSchema,
+  playerKickedEventSchema,
 ]);
 export type LobbyEvent = z.infer<typeof lobbyEventSchema>;

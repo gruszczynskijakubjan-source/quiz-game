@@ -130,6 +130,12 @@ export class GameSession {
   public familiadaControllingTeamId: string | null = null;
   public familiadaCurrentAnswererPlayerId: string | null = null;
   public familiadaFaceoffTeamId: string | null = null;
+  /**
+   * A face-off answer that was on the board but not the top one. The other
+   * side then gets one attempt and takes the question only by beating it;
+   * otherwise it goes to whoever gave this answer.
+   */
+  public familiadaFaceoffLeader: { playerId: string; answerIndex: number } | null = null;
   /** Nobody gets a second face-off attempt, so every attempt taken is remembered until the next question. */
   public familiadaFaceoffAttemptedPlayerIds: string[] = [];
   public familiadaStealTeamId: string | null = null;
@@ -146,6 +152,9 @@ export class GameSession {
    * just happened.
    */
   public familiadaWrongAnswerCount = 0;
+
+  /** The moderator's hurry-up countdown on everyone's screen; it decides nothing when it runs out. */
+  public moderatorCountdown: { endsAtEpochMs: number; durationMs: number } | null = null;
 
   private lastActivityAtEpochMs: number;
 

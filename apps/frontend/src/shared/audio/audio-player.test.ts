@@ -45,6 +45,30 @@ afterEach(() => {
 });
 
 describe("ThemeAudioPlayer", () => {
+  it("plays nothing while silenced and picks the background back up afterwards", () => {
+    const player = new ThemeAudioPlayer({
+      buttonPress: "https://example.com/click.mp3",
+      background: "https://example.com/loop.mp3",
+    });
+    player.setSilenced(true);
+    player.unlock();
+    player.play("buttonPress");
+
+    expect(constructedAudios.map((audio) => audio.src)).not.toContain(
+      "https://example.com/click.mp3",
+    );
+    expect(constructedAudios.map((audio) => audio.src)).not.toContain(
+      "https://example.com/loop.mp3",
+    );
+
+    player.setSilenced(false);
+    player.play("buttonPress");
+
+    expect(constructedAudios.map((audio) => audio.src)).toContain("https://example.com/click.mp3");
+    expect(constructedAudios.map((audio) => audio.src)).toContain("https://example.com/loop.mp3");
+    expect(player.isMuted()).toBe(false);
+  });
+
   it("does nothing when the theme has no URL configured for that event", () => {
     const player = new ThemeAudioPlayer({});
 

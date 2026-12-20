@@ -302,13 +302,12 @@ describe("SessionGateway (integration)", () => {
 
     await emitWithAck(hostSocket, "startGame");
 
-    // A player could not join now; an observer can, which is most of the
-    // point of the role.
+    // A latecomer can still join as a player, as well as an observer.
     const latePlayer = await emitWithAck<JoinSessionResult>(connectClient(), "joinSession", {
       sessionCode: created.sessionCode,
-      displayName: "Za późno",
+      displayName: "Spóźniony",
     });
-    expect(latePlayer.ok).toBe(false);
+    expect(latePlayer.ok).toBe(true);
 
     const observerSocket = connectClient();
     const observer = await emitWithAck<JoinSessionResult>(observerSocket, "joinSession", {
@@ -649,6 +648,94 @@ describe("SessionGateway (integration)", () => {
     });
 
     expect(result).toMatchObject({ ok: false, code: "UNAUTHORIZED_MODERATOR_ACTION" });
+  });
+
+  it("refuses a name already taken in the session, and one that is too long", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const duplicate = await emitWithAck<JoinSessionResult>(connectClient(), "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "marta",
+    });
+    expect(duplicate).toMatchObject({ ok: false, code: "DISPLAY_NAME_TAKEN" });
+
+    const tooLong = await emitWithAck<JoinSessionResult>(connectClient(), "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "x".repeat(21),
+    });
+    expect(tooLong).toMatchObject({ ok: false, code: "INVALID_PAYLOAD" });
+  });
+
+  it("lets the moderator remove a player, who is told and can no longer play", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const intruderSocket = connectClient();
+    const intruder = await emitWithAck<JoinSessionResult>(intruderSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Intruz",
+    });
+    if (!intruder.ok) throw new Error("joinSession failed");
+
+    const notice = new Promise<{ playerId: string }>((resolve) => {
+      intruderSocket.once("playerKicked", resolve);
+    });
+    const byPlayer = await emitWithAck(intruderSocket, "moderator.kickPlayer", {
+      playerId: created.playerId,
+    });
+    expect(byPlayer.ok).toBe(false);
+
+    const kicked = await emitWithAck(hostSocket, "moderator.kickPlayer", {
+      playerId: intruder.playerId,
+    });
+    expect(kicked.ok).toBe(true);
+    expect(await notice).toMatchObject({ playerId: intruder.playerId });
+
+    await emitWithAck(hostSocket, "startGame");
+    const buzz = await emitWithAck(intruderSocket, "buzz");
+    expect(buzz).toMatchObject({ ok: false, code: "UNKNOWN_PLAYER" });
+  });
+
+  it("puts the moderator's countdown on every screen, including one that joins later", async () => {
+    const hostSocket = connectClient();
+    const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+      displayName: "Marta",
+    });
+    if (!created.ok) throw new Error("createSession failed");
+
+    const playerSocket = connectClient();
+    const joined = await emitWithAck<JoinSessionResult>(playerSocket, "joinSession", {
+      sessionCode: created.sessionCode,
+      displayName: "Kuba",
+    });
+    if (!joined.ok) throw new Error("joinSession failed");
+
+    const refused = await emitWithAck(playerSocket, "moderator.setCountdown", {
+      durationMs: 30_000,
+    });
+    expect(refused.ok).toBe(false);
+
+    const started = waitForEvent(playerSocket, "moderatorCountdownChanged");
+    await emitWithAck(hostSocket, "moderator.setCountdown", { durationMs: 30_000 });
+    expect(await started).toMatchObject({ durationMs: 30_000 });
+
+    const rejoined = await emitWithAck<RejoinSessionResult>(connectClient(), "rejoinSession", {
+      sessionCode: created.sessionCode,
+      playerId: joined.playerId,
+    });
+    if (!rejoined.ok) throw new Error("rejoin failed");
+    expect(rejoined.moderatorCountdown).toMatchObject({ durationMs: 30_000 });
+
+    const stopped = waitForEvent(playerSocket, "moderatorCountdownChanged");
+    await emitWithAck(hostSocket, "moderator.setCountdown", { durationMs: null });
+    expect(await stopped).toMatchObject({ endsAtEpochMs: null });
   });
 
   it("rejects joining a session that does not exist", async () => {
@@ -1499,6 +1586,122 @@ describe("SessionGateway (integration)", () => {
         strikes: 0,
         currentAnswererPlayerId: first.playerId,
         wrongAnswerCount: 2,
+      });
+    });
+
+    /** A Familiada session with two one-player teams, already started and with the first player buzzed in. */
+    async function startTwoTeamFaceoff(): Promise<{
+      hostSocket: Socket;
+      first: { playerId: string };
+      second: { playerId: string };
+    }> {
+      const hostSocket = connectClient();
+      const created = await emitWithAck<CreateSessionResult>(hostSocket, "createSession", {
+        displayName: "Marta",
+        quiz: createFamiliadaQuiz(),
+      });
+      if (!created.ok) throw new Error("createSession failed");
+
+      const firstSocket = connectClient();
+      const first = await emitWithAck<JoinSessionResult>(firstSocket, "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Kuba",
+      });
+      const second = await emitWithAck<JoinSessionResult>(connectClient(), "joinSession", {
+        sessionCode: created.sessionCode,
+        displayName: "Ola",
+      });
+      if (!first.ok || !second.ok) throw new Error("joinSession failed");
+
+      await emitWithAck(hostSocket, "createTeam", { teamName: "Red" });
+      const lobby = waitForEvent(hostSocket, "lobbyUpdated" as GameEvent["type"]);
+      await emitWithAck(hostSocket, "createTeam", { teamName: "Blue" });
+      const { lobby: state } = (await lobby) as unknown as {
+        lobby: { teams: Array<{ teamId: string }> };
+      };
+      const [red, blue] = state.teams;
+      if (red === undefined || blue === undefined) throw new Error("teams missing");
+      await emitWithAck(hostSocket, "assignTeam", { playerId: first.playerId, teamId: red.teamId });
+      await emitWithAck(hostSocket, "assignTeam", {
+        playerId: second.playerId,
+        teamId: blue.teamId,
+      });
+
+      await emitWithAck(hostSocket, "startGame");
+      await emitWithAck<{ arrivalRank: number }>(firstSocket, "buzz");
+
+      return { hostSocket, first, second };
+    }
+
+    it("gives the other side one reply to an answer that is not the top one, and the board to a better one", async () => {
+      const { hostSocket, first, second } = await startTwoTeamFaceoff();
+
+      // Two misses first: the duel keeps passing until someone lands one.
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: first.playerId,
+        answerIndex: null,
+      });
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: second.playerId,
+        answerIndex: null,
+      });
+
+      const afterSecondPlace = waitForEvent(hostSocket, "familiadaBoardChanged");
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: first.playerId,
+        answerIndex: 1,
+      });
+      expect(await afterSecondPlace).toMatchObject({
+        controllingPlayerId: null,
+        faceoffLeadingAnswerIndex: 1,
+        currentAnswererPlayerId: second.playerId,
+      });
+
+      const afterReply = waitForEvent(hostSocket, "familiadaBoardChanged");
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: second.playerId,
+        answerIndex: 0,
+      });
+      expect(await afterReply).toMatchObject({
+        controllingPlayerId: second.playerId,
+        faceoffLeadingAnswerIndex: null,
+        faceoffTeamId: null,
+      });
+    });
+
+    it("leaves the question with the first side when the reply misses or is worth less", async () => {
+      const { hostSocket, first, second } = await startTwoTeamFaceoff();
+
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: first.playerId,
+        answerIndex: 1,
+      });
+
+      const afterReply = waitForEvent(hostSocket, "familiadaBoardChanged");
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: second.playerId,
+        answerIndex: 3,
+      });
+      expect(await afterReply).toMatchObject({
+        controllingPlayerId: first.playerId,
+        revealedAnswers: [
+          { index: 1, points: 30 },
+          { index: 3, points: 10 },
+        ],
+      });
+    });
+
+    it("hands the board straight over for the top answer", async () => {
+      const { hostSocket, first } = await startTwoTeamFaceoff();
+
+      const board = waitForEvent(hostSocket, "familiadaBoardChanged");
+      await emitWithAck(hostSocket, "moderator.familiadaResolveBuzz", {
+        playerId: first.playerId,
+        answerIndex: 0,
+      });
+      expect(await board).toMatchObject({
+        controllingPlayerId: first.playerId,
+        faceoffLeadingAnswerIndex: null,
       });
     });
 

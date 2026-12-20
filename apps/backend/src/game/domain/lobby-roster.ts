@@ -18,6 +18,10 @@ interface PlayerRecord {
   connectionState: "connected" | "disconnected";
 }
 
+function normalizeDisplayName(displayName: string): string {
+  return displayName.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+
 export class UnknownPlayerError extends Error {
   public constructor(playerId: PlayerId) {
     super(`No player "${playerId}" in this session's roster.`);
@@ -58,6 +62,24 @@ export class LobbyRoster {
       teamId: null,
       connectionState: "connected",
     });
+  }
+
+  /**
+   * Whether anyone in the session already goes by this name. Case and
+   * spacing are ignored, so "Ola", "ola" and " OLA " all count as the
+   * same name: on a scoreboard they would be just as hard to tell apart.
+   */
+  public hasDisplayName(displayName: string): boolean {
+    const wanted = normalizeDisplayName(displayName);
+    return Array.from(this.playersById.values()).some(
+      (player) => normalizeDisplayName(player.displayName) === wanted,
+    );
+  }
+
+  public removePlayer(playerId: PlayerId): void {
+    if (!this.playersById.delete(playerId)) {
+      throw new UnknownPlayerError(playerId);
+    }
   }
 
   public isModerator(playerId: PlayerId): boolean {

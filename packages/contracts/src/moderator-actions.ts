@@ -120,6 +120,20 @@ export const setThemePayloadSchema = z.object({
 });
 export type SetThemePayload = z.infer<typeof setThemePayloadSchema>;
 
+/** The longest countdown the moderator can start: ten minutes. */
+export const MAX_MODERATOR_COUNTDOWN_MS = 600_000;
+
+/**
+ * A countdown the moderator puts on everyone's screen to hurry the room
+ * along. It decides nothing: when it runs out nothing closes and nobody
+ * loses points, it only shows that time is up. `durationMs: null` takes
+ * it down.
+ */
+export const setModeratorCountdownPayloadSchema = z.object({
+  durationMs: z.number().int().positive().max(MAX_MODERATOR_COUNTDOWN_MS).nullable(),
+});
+export type SetModeratorCountdownPayload = z.infer<typeof setModeratorCountdownPayloadSchema>;
+
 // --- Familiada (docs/04-game-modes-catalog.md) --------------------------
 
 /**

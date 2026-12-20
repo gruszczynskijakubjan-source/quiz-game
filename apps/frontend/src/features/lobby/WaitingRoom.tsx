@@ -4,6 +4,7 @@ import type { LobbyPlayer, LobbyTeam } from "@quiz-game/contracts";
 import {
   assignTeam,
   createTeam,
+  kickPlayer,
   leaveSession,
   startGame,
 } from "../../shared/realtime/realtime-client.js";
@@ -28,6 +29,7 @@ export function WaitingRoom(): JSX.Element {
   const teams = useGameSessionStore((state) => state.teams);
   const localIdentity = useGameSessionStore((state) => state.localIdentity);
   const isTestSession = useGameSessionStore((state) => state.isTestSession);
+  const isGameRunning = useGameSessionStore((state) => state.sessionStatus === "active");
   const socket = useRealtimeSocket();
   const { t } = useTranslation();
 
@@ -115,10 +117,14 @@ export function WaitingRoom(): JSX.Element {
       </div>
 
       {isModerator ? (
-        <ModeratorControls sessionHasPlayers={players.length > 1} canStartSolo={isTestSession} />
+        <ModeratorControls
+          sessionHasPlayers={players.length > 1}
+          canStartSolo={isTestSession}
+          isGameRunning={isGameRunning}
+        />
       ) : (
         <p className="text-muted" style={{ textAlign: "center", fontSize: "0.85rem" }}>
-          {t("waitingRoom.waitingForHost")}
+          {isGameRunning ? t("waitingRoom.gameInProgress") : t("waitingRoom.waitingForHost")}
         </p>
       )}
     </motion.div>
@@ -163,6 +169,16 @@ function TeamGroup({
       return;
     }
     void assignTeam(socket, { playerId, teamId: teamId.length === 0 ? null : teamId });
+  }
+
+  function handleKick(player: LobbyPlayer): void {
+    if (
+      socket === null ||
+      !window.confirm(t("waitingRoom.kickConfirm", { name: player.displayName }))
+    ) {
+      return;
+    }
+    void kickPlayer(socket, { playerId: player.playerId });
   }
 
   return (
@@ -212,6 +228,25 @@ function TeamGroup({
                   ))}
                 </select>
               )}
+              {isModerator && player.role !== "moderator" && (
+                <button
+                  type="button"
+                  onClick={() => handleKick(player)}
+                  title={t("waitingRoom.kick")}
+                  className="text-mono"
+                  style={{
+                    padding: "0.25rem 0.55rem",
+                    borderRadius: "8px",
+                    border: "1px solid #e2504f",
+                    background: "transparent",
+                    color: "#e2504f",
+                    fontSize: "0.7rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  {t("waitingRoom.kick")}
+                </button>
+              )}
             </motion.li>
           ))}
         </AnimatePresence>
@@ -238,8 +273,11 @@ function ConnectionDot({ connected }: { readonly connected: boolean }): JSX.Elem
 function ModeratorControls({
   sessionHasPlayers,
   canStartSolo,
+  isGameRunning,
 }: {
   readonly sessionHasPlayers: boolean;
+  /** Once the game is on, the lobby tab is only for teams and removals — starting it again would restart the round. */
+  readonly isGameRunning: boolean;
   /** Set by Test Mode (game-session-store's isTestSession) — lets the moderator click "Start game" alone to preview every feature without needing a second real player. */
   readonly canStartSolo: boolean;
 }): JSX.Element {
@@ -307,16 +345,24 @@ function ModeratorControls({
 
       {error !== null && <p style={{ color: "#e2504f", fontSize: "0.8rem", margin: 0 }}>{error}</p>}
 
-      <TimerSettingsPanel />
+      {isGameRunning ? (
+        <p className="text-muted" style={{ fontSize: "0.85rem", margin: 0 }}>
+          {t("waitingRoom.gameInProgress")}
+        </p>
+      ) : (
+        <>
+          <TimerSettingsPanel />
 
-      <PrimaryButton
-        onClick={() => void handleStartGame()}
-        disabled={isStarting || !(sessionHasPlayers || canStartSolo)}
-      >
-        {sessionHasPlayers || canStartSolo
-          ? t("waitingRoom.startGame")
-          : t("waitingRoom.waitingForPlayers")}
-      </PrimaryButton>
+          <PrimaryButton
+            onClick={() => void handleStartGame()}
+            disabled={isStarting || !(sessionHasPlayers || canStartSolo)}
+          >
+            {sessionHasPlayers || canStartSolo
+              ? t("waitingRoom.startGame")
+              : t("waitingRoom.waitingForPlayers")}
+          </PrimaryButton>
+        </>
+      )}
     </div>
   );
 }

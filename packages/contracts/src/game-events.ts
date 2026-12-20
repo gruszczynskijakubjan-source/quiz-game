@@ -296,8 +296,14 @@ export const familiadaBoardChangedEventSchema = z.object({
    * the controlling team in rotation. Null once the question is resolved.
    */
   currentAnswererPlayerId: z.string().min(1).nullable(),
-  /** The team the face-off pass currently sits with, while nobody has answered correctly yet. */
+  /** The team the face-off pass currently sits with, while nobody has won the face-off yet. */
   faceoffTeamId: z.string().min(1).nullable(),
+  /**
+   * The answer the other side has to beat. Set when a face-off answer was
+   * on the board but not the top one: the other team then gets one
+   * attempt, and takes the question only with an answer worth more.
+   */
+  faceoffLeadingAnswerIndex: z.number().int().nonnegative().nullable(),
   /** Who has already had their face-off attempt, so nobody gets a second one. */
   faceoffAttemptedPlayerIds: z.array(z.string().min(1)),
   /** The team on its one steal attempt, once three strikes open it. */
@@ -382,6 +388,17 @@ export const answerRevealedEventSchema = z.object({
 });
 export type AnswerRevealedEvent = z.infer<typeof answerRevealedEventSchema>;
 
+/** The moderator's optional hurry-up countdown, shown on every screen — see setModeratorCountdownPayloadSchema. */
+export const moderatorCountdownChangedEventSchema = z.object({
+  type: z.literal("moderatorCountdownChanged"),
+  sessionCode: z.string().min(1),
+  /** When it runs out, on the server's clock; null once the moderator takes it down. */
+  endsAtEpochMs: z.number().int().nullable(),
+  durationMs: z.number().int().positive().nullable(),
+  serverNowEpochMs: z.number().int(),
+});
+export type ModeratorCountdownChangedEvent = z.infer<typeof moderatorCountdownChangedEventSchema>;
+
 export const gameEventSchema = z.discriminatedUnion("type", [
   buzzerQueueUpdatedEventSchema,
   questionStateChangedEventSchema,
@@ -405,5 +422,6 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   musicPlaybackChangedEventSchema,
   abcdAnswersUpdatedEventSchema,
   answerRevealedEventSchema,
+  moderatorCountdownChangedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;

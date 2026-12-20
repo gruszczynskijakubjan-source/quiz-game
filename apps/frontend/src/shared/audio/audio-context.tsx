@@ -13,9 +13,12 @@ const AudioPlayerContext = createContext<AudioPlayer | null>(null);
  */
 export function AudioProvider({
   sounds,
+  silenced = false,
   children,
 }: {
   readonly sounds: ThemeSoundTokens;
+  /** Holds every theme sound back for now — without touching the player's own mute choice. */
+  readonly silenced?: boolean;
   readonly children: ReactNode;
 }): JSX.Element {
   const playerRef = useRef<ThemeAudioPlayer | null>(null);
@@ -28,6 +31,10 @@ export function AudioProvider({
   useEffect(() => {
     playerRef.current?.updateSounds(sounds);
   }, [sounds]);
+
+  useEffect(() => {
+    playerRef.current?.setSilenced(silenced);
+  }, [silenced]);
 
   useEffect(() => {
     const player = playerRef.current;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Socket } from "socket.io-client";
-import { FAMILIADA_GAME_MODE_ID } from "@quiz-game/contracts";
+import { FAMILIADA_GAME_MODE_ID, GUESS_THE_MUSIC_GAME_MODE_ID } from "@quiz-game/contracts";
 import { ThemeProvider } from "../theme/theme-provider.js";
 import { familiadaStageTheme } from "../features/game/modes/familiada/familiada-stage-theme.js";
 import { RealtimeSocketProvider } from "../shared/realtime/realtime-socket-context.js";
@@ -23,6 +23,10 @@ import { QuizCreatorScreen } from "../features/creator/QuizCreatorScreen.js";
 import { ScoresScreen } from "../features/scores/ScoresScreen.js";
 import { TestModeScreen } from "../features/test-mode/TestModeScreen.js";
 import { ScoreboardOverlay } from "../shared/ui/ScoreboardOverlay.js";
+import {
+  ModeratorCountdownControl,
+  ModeratorCountdownOverlay,
+} from "../shared/ui/ModeratorCountdown.js";
 import { LocaleProvider, useTranslation } from "../i18n/i18n-context.js";
 import { SUPPORTED_LOCALES, type Locale } from "../i18n/translations.js";
 import { defaultBackendUrl } from "./network-origin.js";
@@ -81,6 +85,11 @@ function AppShell(): JSX.Element {
       ? familiadaStageTheme
       : activeTheme;
   const resolvedThemeSounds = useResolvedThemeSounds(presentedTheme);
+  /**
+   * Guess-the-music plays the fragment to be guessed, and the theme's
+   * button clicks, buzz stings and background loop would talk over it.
+   */
+  const silenceThemeSounds = currentGameModeId === GUESS_THE_MUSIC_GAME_MODE_ID;
   const sessionCode = useGameSessionStore((state) => state.sessionCode);
   const { t } = useTranslation();
   // Runs before the socket below connects, so the viewer window never
@@ -127,9 +136,17 @@ function AppShell(): JSX.Element {
     }
   }, [sessionStatus, localIdentity]);
 
+  // Removed by the moderator (or left): the game and scores tabs have
+  // nothing to show any more, so go back to the join form.
+  useEffect(() => {
+    if (localIdentity === null) {
+      setScreen((current) => (current === "game" || current === "scores" ? "lobby" : current));
+    }
+  }, [localIdentity]);
+
   return (
     <ThemeProvider theme={presentedTheme}>
-      <AudioProvider sounds={resolvedThemeSounds}>
+      <AudioProvider sounds={resolvedThemeSounds} silenced={silenceThemeSounds}>
         <RealtimeSocketProvider socket={socket}>
           <BuzzSoundEffect />
           <ScoreCelebrationEffect />
@@ -175,6 +192,9 @@ function AppShell(): JSX.Element {
             {sessionCode !== null && localIdentity?.role === "moderator" && (
               <ViewerScreenButton sessionCode={sessionCode} />
             )}
+            {sessionCode !== null && localIdentity?.role === "moderator" && (
+              <ModeratorCountdownControl />
+            )}
             <ModeratorSecretButton />
             <ThemeSwitcher />
             <MuteToggle />
@@ -187,6 +207,7 @@ function AppShell(): JSX.Element {
           {screen === "scores" && <ScoresScreen />}
           {screen === "test-mode" && <TestModeScreen />}
           <ScoreboardOverlay />
+          {sessionCode !== null && <ModeratorCountdownOverlay />}
         </RealtimeSocketProvider>
       </AudioProvider>
     </ThemeProvider>

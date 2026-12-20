@@ -33,6 +33,12 @@ export interface AudioPlayer {
   stopBackgroundLoop(): void;
   setMuted(muted: boolean): void;
   isMuted(): boolean;
+  /**
+   * Holds every sound back while something else needs the room's ears —
+   * guess-the-music's fragment. Separate from mute, which is the player's
+   * own choice and is remembered; this is the game's, and is not.
+   */
+  setSilenced(silenced: boolean): void;
 }
 
 /**
@@ -54,6 +60,7 @@ export class ThemeAudioPlayer implements AudioPlayer {
   private backgroundElement: HTMLAudioElement | null = null;
   private hasUnlocked = false;
   private muted = false;
+  private silenced = false;
 
   private pendingEvent: { eventName: SoundEventName; requestedAtMs: number } | null = null;
 
@@ -123,7 +130,7 @@ export class ThemeAudioPlayer implements AudioPlayer {
   }
 
   public play(eventName: SoundEventName): void {
-    if (this.muted) {
+    if (this.muted || this.silenced) {
       return;
     }
 
@@ -144,7 +151,7 @@ export class ThemeAudioPlayer implements AudioPlayer {
   }
 
   public playBackgroundLoop(): void {
-    if (this.muted) {
+    if (this.muted || this.silenced) {
       return;
     }
 
@@ -215,8 +222,32 @@ export class ThemeAudioPlayer implements AudioPlayer {
 
     if (muted) {
       this.backgroundElement?.pause();
-    } else {
+    } else if (!this.silenced) {
       this.backgroundElement?.play().catch(() => undefined);
+    }
+  }
+
+  public setSilenced(silenced: boolean): void {
+    if (this.silenced === silenced) {
+      return;
+    }
+
+    this.silenced = silenced;
+    this.pendingEvent = null;
+
+    if (silenced) {
+      this.backgroundElement?.pause();
+      return;
+    }
+
+    if (this.muted || !this.hasUnlocked) {
+      return;
+    }
+
+    if (this.backgroundElement === null) {
+      this.playBackgroundLoop();
+    } else {
+      this.backgroundElement.play().catch(() => undefined);
     }
   }
 

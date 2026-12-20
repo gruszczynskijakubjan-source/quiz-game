@@ -51,6 +51,8 @@ export interface SessionSnapshot {
     readonly controllingTeamId: string | null;
     readonly currentAnswererPlayerId: string | null;
     readonly faceoffTeamId: string | null;
+    /** Optional: snapshots saved before this field existed have none. */
+    readonly faceoffLeader?: { playerId: string; answerIndex: number } | null;
     readonly faceoffAttemptedPlayerIds: string[];
     readonly stealTeamId: string | null;
     readonly potAwarded: boolean;
@@ -93,6 +95,7 @@ export function toSessionSnapshot(session: GameSession): SessionSnapshot {
       controllingTeamId: session.familiadaControllingTeamId,
       currentAnswererPlayerId: session.familiadaCurrentAnswererPlayerId,
       faceoffTeamId: session.familiadaFaceoffTeamId,
+      faceoffLeader: session.familiadaFaceoffLeader,
       faceoffAttemptedPlayerIds: session.familiadaFaceoffAttemptedPlayerIds,
       stealTeamId: session.familiadaStealTeamId,
       potAwarded: session.familiadaPotAwarded,
@@ -136,6 +139,7 @@ export function restoreSession(snapshot: SessionSnapshot): GameSession {
   session.familiadaControllingTeamId = familiada.controllingTeamId;
   session.familiadaCurrentAnswererPlayerId = familiada.currentAnswererPlayerId;
   session.familiadaFaceoffTeamId = familiada.faceoffTeamId;
+  session.familiadaFaceoffLeader = familiada.faceoffLeader ?? null;
   session.familiadaFaceoffAttemptedPlayerIds = [...familiada.faceoffAttemptedPlayerIds];
   session.familiadaStealTeamId = familiada.stealTeamId;
   session.familiadaPotAwarded = familiada.potAwarded;

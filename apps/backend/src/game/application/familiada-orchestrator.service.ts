@@ -32,6 +32,7 @@ export interface FamiliadaBoardState {
   readonly controllingTeamId: string | null;
   readonly currentAnswererPlayerId: string | null;
   readonly faceoffTeamId: string | null;
+  readonly faceoffLeadingAnswerIndex: number | null;
   readonly faceoffAttemptedPlayerIds: ReadonlyArray<string>;
   readonly stealTeamId: string | null;
   readonly isOpponentConferring: boolean;
@@ -140,6 +141,7 @@ export class FamiliadaOrchestratorService {
       controllingTeamId: session.familiadaControllingTeamId,
       currentAnswererPlayerId: session.familiadaCurrentAnswererPlayerId,
       faceoffTeamId: session.familiadaFaceoffTeamId,
+      faceoffLeadingAnswerIndex: session.familiadaFaceoffLeader?.answerIndex ?? null,
       faceoffAttemptedPlayerIds: session.familiadaFaceoffAttemptedPlayerIds,
       stealTeamId: session.familiadaStealTeamId,
       isOpponentConferring:
@@ -178,6 +180,11 @@ export class FamiliadaOrchestratorService {
    * miss costs no strike — strikes only count against a team that already
    * has the board.
    *
+   * Landing one is not always enough to win the face-off. The top answer
+   * wins it outright; any other answer on the board gives the other side
+   * one reply, and they take the question only with an answer worth more.
+   * A miss or a smaller answer leaves it with the side that answered first.
+   *
    * `chainExhausted` is only ever true when the side the question passes
    * to has nobody on it at all.
    */
@@ -190,6 +197,12 @@ export class FamiliadaOrchestratorService {
       ...session.familiadaFaceoffAttemptedPlayerIds,
       playerId,
     ];
+
+    const leader = session.familiadaFaceoffLeader;
+
+    if (leader !== null) {
+      return this.resolveReplyToLeader(session, leader, playerId, answerIndex);
+    }
 
     if (answerIndex === null) {
       session.familiadaWrongAnswerCount += 1;
@@ -204,17 +217,78 @@ export class FamiliadaOrchestratorService {
     }
 
     this.revealAnswer(session, answerIndex);
+
+    const ownTeamId = this.teamIdOf(session, playerId);
+    const replyingTeamId = this.otherTeamId(session, ownTeamId);
+    const replyingPlayerId =
+      this.isTopAnswer(session, answerIndex) ||
+      ownTeamId === null ||
+      replyingTeamId === null ||
+      replyingTeamId === ownTeamId
+        ? null
+        : this.nextFaceoffCandidate(session, replyingTeamId);
+
+    if (replyingPlayerId === null) {
+      this.giveControl(session, playerId);
+      return { correct: true, chainExhausted: false };
+    }
+
+    session.familiadaFaceoffLeader = { playerId, answerIndex };
+    session.familiadaFaceoffTeamId = replyingTeamId;
+    session.familiadaCurrentAnswererPlayerId = replyingPlayerId;
+
+    return { correct: true, chainExhausted: false };
+  }
+
+  /**
+   * The other side's one reply to an answer that was not the top one. Only
+   * an answer worth more takes the question from the side that answered
+   * first; a miss, or anything worth the same or less, leaves it with them.
+   */
+  private resolveReplyToLeader(
+    session: GameSession,
+    leader: { readonly playerId: string; readonly answerIndex: number },
+    playerId: string,
+    answerIndex: number | null,
+  ): { readonly correct: boolean; readonly chainExhausted: boolean } {
+    if (answerIndex === null) {
+      session.familiadaWrongAnswerCount += 1;
+      this.giveControl(session, leader.playerId);
+      return { correct: false, chainExhausted: false };
+    }
+
+    this.revealAnswer(session, answerIndex);
+    const beatsLeader =
+      this.pointsAt(session, answerIndex) > this.pointsAt(session, leader.answerIndex);
+    this.giveControl(session, beatsLeader ? playerId : leader.playerId);
+
+    return { correct: true, chainExhausted: false };
+  }
+
+  /** Hands the board to the player's team; their next member in rotation answers first. */
+  private giveControl(session: GameSession, playerId: string): void {
     const controllingTeamId = this.teamIdOf(session, playerId);
     session.familiadaControllingPlayerId = playerId;
     session.familiadaControllingTeamId = controllingTeamId;
     session.familiadaFaceoffTeamId = null;
+    session.familiadaFaceoffLeader = null;
     session.familiadaCurrentAnswererPlayerId = this.nextTeamMemberAfter(
       session,
       controllingTeamId,
       playerId,
     );
+  }
 
-    return { correct: true, chainExhausted: false };
+  private pointsAt(session: GameSession, answerIndex: number): number {
+    const answerKey = this.answerKeyFor(session.activeQuestion?.answerKey);
+    return this.slotFor(answerKey, answerIndex).points;
+  }
+
+  /** Whether nothing on the board is worth more — the slots are ranked by convention, but not by any check, so this compares points rather than trusting index 0. */
+  private isTopAnswer(session: GameSession, answerIndex: number): boolean {
+    const answerKey = this.answerKeyFor(session.activeQuestion?.answerKey);
+    const topPoints = Math.max(...answerKey.answers.map((answer) => answer.points));
+    return this.pointsAt(session, answerIndex) >= topPoints;
   }
 
   /** Reveals another slot for the team in control and passes the turn to its next member. */
@@ -278,6 +352,7 @@ export class FamiliadaOrchestratorService {
     session.familiadaRevealedAnswerIndices = answerKey.answers.map((_unused, index) => index);
     session.familiadaCurrentAnswererPlayerId = null;
     session.familiadaFaceoffTeamId = null;
+    session.familiadaFaceoffLeader = null;
   }
 
   // --- Whose turn it is -------------------------------------------------
@@ -418,6 +493,7 @@ export class FamiliadaOrchestratorService {
     session.familiadaControllingTeamId = null;
     session.familiadaCurrentAnswererPlayerId = null;
     session.familiadaFaceoffTeamId = null;
+    session.familiadaFaceoffLeader = null;
     session.familiadaFaceoffAttemptedPlayerIds = [];
     session.familiadaStealTeamId = null;
     session.familiadaPotAwarded = false;

@@ -1,7 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import type { Socket } from "socket.io-client";
-import { classicQuizModeConfigSchema, type Quiz, type Theme } from "@quiz-game/contracts";
+import {
+  ERROR_CODES,
+  MAX_DISPLAY_NAME_LENGTH,
+  classicQuizModeConfigSchema,
+  type ActionResult,
+  type Quiz,
+  type Theme,
+} from "@quiz-game/contracts";
 import {
   createSession,
   joinSession,
@@ -79,7 +86,21 @@ export function CreateOrJoinPanel(): JSX.Element {
   const setSessionOpensWithFamiliada = useGameSessionStore(
     (state) => state.setSessionOpensWithFamiliada,
   );
+  const wasKicked = useGameSessionStore((state) => state.wasKicked);
+  const dismissKickedNotice = useGameSessionStore((state) => state.dismissKickedNotice);
   const { t } = useTranslation();
+
+  /** The server's reason in the player's language where there is one; its own English text otherwise. */
+  function failureMessage(result: Extract<ActionResult, { ok: false }>): string {
+    switch (result.code) {
+      case ERROR_CODES.DISPLAY_NAME_TAKEN:
+        return t("createJoin.errorNameTaken");
+      case ERROR_CODES.SESSION_NOT_JOINABLE:
+        return t("createJoin.errorSessionEnded");
+      default:
+        return result.message;
+    }
+  }
 
   /*
    * Dress the join form in the session's theme as soon as its code is
@@ -222,6 +243,13 @@ export function CreateOrJoinPanel(): JSX.Element {
       return;
     }
 
+    if (trimmedName.length > MAX_DISPLAY_NAME_LENGTH) {
+      setError(t("createJoin.errorNameTooLong", { max: String(MAX_DISPLAY_NAME_LENGTH) }));
+      return;
+    }
+
+    dismissKickedNotice();
+
     if (socket === null) {
       setError(t("createJoin.errorNotConnected"));
       return;
@@ -253,7 +281,7 @@ export function CreateOrJoinPanel(): JSX.Element {
 
     if (!result.ok) {
       viewerWindow?.close();
-      setError(result.message);
+      setError(failureMessage(result));
       return;
     }
 
@@ -291,13 +319,16 @@ export function CreateOrJoinPanel(): JSX.Element {
     setIsSubmitting(false);
 
     if (!result.ok) {
-      setError(result.message);
+      setError(failureMessage(result));
       return;
     }
 
     setLocalIdentity(result.lobby.sessionCode, {
       playerId: result.playerId,
-      displayName: trimmedName,
+      // An observer whose name was taken is seated as "Ekran 2" and so on.
+      displayName:
+        result.lobby.players.find((player) => player.playerId === result.playerId)?.displayName ??
+        trimmedName,
       role: asObserver ? "observer" : "player",
     });
     applyLobbyState(result.lobby);
@@ -334,6 +365,12 @@ export function CreateOrJoinPanel(): JSX.Element {
       <h1 className="text-display" style={{ fontSize: "1.5rem", margin: 0 }}>
         QuizGame
       </h1>
+
+      {wasKicked && (
+        <p role="status" style={{ color: "#e2504f", fontSize: "0.85rem", margin: 0 }}>
+          {t("createJoin.kickedNotice")}
+        </p>
+      )}
 
       <div style={{ display: "flex", gap: "0.5rem" }}>
         <ModeTab
@@ -388,6 +425,7 @@ export function CreateOrJoinPanel(): JSX.Element {
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
             placeholder={t("createJoin.namePlaceholder")}
+            maxLength={MAX_DISPLAY_NAME_LENGTH}
             className="ui-field"
           />
         </Field>

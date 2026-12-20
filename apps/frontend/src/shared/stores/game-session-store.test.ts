@@ -296,6 +296,7 @@ describe("useGameSessionStore", () => {
       controllingTeamId: "t1",
       currentAnswererPlayerId: "p2",
       faceoffTeamId: null,
+      faceoffLeadingAnswerIndex: null,
       faceoffAttemptedPlayerIds: ["p1"],
       stealTeamId: null,
       isOpponentConferring: false,

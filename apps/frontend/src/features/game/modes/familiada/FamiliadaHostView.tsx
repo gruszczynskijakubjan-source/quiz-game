@@ -200,16 +200,36 @@ export function FamiliadaHostView(): JSX.Element {
 
         <RoundSwitcher />
 
-        <CurrentResponderBanner buzzerQueue={buzzerQueue} />
+        {/* While the question passes between the teams, whose turn it is
+            beats who buzzed first; once it is decided the panel below says
+            who answers, so the banner steps aside. */}
+        {canResolveFaceoff && (
+          <CurrentResponderBanner
+            buzzerQueue={buzzerQueue}
+            {...(currentAnswerer === undefined
+              ? {}
+              : {
+                  responder: {
+                    playerId: currentAnswerer.playerId,
+                    playerDisplayName: currentAnswerer.displayName,
+                  },
+                })}
+          />
+        )}
 
         {canResolveFaceoff && (
           <div style={{ display: "grid", gap: "0.4rem" }}>
             <span className="text-mono" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
               {question.faceoffTeamId === null
                 ? t("familiada.faceoffOpen")
-                : t("familiada.faceoffPassedTo", {
-                    team: teamNameFor(question.faceoffTeamId) ?? "—",
-                  })}
+                : question.faceoffLeadingAnswerIndex !== null
+                  ? t("familiada.faceoffMustBeat", {
+                      team: teamNameFor(question.faceoffTeamId) ?? "—",
+                      answer: answerLabelFor(question.faceoffLeadingAnswerIndex),
+                    })
+                  : t("familiada.faceoffPassedTo", {
+                      team: teamNameFor(question.faceoffTeamId) ?? "—",
+                    })}
             </span>
 
             {faceoffCandidates.length === 0 && (

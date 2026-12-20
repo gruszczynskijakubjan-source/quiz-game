@@ -104,6 +104,7 @@ export interface RejoinedFamiliadaQuestion {
   readonly controllingTeamId: string | null;
   readonly currentAnswererPlayerId: string | null;
   readonly faceoffTeamId: string | null;
+  readonly faceoffLeadingAnswerIndex: number | null;
   readonly faceoffAttemptedPlayerIds: ReadonlyArray<string>;
   readonly stealTeamId: string | null;
   readonly isOpponentConferring: boolean;
@@ -149,6 +150,11 @@ export interface RejoinSessionResult {
   readonly totalRounds: number;
   /** Whether the moderator currently has the scoreboard broadcast to every player's screen. */
   readonly scoreboardVisible: boolean;
+  /** The moderator's hurry-up countdown, if one is running — see moderatorCountdownChangedEvent. */
+  readonly moderatorCountdown: {
+    readonly endsAtEpochMs: number;
+    readonly durationMs: number;
+  } | null;
   /** Only for the moderator, so a moderator who reconnects can still see and copy it. */
   readonly moderatorSecret: string | null;
   /** The answer to the question on screen, for the moderator only — see moderatorAnswerRevealedEvent. */

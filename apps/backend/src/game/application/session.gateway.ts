@@ -27,6 +27,8 @@ import {
   familiadaStealPayloadSchema,
   findBuiltInTheme,
   joinSessionPayloadSchema,
+  kickPlayerPayloadSchema,
+  setModeratorCountdownPayloadSchema,
   peekSessionPayloadSchema,
   loadQuizPayloadSchema,
   overrideScorePayloadSchema,
@@ -54,6 +56,9 @@ import {
   type GameEvent,
   type JoinSessionPayload,
   type JoinSessionResult,
+  type KickPlayerPayload,
+  type PlayerKickedEvent,
+  type SetModeratorCountdownPayload,
   type PeekSessionPayload,
   type PeekSessionResult,
   type LobbyEvent,
@@ -247,7 +252,8 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         payload.asObserver,
       );
 
-      this.attachSocketToSession(socket, session, playerId, payload.displayName);
+      const seatedName = session.lobby.getPlayer(playerId)?.displayName ?? payload.displayName;
+      this.attachSocketToSession(socket, session, playerId, seatedName);
       this.broadcastLobbyUpdated(session);
 
       return {
@@ -349,6 +355,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         currentRoundIndex: session.currentRoundIndex,
         totalRounds: session.customQuiz?.rounds.length ?? 1,
         scoreboardVisible: session.scoreboardBroadcastVisible,
+        moderatorCountdown: this.runningModeratorCountdown(session),
         moderatorSecret: player.role === "moderator" ? session.moderatorSecret : null,
         moderatorAnswerText: player.role === "moderator" ? this.moderatorAnswerText(session) : null,
         rejectedPlayerIds: [...session.buzzerQueue.rejectedPlayerIds],
@@ -452,6 +459,48 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         payload.playerId,
         payload.teamId,
       );
+      this.broadcastLobbyUpdated(session);
+
+      return {};
+    });
+  }
+
+  /**
+   * Takes someone out of the session. Their own screen is told so it can
+   * go back to the join form; everyone else just sees the roster without
+   * them.
+   */
+  @SubscribeMessage("moderator.kickPlayer")
+  public handleKickPlayer(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: KickPlayerPayload = kickPlayerPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+
+      this.sessionLifecycle.kickPlayer(session, this.requirePlayerId(socket), payload.playerId);
+
+      // A Familiada face-off must not end up handing the board to someone
+      // who is no longer in the game.
+      if (session.familiadaFaceoffLeader?.playerId === payload.playerId) {
+        session.familiadaFaceoffLeader = null;
+      }
+      if (session.familiadaCurrentAnswererPlayerId === payload.playerId) {
+        session.familiadaCurrentAnswererPlayerId = null;
+      }
+      if (this.isFamiliadaRound(session)) {
+        this.broadcastFamiliadaBoardChanged(session);
+      }
+
+      const playerRoomName = this.playerRoomName(session, payload.playerId);
+      const kicked: PlayerKickedEvent = {
+        type: "playerKicked",
+        sessionCode: session.sessionCode,
+        playerId: payload.playerId,
+      };
+      this.server.to(playerRoomName).emit(kicked.type, kicked);
+      this.server.in(playerRoomName).socketsLeave([session.realtimeRoomName, playerRoomName]);
       this.broadcastLobbyUpdated(session);
 
       return {};
@@ -851,6 +900,40 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
         type: "scoreboardVisibilityChanged",
         sessionCode: session.sessionCode,
         visible: payload.visible,
+      });
+
+      return {};
+    });
+  }
+
+  /**
+   * Starts, restarts or takes down the moderator's hurry-up countdown.
+   * The server only keeps the deadline so a late joiner sees the same
+   * clock; nothing happens when it runs out.
+   */
+  @SubscribeMessage("moderator.setCountdown")
+  public handleSetModeratorCountdown(
+    @MessageBody() rawPayload: unknown,
+    @ConnectedSocket() socket: AuthenticatedPlayerSocket,
+  ): ActionResult {
+    return this.runAction(() => {
+      const payload: SetModeratorCountdownPayload =
+        setModeratorCountdownPayloadSchema.parse(rawPayload);
+      const session = this.requireSession(socket);
+      this.requireModerator(session, this.requirePlayerId(socket));
+
+      const now = Date.now();
+      session.moderatorCountdown =
+        payload.durationMs === null
+          ? null
+          : { endsAtEpochMs: now + payload.durationMs, durationMs: payload.durationMs };
+
+      this.broadcastGameEvent(session, {
+        type: "moderatorCountdownChanged",
+        sessionCode: session.sessionCode,
+        endsAtEpochMs: session.moderatorCountdown?.endsAtEpochMs ?? null,
+        durationMs: session.moderatorCountdown?.durationMs ?? null,
+        serverNowEpochMs: now,
       });
 
       return {};
@@ -1399,6 +1482,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       controllingTeamId: board.controllingTeamId,
       currentAnswererPlayerId: board.currentAnswererPlayerId,
       faceoffTeamId: board.faceoffTeamId,
+      faceoffLeadingAnswerIndex: board.faceoffLeadingAnswerIndex,
       faceoffAttemptedPlayerIds: [...board.faceoffAttemptedPlayerIds],
       stealTeamId: board.stealTeamId,
       isOpponentConferring: board.isOpponentConferring,
@@ -1440,6 +1524,7 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
       controllingTeamId: board.controllingTeamId,
       currentAnswererPlayerId: board.currentAnswererPlayerId,
       faceoffTeamId: board.faceoffTeamId,
+      faceoffLeadingAnswerIndex: board.faceoffLeadingAnswerIndex,
       faceoffAttemptedPlayerIds: board.faceoffAttemptedPlayerIds,
       stealTeamId: board.stealTeamId,
       isOpponentConferring: board.isOpponentConferring,
@@ -1866,11 +1951,25 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
     socket.data.playerDisplayName = playerDisplayName;
 
     void socket.join(session.realtimeRoomName);
+    void socket.join(this.playerRoomName(session, playerId));
     if (session.lobby.isModerator(playerId)) {
       void socket.join(session.moderatorRoomName);
     }
     session.connectedPlayerCount += 1;
     session.recordActivity(Date.now());
+  }
+
+  /** The moderator's countdown if it has not run out yet — a finished one is not worth showing someone who arrives later. */
+  private runningModeratorCountdown(
+    session: GameSession,
+  ): { endsAtEpochMs: number; durationMs: number } | null {
+    const countdown = session.moderatorCountdown;
+    return countdown !== null && countdown.endsAtEpochMs > Date.now() ? countdown : null;
+  }
+
+  /** A room holding just one player's sockets — however many tabs they have open — so they can be told they were removed. */
+  private playerRoomName(session: GameSession, playerId: string): string {
+    return `${session.realtimeRoomName}:player:${playerId}`;
   }
 
   private requireSession(socket: AuthenticatedPlayerSocket): GameSession {
@@ -1884,13 +1983,24 @@ export class SessionGateway implements OnGatewayDisconnect<AuthenticatedPlayerSo
   }
 
   private requirePlayerId(socket: AuthenticatedPlayerSocket): string {
-    if (socket.data.playerId === undefined) {
+    const { sessionCode, playerId } = socket.data;
+
+    // A player the moderator removed keeps their socket for a moment —
+    // until their screen hears about it and leaves — and must not be able
+    // to buzz or answer in that time.
+    const removedFromSession =
+      sessionCode !== undefined &&
+      playerId !== undefined &&
+      this.sessionRegistry.hasSession(sessionCode) &&
+      !this.sessionRegistry.getByCode(sessionCode).lobby.hasPlayer(playerId);
+
+    if (playerId === undefined || removedFromSession) {
       throw Object.assign(new Error("Not identified in this session."), {
         code: ERROR_CODES.UNKNOWN_PLAYER,
       });
     }
 
-    return socket.data.playerId;
+    return playerId;
   }
 
   private requireModerator(session: GameSession, playerId: string): void {

@@ -126,6 +126,7 @@ export interface FamiliadaQuestion {
   readonly controllingTeamId: string | null;
   readonly currentAnswererPlayerId: string | null;
   readonly faceoffTeamId: string | null;
+  readonly faceoffLeadingAnswerIndex: number | null;
   readonly faceoffAttemptedPlayerIds: ReadonlyArray<string>;
   readonly stealTeamId: string | null;
   readonly isOpponentConferring: boolean;
@@ -189,6 +190,10 @@ interface GameSessionState {
   readonly moderatorAbcdAnswers: ModeratorAbcdAnswers | null;
   /** Whether the session's quiz opens with Familiada, for a player who has no copy of the quiz to tell. */
   readonly sessionOpensWithFamiliada: boolean;
+  /** The moderator's hurry-up countdown on every screen, on the server's clock — null when none is running. */
+  readonly moderatorCountdown: ModeratorCountdown | null;
+  /** Set when the moderator removed this browser from its session, so the join form can say why it is back. */
+  readonly wasKicked: boolean;
   /** Set by TestModeScreen right after creating a session — lets WaitingRoom's moderator controls skip the "wait for a second player" gate so every feature is clickable solo. */
   readonly isTestSession: boolean;
 
@@ -226,6 +231,15 @@ interface GameSessionState {
   setTestSession: (isTestSession: boolean) => void;
   setModeratorSecret: (moderatorSecret: string | null) => void;
   hydrateFromRejoin: (result: RejoinSessionResult) => void;
+  setModeratorCountdown: (countdown: ModeratorCountdown | null) => void;
+  /** Leaves the session because the moderator removed this player, and remembers why. */
+  markKicked: () => void;
+  dismissKickedNotice: () => void;
+}
+
+export interface ModeratorCountdown {
+  readonly endsAtEpochMs: number;
+  readonly durationMs: number;
 }
 
 const INITIAL_STATE = {
@@ -252,6 +266,8 @@ const INITIAL_STATE = {
   currentRoundIndex: 0,
   totalRounds: 1,
   scoreboardBroadcastVisible: false,
+  moderatorCountdown: null,
+  wasKicked: false,
   familiadaQuestion: null,
   familiadaAnswerKey: null,
   moderatorSecret: null,
@@ -288,6 +304,19 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
   leaveSession: (): void => {
     set(INITIAL_STATE);
     clearSessionIdentity();
+  },
+
+  markKicked: (): void => {
+    set({ ...INITIAL_STATE, wasKicked: true });
+    clearSessionIdentity();
+  },
+
+  dismissKickedNotice: (): void => {
+    set({ wasKicked: false });
+  },
+
+  setModeratorCountdown: (countdown): void => {
+    set({ moderatorCountdown: countdown });
   },
 
   setQuestionPhase: (phase, phaseDeadlineEpochMs): void => {
@@ -535,6 +564,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
         controllingTeamId: null,
         currentAnswererPlayerId: null,
         faceoffTeamId: null,
+        faceoffLeadingAnswerIndex: null,
         faceoffAttemptedPlayerIds: [],
         stealTeamId: null,
         isOpponentConferring: false,
@@ -564,6 +594,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               controllingTeamId: event.controllingTeamId,
               currentAnswererPlayerId: event.currentAnswererPlayerId,
               faceoffTeamId: event.faceoffTeamId,
+              faceoffLeadingAnswerIndex: event.faceoffLeadingAnswerIndex,
               faceoffAttemptedPlayerIds: event.faceoffAttemptedPlayerIds,
               stealTeamId: event.stealTeamId,
               isOpponentConferring: event.isOpponentConferring,
@@ -656,6 +687,7 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
               controllingTeamId: result.currentFamiliadaQuestion.controllingTeamId,
               currentAnswererPlayerId: result.currentFamiliadaQuestion.currentAnswererPlayerId,
               faceoffTeamId: result.currentFamiliadaQuestion.faceoffTeamId,
+              faceoffLeadingAnswerIndex: result.currentFamiliadaQuestion.faceoffLeadingAnswerIndex,
               faceoffAttemptedPlayerIds: result.currentFamiliadaQuestion.faceoffAttemptedPlayerIds,
               stealTeamId: result.currentFamiliadaQuestion.stealTeamId,
               isOpponentConferring: result.currentFamiliadaQuestion.isOpponentConferring,
@@ -705,6 +737,8 @@ export const useGameSessionStore = create<GameSessionState>((set) => ({
       currentRoundIndex: result.currentRoundIndex,
       totalRounds: result.totalRounds,
       scoreboardBroadcastVisible: result.scoreboardVisible,
+      moderatorCountdown: result.moderatorCountdown,
+      wasKicked: false,
       moderatorSecret: result.moderatorSecret,
       rejectedPlayerIds: result.rejectedPlayerIds,
       ...rejoinedAnswers(result),
