@@ -1,4 +1,5 @@
 import {
+  CHRISTMAS_EVE_THEME_ID,
   CHRONICLE_THEME_ID,
   COLD_CASE_FILES_THEME_ID,
   NEON_ARCADE_THEME_ID,
@@ -17,6 +18,7 @@ import { cinemaQuiz } from "./quizzes/cinema.js";
 import { programmingQuiz } from "./quizzes/programming.js";
 import { generalQuiz } from "./quizzes/general.js";
 import { cartoonsQuiz } from "./quizzes/cartoons.js";
+import { christmasQuiz } from "./quizzes/christmas.js";
 import { CLASSICAL_MUSIC_FRAGMENT_COUNT, createClassicalMusicQuiz } from "./quizzes/music.js";
 import { buildLocalMusicQuiz, type LocalMusicQuizDefinition } from "./quizzes/local-music-quiz.js";
 import { gameMusicQuiz } from "./quizzes/game-music.js";
@@ -81,6 +83,7 @@ export const QUIZ_LIBRARY: ReadonlyArray<LibraryEntry> = [
   libraryEntry(programmingQuiz, astraSignalTheme),
   libraryEntry(generalQuiz, astraSignalTheme),
   libraryEntry(cartoonsQuiz, themeFor(TOON_CITY_THEME_ID)),
+  libraryEntry(christmasQuiz, themeFor(CHRISTMAS_EVE_THEME_ID)),
   {
     id: "library-music-classical",
     title: "Zgadnij melodię: klasyka",

@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   CHAMPIONS_LEAGUE_THEME_ID,
+  CHRISTMAS_EVE_THEME_ID,
   CHRONICLE_THEME_ID,
   COLD_CASE_FILES_THEME_ID,
   NEON_ARCADE_THEME_ID,
@@ -22,6 +23,7 @@ import { ColdCaseBackground } from "./ColdCaseBackground.js";
 import { ChronicleBackground } from "./ChronicleBackground.js";
 import { ChampionsLeagueBackground } from "./ChampionsLeagueBackground.js";
 import { ToonCityBackground } from "./ToonCityBackground.js";
+import { ChristmasEveBackground } from "./ChristmasEveBackground.js";
 
 /**
  * The runtime half of the Theme Rendering Engine
@@ -76,6 +78,8 @@ export function ThemeScene({ themeId }: { readonly themeId: string }): JSX.Eleme
       return <ChampionsLeagueBackground />;
     case TOON_CITY_THEME_ID:
       return <ToonCityBackground />;
+    case CHRISTMAS_EVE_THEME_ID:
+      return <ChristmasEveBackground />;
     default:
       return null;
   }

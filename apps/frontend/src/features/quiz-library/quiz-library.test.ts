@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CHRISTMAS_EVE_THEME_ID,
   CLASSIC_QUIZ_GAME_MODE_ID,
   GUESS_THE_PICTURE_GAME_MODE_ID,
   GUESS_THE_MUSIC_GAME_MODE_ID,
@@ -26,8 +27,11 @@ const SPECIAL_ENTRY_IDS = new Set([
   "library-music-games",
   "library-music-films",
   "library-music-cartoons",
+  "library-christmas",
 ]);
 const standardEntries = QUIZ_LIBRARY.filter((entry) => !SPECIAL_ENTRY_IDS.has(entry.id));
+/** Questions only, with no picture rounds after them. */
+const christmasEntries = QUIZ_LIBRARY.filter((entry) => entry.id === "library-christmas");
 
 describe("quiz library", () => {
   it("offers seven themed quizzes plus Familiada and a music quiz", () => {
@@ -90,7 +94,16 @@ describe("quiz library", () => {
     },
   );
 
-  it.each(standardEntries.map((entry) => [entry.title, entry] as const))(
+  it("offers a Christmas quiz of at least 20 questions in its own theme", () => {
+    const [christmas] = christmasEntries;
+    const rounds = christmas?.createQuiz().rounds ?? [];
+
+    expect(christmas?.theme?.id).toBe(CHRISTMAS_EVE_THEME_ID);
+    expect(rounds).toHaveLength(1);
+    expect(rounds[0]?.questions.length).toBeGreaterThanOrEqual(MIN_QUESTIONS_PER_QUIZ);
+  });
+
+  it.each([...standardEntries, ...christmasEntries].map((entry) => [entry.title, entry] as const))(
     "%s spreads the right answer evenly over A–D with no duplicate options",
     (_title, entry) => {
       const [classic] = entry.createQuiz().rounds;

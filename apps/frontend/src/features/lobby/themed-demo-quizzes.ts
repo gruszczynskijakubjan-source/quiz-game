@@ -42,5 +42,6 @@ export function createThemedDemoQuizzes(): ReadonlyArray<ThemedDemoQuiz> {
     { theme: themeFor("cold-case-files"), quiz: createDemoPictureQuiz("blur") },
     { theme: themeFor("wizarding-academy"), quiz: createDemoClassicQuiz() },
     { theme: themeFor("toon-city"), quiz: createDemoClassicQuiz() },
+    { theme: themeFor("christmas-eve"), quiz: createDemoClassicQuiz() },
   ];
 }

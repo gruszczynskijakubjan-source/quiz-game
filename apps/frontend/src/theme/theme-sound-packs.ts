@@ -18,6 +18,7 @@ const soundPackLoaders: Record<string, () => Promise<{ default: ThemeSoundTokens
   "cold-case-files": () => import("./sound-packs/cold-case-files.js"),
   "wizarding-academy": () => import("./sound-packs/wizarding-academy.js"),
   "toon-city": () => import("./sound-packs/toon-city.js"),
+  "christmas-eve": () => import("./sound-packs/christmas-eve.js"),
   // Keyed by the Familiada set's own palette id, since the mode swaps the
   // page onto it while it runs (familiada-stage-theme.ts).
   "familiada-stage": () => import("./sound-packs/familiada.js"),

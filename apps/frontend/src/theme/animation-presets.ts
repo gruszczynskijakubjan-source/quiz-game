@@ -584,3 +584,52 @@ registerAnimationPreset({
     exit: { opacity: 0 },
   },
 });
+
+// --- Christmas Eve: a swinging bell and a lit star ---------------------------
+
+const CHRISTMAS = {
+  swingDegrees: 2.5,
+  swingSeconds: 1.2,
+  restingScale: 0.9,
+  fadeSeconds: 0.2,
+  starStartScale: 0.2,
+  starPeakScale: 1.4,
+  starEndScale: 1.8,
+  starTurnDegrees: 72,
+  starSeconds: 1.1,
+} as const;
+
+/** Swings from its top edge like a bell, for whoever is answering. */
+registerAnimationPreset({
+  id: "jingleSwing",
+  displayName: "Jingle Swing",
+  variants: {
+    initial: { opacity: 0, scale: CHRISTMAS.restingScale, originY: 0 },
+    animate: {
+      opacity: 1,
+      scale: 1,
+      rotate: [0, CHRISTMAS.swingDegrees, 0, -CHRISTMAS.swingDegrees, 0],
+      transition: {
+        opacity: { duration: CHRISTMAS.fadeSeconds },
+        rotate: { repeat: Infinity, duration: CHRISTMAS.swingSeconds, ease: "easeInOut" },
+      },
+    },
+    exit: { opacity: 0, scale: CHRISTMAS.restingScale },
+  },
+});
+
+/** Christmas Eve's right-answer moment: a glow that turns as it lights up and fades. */
+registerAnimationPreset({
+  id: "christmasStar",
+  displayName: "Christmas Star",
+  variants: {
+    initial: { opacity: 0, scale: CHRISTMAS.starStartScale, rotate: 0 },
+    animate: {
+      opacity: [0, 1, 0],
+      scale: [CHRISTMAS.starStartScale, CHRISTMAS.starPeakScale, CHRISTMAS.starEndScale],
+      rotate: [0, CHRISTMAS.starTurnDegrees],
+      transition: { duration: CHRISTMAS.starSeconds, ease: "easeOut" },
+    },
+    exit: { opacity: 0 },
+  },
+});

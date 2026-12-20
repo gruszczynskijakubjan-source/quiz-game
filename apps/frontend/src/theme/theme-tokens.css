@@ -177,3 +177,27 @@ select.ui-field option {
   background-size: 16px 16px;
   border-bottom: 3px solid #111111;
 }
+
+/*
+ * Christmas Eve: spruce-green cards with a rim of snow along the top, and
+ * holly-red buttons edged in gold. Scoped to the theme like Toon City's
+ * rules above; !important only where a component sets the same property
+ * inline.
+ */
+:root[data-theme-id="christmas-eve"] .surface {
+  border: 1px solid color-mix(in srgb, var(--theme-accent) 35%, transparent);
+  border-top: 5px solid #f4f9ff;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgb(4 10 22 / 45%);
+}
+
+:root[data-theme-id="christmas-eve"] .ui-primary-button,
+:root[data-theme-id="christmas-eve"] .ui-buzzer {
+  background: #b3202c !important;
+  color: #fff8ea !important;
+  border: 2px solid var(--theme-accent) !important;
+}
+
+:root[data-theme-id="christmas-eve"] .ui-primary-button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
